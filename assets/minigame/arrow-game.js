@@ -66,12 +66,15 @@
 
   function startArrowGame(antName, onDone, opts) {
     opts = opts || {};
-    // Optional: the picture the idea game shows instead of the brain
-    // (cp6 passes the Seed Money Bank picture so the growing idea IS
-    // the bank). Defaults to the brain when unset — every other caller
-    // is unchanged.
+    // v78 (Chris Dec 1): popImg is the REVEAL picture — what the picked
+    // brain turns into at the centre of the screen (it grows there).
+    // The SPOTS are always brains (brainSrc), so the player gets the
+    // illusion of a choice: three brains, any one of them reveals the
+    // same idea. cp6 passes the Seed Money Bank picture as popImg.
+    // Defaults to the brain when unset — every other caller is unchanged.
     var POP_IMG = (typeof opts.popImg === 'string' && opts.popImg) || null;
     function popSrc() { return POP_IMG || (BASE + 'assets/brain.png'); }
+    function brainSrc() { return BASE + 'assets/brain.png'; }
     var M = readMulti(opts), N = M.N;
     cssOnce();
     var name = String(antName == null ? '' : antName).trim();
@@ -87,7 +90,7 @@
     var qL, brain, qR, spots = null;
     if (N === 1) {
     qL = el('ag-icon ag-q ag-qL', Q_SVG, scene);
-    brain = el('ag-icon ag-brain', '<img alt="" draggable="false" src="' + popSrc() + '">', scene);
+    brain = el('ag-icon ag-brain', '<img alt="" draggable="false" src="' + brainSrc() + '">', scene);
     qR = el('ag-icon ag-q ag-qR', Q_SVG, scene);
     } else {
       // v2 multi: spot 0 = left, 1 = middle, 2 = right. The middle is always a brain, exactly where the brain is now.
@@ -100,7 +103,7 @@
         var sp = { type: types[k], id: null, el: null };
         if (types[k] === 'brain') {
           sp.id = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-          sp.el = el('ag-icon ag-brain' + (k === 1 ? '' : ' ag-brain' + side[k]), '<img alt="" draggable="false" src="' + popSrc() + '">', scene);
+          sp.el = el('ag-icon ag-brain' + (k === 1 ? '' : ' ag-brain' + side[k]), '<img alt="" draggable="false" src="' + brainSrc() + '">', scene);
         } else {
           sp.el = el('ag-icon ag-q ag-q' + side[k], Q_SVG, scene);
         }
