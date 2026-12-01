@@ -168,20 +168,51 @@
     root.addEventListener('pointerdown', onTap);
 
     // Same style as the game's pebble/twig/tool pop-ups: picture floats up to the centre, settles, THEN the caption.
+    // v79 (Chris Dec 1): when a REVEAL picture is set (cp6's bank), the
+    // reveal is smooth in three beats — (1) the picked BRAIN flies to the
+    // centre and grows (its own pop, the way the brain would do it), (2)
+    // at the centre it CROSS-FADES into the bank picture at the SAME size
+    // (the idea came from the brain — no instant brain -> bank swap), (3)
+    // the BANK then grows bigger at the centre. When no reveal picture is
+    // set, the pop is the brain alone, exactly as before (other callers
+    // unchanged).
     function brainPop(src, res) {
       if (src) brain = src;   // v2 multi: the picked brain pops (N=1 calls brainPop() with no arguments)
       state = 'pop';
       var R = root.getBoundingClientRect(), B = brain.getBoundingClientRect(), W = R.width, H = R.height;
       var x = B.left - R.left + B.width / 2, y = B.top - R.top + B.height / 2, cx = W / 2, cy = H * 0.42, w = Math.min(150, W * 0.42), D = CFG.popMs;
       brain.style.visibility = 'hidden';
-      var s = el('ag-pop', '<img alt="" src="' + popSrc() + '">', fx); s.style.width = w + 'px';
       var k0 = B.width / w;
-      s.animate([
-        { left: x + 'px', top: y + 'px', transform: 'translate(-50%,-50%) scale(' + k0 + ')', opacity: 1 },
-        { left: cx + 'px', top: (cy - 10) + 'px', transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: 0.30, easing: 'ease-in-out' },
-        { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.38 },
-        { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.96 },
-        { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: D, fill: 'forwards' });
+      if (!POP_IMG) {
+        var s = el('ag-pop', '<img alt="" src="' + popSrc() + '">', fx); s.style.width = w + 'px';
+        s.animate([
+          { left: x + 'px', top: y + 'px', transform: 'translate(-50%,-50%) scale(' + k0 + ')', opacity: 1 },
+          { left: cx + 'px', top: (cy - 10) + 'px', transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: 0.30, easing: 'ease-in-out' },
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.38 },
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.96 },
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: D, fill: 'forwards' });
+      } else {
+        // Beat 1 — the BRAIN flies to the centre and grows (its own pop).
+        var pb = el('ag-pop', '<img alt="" src="' + brainSrc() + '">', fx); pb.style.width = w + 'px';
+        pb.animate([
+          { left: x + 'px', top: y + 'px', transform: 'translate(-50%,-50%) scale(' + k0 + ')', opacity: 1 },
+          { left: cx + 'px', top: (cy - 10) + 'px', transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: 0.30, easing: 'ease-in-out' },
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.38 },
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 0, offset: 0.55 },
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: D, fill: 'forwards' });
+        // Beat 2 — cross-fade at the centre, SAME size: the bank fades in
+        // while the brain fades out (0.38 -> 0.55). Beat 3 — the BANK then
+        // grows bigger at the centre (scale 1 -> 1.35, 0.55 -> 0.75), holds,
+        // and fades out at the end, exactly like the old pop's tail.
+        var pk = el('ag-pop', '<img alt="" src="' + popSrc() + '">', fx); pk.style.width = w + 'px';
+        pk.animate([
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 0 },
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 0, offset: 0.38 },
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.55 },
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1.35)', opacity: 1, offset: 0.75 },
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1.35)', opacity: 1, offset: 0.96 },
+          { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1.35)', opacity: 0 }], { duration: D, fill: 'forwards' });
+      }
       var c = el('ag-cap', '', fx); c.textContent = (name ? name + ' ' : '') + 'had an idea!';
       c.style.top = ((cy + w * 0.4 + 30) / H * 100) + '%';
       c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.40 }, { opacity: 1, offset: 0.46 }, { opacity: 1, offset: 0.93 }, { opacity: 0, offset: 0.97 }, { opacity: 0 }], { duration: D, fill: 'forwards' });
