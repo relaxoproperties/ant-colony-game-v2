@@ -76,12 +76,12 @@ const S2S=720/390;   // v3 camera s is on a 390x844 screen; bv1 spp is on the 72
 function imOk(im){return !!(im&&(im.ok||((im.naturalWidth||im.width)>0))&&!im.bad)}
 function loadIm(src){const im=new Image();im.decoding='async';im.onload=()=>{im.ok=1;SQ.loaded++};im.onerror=()=>{im.bad=1;SQ.failed=(SQ.failed||0)+1;console.warn('[cp5] image failed: '+src)};im.src=src;SQ.want++;return im}
 function sqLoad(){if(SQ.preload||!DATA)return;SQ.preload=true;
- // v74: ?v=74 on the frame + REST urls (phone cache-bust — the 240
+ // v75: ?v=75 on the frame + REST urls (phone cache-bust — the 240
  // 1:1 one-take frames are 0.5x images, same filenames as v72's set;
  // the v72 frames must never be served from cache; the frame FILES are
  // byte-identical to v72 — only the runtime changed).
- for(let i=0;i<DATA.n;i++)SQ.IM[i]=loadIm(BASE+'sq_'+pad3(i)+'.webp?v=74');
- SQ.REST=loadIm(BASE+'acorn_runtime.png?v=74');SQ.PLAIN=loadIm(PLAIN_SRC)}// v57: pre-DECODE the frames before the scene starts. The "skipping a beat"
+ for(let i=0;i<DATA.n;i++)SQ.IM[i]=loadIm(BASE+'sq_'+pad3(i)+'.webp?v=75');
+ SQ.REST=loadIm(BASE+'acorn_runtime.png?v=75');SQ.PLAIN=loadIm(PLAIN_SRC)}// v57: pre-DECODE the frames before the scene starts. The "skipping a beat"
 // on Chris's phone is a decode hitch, not missing art: the squirrel IS one
 // continuous take (v70: 185 frames @ 24 fps, 7.71 s), but each frame's FIRST
 // drawImage decodes its alpha WebP lazily — on phone-class hardware that
@@ -369,7 +369,7 @@ function cineEnd(){const C=C5.cine;if(!C)return;const R=C5.restore;C5.cine=null;
 
 // ---- draw (world transform; called from the BASE_QUEEN.drawUp wrapper, after the existing up pass) ----
 function drawAcorn(){if(!DATA||!imOk(SQ.REST)||BANK.built||SQ.state==='pre')return;if(SQ.state==='play'){if(!SQ.path||pathIdx(performance.now())<SQ.restAt)return}
- if(imOk(SQ.PLAIN)){const S=BANK.S*(DATA.S||1);ctx.drawImage(SQ.BM_PLAIN||SQ.PLAIN,BANK.x-.52*S,BANK.y-.52*S,S,S);return} // v74: the resting acorn scales with the plate (DATA.S = 3.38), so it matches the composite frames' baked paste (157 plate px, stretched by S) — no size jump at set-down or at restFrame, as in v73 (where S was 1.0).
+ if(imOk(SQ.PLAIN)){const S=BANK.S;ctx.drawImage(SQ.BM_PLAIN||SQ.PLAIN,BANK.x-.52*S,BANK.y-.52*S,S,S);return} // v75: the resting acorn is drawn at BANK.S UNscaled (157.385 world). v74 drew BANK.S x DATA.S = 532 (3.38x too big). The v75 paste is 49 plate px x F=3.24 = 158.76 world, so the paste and the PLAIN match at BANK.S — no size jump at set-down or at restFrame.
  const A=DATA.acorn,o=SQ.off;ctx.drawImage(SQ.BM_REST||SQ.REST,A.tl[0]+o.x,A.tl[1]+o.y,A.wh[0],A.wh[1])}
 function drawSquirrel(now){if(!DATA||(SQ.state!=='play'&&SQ.state!=='done'))return;
  if(SQ.state==='play'){if(!SQ.path)buildPath();const i=Math.max(0,pathIdx(now));drawAcorn();if(i>=SQ.path.length)return;
