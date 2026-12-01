@@ -1,4 +1,4 @@
-// ===================== CP6 (checkpoint 6, SEED MONEY BANK) — v78 =====================
+// ===================== CP6 (checkpoint 6, SEED MONEY BANK) — v79 =====================
 // Port of v1 cp6/cp6.js (Builder 4, Nov 14 2026) onto the BASE LAYER.
 // What changed vs v1 (and why — the base layer is NOT bv1):
 //  * No eval hook: v1 wired in via window.__cp6Eval + `step` / `startIdea` /
@@ -72,27 +72,40 @@
 //  * Placement: tapping the card takes the player upstairs to the acorn
 //    on its own (v77 — Chris Dec 1: auto-upstairs), then the player taps
 //    the acorn hex. Only the acorn hex is accepted; other taps are
-//    swallowed. The bank is a ONE-TIME build (v77): once built the card
+//    swallowed. The camera is FREE while placing (v79 — Chris Dec 1):
+//    the player can zoom out and look around before tapping the acorn;
+//    BASE_PLACING is NOT held (it would freeze the camera), and only a
+//    real tap (<12 px) places — a camera drag can never place by accident.
+//    The bank is a ONE-TIME build (v77): once built the card
 //    is gone forever — bulldozing returns the acorn but never re-offers
 //    the bank, so it can never be built again.
 //  * The queen trip reuses v1's numbers verbatim: GONE_S 0.6, BUILD_S 5,
 //    QW speed/stride, QH 6 frames 400x340 @ 8 fps, bankPt fractions,
-//    draw transform (x-.52S, y-.52S, S, S), 900 ms fade-in. BANK.S,
+//    draw transform (x-.52S, y-.52S, S, S). The bank fades in UNDER the
+//    covering cloud over the last 1.7 s of the hammer (v1 buildCover().room,
+//    v79) — the old 900 ms post-build fade is already done by then.
 //    EVERY_S, PER_ANT and the shared BANK object come from cp5.
 //  * Payout (v77 — Chris Dec 1): the bank pays a FLAT $5 every 120 s,
 //    no ants needed. The assign feature stays (ants can still be put
 //    inside), but it no longer gates the timer or the payout.
-//  * The idea game (v78 — Chris Dec 1): THREE BRAINS, the illusion of
+//  * The idea game (v79 — Chris Dec 1): THREE BRAINS, the illusion of
 //    choice — the player taps any one of the three brains and the SAME
-//    idea is revealed: the Seed Money Bank picture grows at the centre
-//    (arrow-game.js popImg hook, passed by startIdeaGame — the pop only;
-//    the spots are always brains). The player never knows all three give
-//    the same idea. v77 showed the bank picture in the spots instead of
-//    brains; that was a misread, corrected here.
-//  * The dust cloud (v78 — Chris Dec 1): the queen's 5 s hammer runs
-//    under a real dust cloud (v1's dustAt, 25 ellipses, bank-wide) that
-//    clears as the bank appears. v77 drew 4 tiny puffs that were
-//    invisible on the phone.
+//    idea is revealed. The reveal is smooth, in three beats (arrow-game.js):
+//    the picked BRAIN flies to the centre and grows (its own pop), then
+//    CROSS-FADES into the Seed Money Bank picture at the SAME size (the
+//    idea came from the brain), then the BANK grows bigger at the centre.
+//    No instant brain -> bank swap. The player never knows all three give
+//    the same idea. v78's pop showed the bank picture directly (no brain
+//    in the pop); that was a misread, corrected here.
+//  * The build cloud (v79 — Chris Dec 1): the queen's 5 s hammer runs
+//    under a WAY BIGGER cloud that COVERS the acorn — v1's drawBuildCloud
+//    (the 5x4 radial-gradient cover, base-layer.js:3430), not just the
+//    dustAt puffs. v78's dustAt alone was only PART of the cloud (the
+//    acorn stayed visible through the sparse puffs). The cover grows in
+//    over 0.45 s, hides the acorn while it fades into the bank, and clears
+//    over the last 1.7 s as the bank fades in underneath it (buildCover).
+//    The queen hammers IN FRONT of her own cloud (v1: she digs in front
+//    of the cloud).
 // Classic script, one global: window.cp6. No ES modules, no CDN.
 (function(){'use strict';
 const C6={ready:false,errs:{},log:[],idea:{bank:false},builtOnce:false,inside:[],picking:false,money:0,game:null,sched:false,seenBrains:0,panel:false,panelArmed:false,transit:[]};
@@ -143,6 +156,25 @@ function dustK(){const HT=HEX.w*Math.sqrt(3)/4;return 2*HT*1.05/147}
 // carries its own faithful copy (v78 — Chris Dec 1: the dust cloud was
 // missing while the queen hammered the bank).
 function dustAt(t,wx,wy,dur,k){const fade=Math.min(1,t/.3,(dur-t)/.45);if(fade<=0)return;ctx.save();ctx.translate(wx,wy);ctx.scale(k,k);for(let i=0;i<25;i++){let p=((t*.65+i*.137)%1),a=i*2.399;let x=Math.cos(a)*p*120,y=-Math.sin(p*Math.PI)*80+(i%4)*7;let r=(20+p*22)*(1-p*.3);ctx.globalAlpha=clamp(fade)*(.16+.18*(1-p));ctx.fillStyle=['#bc9869','#c9ac7e','#9b784c'][i%3];ctx.beginPath();ctx.ellipse(x,y,r,r*.75,0,0,Math.PI*2);ctx.fill()}ctx.restore()}
+// v1 build cloud (v1 index.html:388 + 1061-1065, the base layer's
+// drawBuildCloud, base-layer.js:2889 + 3430): the cover grows in over
+// 0.45 s, holds, then clears over the last 1.7 s as the item fades in
+// underneath it (buildCover().room). v79 (Chris Dec 1): the dustAt puffs
+// alone were only PART of the cloud — the acorn stayed visible through
+// them. This 5x4 grid of big opaque radial-gradient blobs is the WAY
+// BIGGER cloud that COVERS the acorn while it fades into the bank.
+// Sizing: v1's room cloud is ~1x the room; the bank is small, so cp6's
+// cloud is ~2x the bank (hw = hh = 0.8*S) — clearly bigger than the
+// acorn, with the opaque core of every blob overlapping the acorn rect.
+const BUILD_FX={REVEAL_S:1.7,GROW_S:0.45,COLS:['188,152,105','201,172,126','155,120,76']};
+const easeFn=(typeof ease==='function')?ease:function(t){return t*t*(3-2*t)};
+function buildCover(tt){const out=easeFn(clamp((tt-(BUILD_S-BUILD_FX.REVEAL_S))/BUILD_FX.REVEAL_S));return {cover:easeFn(clamp(tt/BUILD_FX.GROW_S))*(1-out),room:out}}
+function drawBuildCloud(tt){const c=buildCover(tt);
+ if(c.cover>0.002){const cx=BANK.x,cy=BANK.y,hw=BANK.S*0.8,hh=BANK.S*0.8;
+  ctx.save();for(let j=0;j<5;j++)for(let i=0;i<4;i++){const n=j*4+i,ph=tt*1.3+n*1.7,x=cx+(-1+2*(i+.5)/4)*hw*.82+Math.sin(ph)*4,y=cy+(-1+2*(j+.5)/5)*hh*.86+Math.cos(ph*.8)*4,R0=Math.max(hw,hh)*(.62+.06*Math.sin(ph*1.1));
+   const g=ctx.createRadialGradient(x,y,0,x,y,R0),col=BUILD_FX.COLS[n%3],a=c.cover;g.addColorStop(0,'rgba('+col+','+(.96*a).toFixed(3)+')');g.addColorStop(.55,'rgba('+col+','+(.82*a).toFixed(3)+')');g.addColorStop(1,'rgba('+col+',0)');
+   ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,R0,0,Math.PI*2);ctx.fill()}ctx.restore()}
+ dustAt(tt,BANK.x,BANK.y+20,BUILD_S,dustK()*.8)}
 // v1 HOLE_UP / EMERGE_UP, from the opening's own numbers (the mound door
 // and the spot just out of it) — same formula as base-layer SCOUT_HOLE_UP
 // / SCOUT_EMERGE_UP, which live inside its IIFE. BASE_TEST._scoutHoleUp
@@ -205,7 +237,7 @@ function stepQueenBank(dt,now){if(!QB.step)return;QB.t+=dt;
  if(QB.step==='toPipe'){qWalk(dt,function(){QB.step='gone';QB.t=0})}
  else if(QB.step==='gone'){if(QB.t>=GONE_S){queen.x=hole.x;queen.y=hole.y;QB.step='up';QB.t=0;QB.path=[{x:emerge.x,y:emerge.y},bankPt('hammer')]}}
  else if(QB.step==='up')qWalk(dt,function(){QB.step='hammer';QB.t=0;QB.ht0=now;QB.face=1});
- else if(QB.step==='hammer'){if(QB.t>=BUILD_S){BANK.built=true;BANK.builtT=now;BANK.acorn=false;markBuilt();QB.step='back';QB.t=0;QB.path=[bankPt('walk'),{x:hole.x,y:hole.y}];plog('bankBuilt on hex '+(BANK.hex&&BANK.hex.join(',')))}}
+ else if(QB.step==='hammer'){if(QB.t>=BUILD_S){BANK.built=true;BANK.builtT=now-900;BANK.acorn=false;markBuilt();QB.step='back';QB.t=0;QB.path=[bankPt('walk'),{x:hole.x,y:hole.y}];plog('bankBuilt on hex '+(BANK.hex&&BANK.hex.join(',')))}} // v79: builtT is 900 ms in the past — the bank already faded in under the cloud during the last 1.7 s of the hammer, so the post-build fade is done.
  else if(QB.step==='back')qWalk(dt,function(){QB.step='down';QB.t=0});
  else if(QB.step==='down'){if(QB.t>=GONE_S){const appear=appearPt();queen.x=appear.x;queen.y=appear.y;QB.step=null;plog('queenBank done: queen home')}}
  if((typeof state==='string')&&state==='underground'&&typeof positionTarget==='function')positionTarget()}
@@ -213,18 +245,27 @@ function stepQueenBank(dt,now){if(!QB.step)return;QB.t+=dt;
 function drawQueenBank(now){if(!queenUp())return;const s=qSheetS();let a=1;
  const hole=holeUp();if(QB.step==='up'&&QB.path.length>1&&hole)a=clamp(Math.hypot(queen.x-hole.x,queen.y-hole.y)/10);
  ctx.save();ctx.globalAlpha*=a;
- if(QB.step==='hammer'){const im=QIM.side;if(imOk(im)){const f=Math.floor((now-QB.ht0)/1000*QH.FPS)%QH.N;ctx.translate(queen.x,queen.y);if(QB.face>0)ctx.scale(-1,1);ctx.drawImage(im,f*400,0,400,340,-QH.ax.side*s,-QH.ay*s,400*s,340*s)}ctx.restore();
-  // v78 (Chris Dec 1): a real DUST CLOUD while she hammers — v1's
-  // dustAt (25 ellipses, bank-wide), called exactly as v1 called it.
-  // The cloud fades in over 0.3 s and clears over the last 0.45 s, so
-  // it is gone as the bank appears. v77's 4 tiny puffs were invisible.
-  dustAt((QB.t)%BUILD_S,BANK.x,BANK.y+20,BUILD_S,dustK()*.8);
+ if(QB.step==='hammer'){
+  // v79 (Chris Dec 1): the WAY BIGGER covering cloud FIRST — it covers
+  // the acorn and the bank fading in underneath it. The queen hammers IN
+  // FRONT of her own cloud (v1: she digs in front of the cloud), so her
+  // strip is drawn after it.
+  drawBuildCloud(QB.t);
+  const im=QIM.side;if(imOk(im)){const f=Math.floor((now-QB.ht0)/1000*QH.FPS)%QH.N;ctx.translate(queen.x,queen.y);if(QB.face>0)ctx.scale(-1,1);ctx.drawImage(im,f*400,0,400,340,-QH.ax.side*s,-QH.ay*s,400*s,340*s)}ctx.restore();
   return}
  // walk: the opening's locked walk strip (already loaded as art.walk)
  if(typeof sprite==='function'&&typeof art==='object'&&art.walk){sprite(art.walk,Math.floor(QB.wf)%16,16,queen.x,queen.y,qUnderW(),a,QB.face>0);ctx.restore();return}
  ctx.restore()}
 
-function drawBank(now){if(!BANK.built||!imOk(BANK_IM))return;const S=BANK.S;let a=1;if(BANK.builtT&&now-BANK.builtT<900)a=clamp((now-BANK.builtT)/900);
+function drawBank(now){if(!imOk(BANK_IM))return;const S=BANK.S;let a=1;
+ // v79 (Chris Dec 1): the bank fades in UNDER the covering cloud during
+ // the last 1.7 s of the hammer (v1 buildCover().room) — the cloud hides
+ // the acorn -> bank transition, then clears to reveal the bank. Before
+ // that it is invisible (alpha 0). After the hammer it is fully opaque
+ // (builtT is set 900 ms in the past at completion, so the old 900 ms
+ // post-build fade is already done).
+ if(QB.step==='hammer'){a=buildCover(QB.t).room;if(a<=0)return}
+ else{if(!BANK.built)return;if(BANK.builtT&&now-BANK.builtT<900)a=clamp((now-BANK.builtT)/900)}
  ctx.save();ctx.globalAlpha*=a;ctx.drawImage(BANK_IM,BANK.x-.52*S,BANK.y-.52*S,S,S);ctx.restore()}
 // v77 (Chris Dec 1): flat $5 every 120 s — no ants needed. The assign
 // feature stays, but it no longer gates the timer or the payout.
@@ -373,7 +414,13 @@ function acornHex(){ensureBankHex();return {q:BANK.hex[0],r:BANK.hex[1],cx:BANK.
 function startBankPlace(){if(!C6.idea.bank||BANK.built||C6.builtOnce||QB.step)return false;
  if(typeof window!=='undefined'&&window.BASE_PLACING)return false; // already carrying a base-layer item
  closeBuildMenu();
- C6.picking=true;try{if(typeof window!=='undefined')window.BASE_PLACING=true}catch(e){}
+ // v79 (Chris Dec 1): the camera is FREE while placing — do NOT hold
+ // BASE_PLACING (index.html's camera pan/zoom ignores the pointer while
+ // it is true, so holding it froze the camera upstairs). The player
+ // zooms out and looks around before tapping the acorn; the pointerup
+ // handler below only places on a real tap (<12 px), so a camera drag
+ // can never place the bank by accident.
+ C6.picking=true;
  showCancel(true);
  ensureBankHex();const c=acornHex();
  try{if(typeof begin==='function'&&state!=='entered')begin('entered');
@@ -447,7 +494,6 @@ function cp6Tick(dt,now){if(!C6.ready)return;
  stepBank(dt);stepMenuWait();stepBankAnts(dt);syncBrainPill();
  if(C6.idea.bank&&!BANK.built&&!C6.builtOnce)injectBankCard();
  if(C6.panel&&BANK.built)renderBankPanel();
- if(C6.picking&&typeof window!=='undefined'&&window.BASE_PLACING===false)window.BASE_PLACING=true;
  stepCp6Shortcut(now)}
 function loop(now){const n=now||performance.now();let dt=lastNow?Math.min(0.1,(n-lastNow)/1000):0;lastNow=n;lastDt=dt;
  guard('cp6.tick',function(){cp6Tick(dt,n);if(QB.step)stepQueenBank(dt,n)})();
@@ -487,7 +533,12 @@ function init(){if(C6.ready)return;
  if(typeof canvas!=='undefined'&&canvas&&canvas.addEventListener){canvas.addEventListener('pointerdown',function(e){try{C6.down={x:e.clientX,y:e.clientY,w:cw(e)}}catch(err){C6.down=null}},true);
  canvas.addEventListener('pointerup',function(e){
   try{const st=typeof state==='string'?state:'';const d=C6.down;C6.down=null;
-   const w=(d&&d.w&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<12)?d.w:cw(e);if(!w)return;
+   // v79 (Chris Dec 1): the camera is FREE while placing, so a drag pans
+   // or zooms it — only a real TAP (the finger moved <12 px) may place
+   // the bank or open anything. A drag ending on the acorn, the bank or
+   // the $ bubble is a camera move, not a tap, and is ignored.
+   if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>=12)return;
+   const w=d.w||cw(e);if(!w)return;
    if(C6.picking){onPickHex(w);return}
    if(st==='entered'&&!QB.step&&!document.getElementById('cineBlock')){if(BANK.built&&!BANK.ready&&bankAtWorld(w)){openBankPanel();return}if(hitAcorn(w)){openBuildMenuFromAcorn();return}}
    if(st==='entered'&&BANK.ready&&hitBankBub(w)){collectBank()}}catch(err){}},true)}
