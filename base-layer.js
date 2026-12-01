@@ -356,7 +356,7 @@
   // whenever she leaves the bed (any build activity distracts her, v1 brainReset).
   var BRAIN_EVERY = 120; // v1 CHAMBER_BUB.EVERY_S
   var BRAIN_COINS = [2, 3]; // v1
-  var BRAIN_CAP = 9; // CHECKPOINT 5 ends at 9 brains (v1's squirrel comes at 9, idea game at 10 — checkpoint 6)
+  var BRAIN_CAP = 10; // CHECKPOINT 6 ends at 10 brains (v1's idea game at 10 — the seed money bank; checkpoint 5 ended at 9, where the squirrel comes)
   var BR = { t: 0, ready: false, brains: 0, coins: 0 };
   function brainReset() { BR.t = 0; }
   function queenHeadW() { return { x: queen.x, y: queen.y - QUEEN_UNDER_W * 0.58 }; } // v1
@@ -423,7 +423,7 @@
       return;
     }
     // v1 brain counter (see above): counts down BRAIN_EVERY-BR.t above her head.
-    // Checkpoint 5 stops at 9 brains: no counter once she has 9.
+    // Checkpoint 6 stops at 10 brains: no counter once she has 10.
     if (BR.brains < BRAIN_CAP && !BR.ready && atHome() && QN.mode === 'idle' && !QN.busy) {
       drawTag(queen.x, queen.y - QUEEN_UNDER_W * 0.62, brainMmss(BRAIN_EVERY - BR.t), 0, 0);
     }
@@ -446,7 +446,7 @@
     setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 700);
   }
   function tapBrainBubble(b) {
-    BR.ready = false; BR.t = 0; BR.brains = Math.min(BRAIN_CAP, BR.brains + 1); // checkpoint 5 stops at 9 brains
+    BR.ready = false; BR.t = 0; BR.brains = Math.min(BRAIN_CAP, BR.brains + 1); // checkpoint 6 stops at 10 brains
     var n = BRAIN_COINS[0] + Math.floor(Math.random() * (BRAIN_COINS[1] - BRAIN_COINS[0] + 1));
     BR.coins += n;
     floatTxt('+1', b.x, b.y);
@@ -4744,7 +4744,7 @@
 
   renderMenu();
 
-  // TEST-ONLY ?start=downstairs / ?checkpoint=2 / ?checkpoint=3 / ?checkpoint=4 / ?checkpoint=5: skip the (LOCKED) opening to the exact real arrival state.
+  // TEST-ONLY ?start=downstairs / ?checkpoint=2 / ?checkpoint=3 / ?checkpoint=4 / ?checkpoint=5 / ?checkpoint=6: skip the (LOCKED) opening to the exact real arrival state.
   // ?checkpoint=2 is Chris's Checkpoint 2 test link: straight underground, menu open, ready to place.
   // ?checkpoint=3 is the same for checkpoint 3 testing.
   // ?checkpoint=4 is the same for checkpoint 4 testing, PLUS the trade-school
@@ -4754,6 +4754,12 @@
   // rests on her bed, so the 120 s brain timer runs and the next brain bubble
   // (tap = 9 brains) brings the squirrel. No save exists, so a reload starts
   // over at 8 brains again — the squirrel replays once per session.
+  // ?checkpoint=6 is the same for checkpoint 6 testing, PLUS 9 brains
+  // already collected (setupCp6Test): the next brain bubble (tap = 10
+  // brains) opens the idea game. The squirrel scene itself is skipped —
+  // cp6 marks it done and puts the acorn on the bank hex (cp6.js,
+  // ?checkpoint=6 shortcut), so the test starts with the acorn on the
+  // surface and 9 brains.
   function setupTradeTest() {
     // CHECKPOINT 4 test shortcut (Chris, Nov 17): start with the
     // prerequisites already met, so checkpoint 4 can be tested WITHOUT
@@ -4821,7 +4827,17 @@
     // spiral and the 9th brain never comes from just waiting.
     queen.x = QN.home.x; queen.y = QN.home.y;
   }
-  if (URLQ.get('start') === 'downstairs' || URLQ.get('checkpoint') === '2' || URLQ.get('checkpoint') === '3' || URLQ.get('checkpoint') === '4' || URLQ.get('checkpoint') === '5') {
+  function setupCp6Test() {
+    // CHECKPOINT 6 test shortcut: the whole checkpoint 5 test setup (bed,
+    // three grown ants at desks, trade school open) PLUS 9 brains already
+    // collected, so the 10th brain bubble (10 s away, BR.t=110) opens the
+    // idea game. The squirrel scene itself is skipped — cp6 marks it done
+    // and puts the acorn on the bank hex (cp6.js, ?checkpoint=6 shortcut).
+    setupCp5Test();
+    BR.brains = 9; BR.t = 110; BR.ready = false;
+    queen.x = QN.home.x; queen.y = QN.home.y;
+  }
+  if (URLQ.get('start') === 'downstairs' || URLQ.get('checkpoint') === '2' || URLQ.get('checkpoint') === '3' || URLQ.get('checkpoint') === '4' || URLQ.get('checkpoint') === '5' || URLQ.get('checkpoint') === '6') {
     var go = function () {
       if (typeof ready !== 'undefined' && !ready) { setTimeout(go, 40); return; }
       loadBasement();
@@ -4830,6 +4846,7 @@
       begin('underground');
       if (URLQ.get('checkpoint') === '4') setupTradeTest(); // CHECKPOINT 4: the trade-school prerequisites, ready to test
       if (URLQ.get('checkpoint') === '5') setupCp5Test(); // CHECKPOINT 5: trade-school prerequisites + 8 brains, ready to test
+      if (URLQ.get('checkpoint') === '6') setupCp6Test(); // CHECKPOINT 6: trade-school prerequisites + 9 brains, ready to test
       // Snap the camera to the real arrival view. The descending transition
       // does this in the real flow; the hook skips it, so without this the
       // camera stays at the start view and placed items sit off-screen.
