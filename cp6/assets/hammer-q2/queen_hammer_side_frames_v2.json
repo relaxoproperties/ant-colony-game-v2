@@ -1,0 +1,248 @@
+{
+ "notes": "Queen side hammer (build) loop v2, facing LEFT (the building is to her left; for a building on the right draw mirrored, as the game does for Albert). Built from the worker side build art buildside-plain.png (6 x 176x168, feet 119.5,123.75, drawn at MS=844/2230) scaled with the queen (QSCALE 1.3), plus the frame-125 make-up (abdomen x1.45, folded wings flat along the abdomen, crown). v2 (GM QC 1:07 PM): crown scaled with the head (gain 1.18681, f125 crown/head ratio), pale edge halo removed (source de-fringe + colour decontam + alpha levels/erode), unsharp at final scale, Lab mean grade toward the walk, wing-root line ends cleaned. Each frame is a 400x340 RGBA cell; the FEET (buildside 119.5,111 = foot bottom edge) are at cell (200,240) in the pixels, exactly as v1. ANCHOR = (200,273.18) = Albert's in-game build anchor (119.5,123.75) mapped into the cell: put THIS point on the queen's map position so she stands exactly where Albert would (feet ~4.8 world px above the point x QSCALE, as the worker). Draw each cell at 0.189079 world px per frame px. LOOP in place at 8 fps (125 ms per frame, 750 ms per loop), frame = floor(t*8)%6, HIT on frame 4 (same driver as the worker). Frames 0=1=2 and 3=5 are identical, exactly as in the worker source.",
+ "version": "v2",
+ "fps": 8,
+ "frame_count": 6,
+ "total_duration_ms": 750.0,
+ "cell_w": 400,
+ "cell_h": 340,
+ "sheet_cols": 6,
+ "sheet_rows": 1,
+ "sheet_w": 2400,
+ "sheet_h": 340,
+ "sheet_file": "queen_hammer_side_strip_v2.png",
+ "anchor_in_cell": [
+  200,
+  273.18
+ ],
+ "feet_in_cell": [
+  200,
+  240
+ ],
+ "anchor_note": "anchor = Albert in-game build anchor equivalent (v1 used the feet point 200,240)",
+ "map_px_per_frame_px": 0.11795679950175049,
+ "frame_px_per_map_px": 8.47768,
+ "game_K_world_per_map": 1.6029544,
+ "world_px_per_frame_px": 0.18907937077124876,
+ "QSCALE": 1.3,
+ "body_crown_height_map_px": 22.294,
+ "body_crown_height_map_px_per_frame": [
+  22.294,
+  22.294,
+  22.294,
+  22.294,
+  22.294,
+  22.294
+ ],
+ "body_crown_height_note": "measured from the feet line y240 (not the anchor) to the top alpha>128 row",
+ "loop": true,
+ "driver": "floor(t*8)%6",
+ "hit_frame": 4,
+ "loop_ms": 750,
+ "source": "buildside-plain.png md5 45fffb337ddc54ff9e17c65e0851360d",
+ "source_scale_MS": 0.37847533632286995,
+ "frame_px_per_source_px": 2.60218,
+ "identical_frames": [
+  [
+   0,
+   1,
+   2
+  ],
+  [
+   3,
+   5
+  ]
+ ],
+ "feet_mapping_source_to_cell": [
+  [
+   119.5,
+   111
+  ],
+  [
+   200,
+   240
+  ]
+ ],
+ "albert_anchor_source": [
+  119.5,
+  123.75
+ ],
+ "albert_anchor_in_cell": [
+  200,
+  273.18
+ ],
+ "crown_gain": 1.18681,
+ "crown_head_ratio": {
+  "units": "walk-art px (frame px = x k 0.31208); head boxes: walk art x324-523 y92-245 (f125 head), build art x117-142 y51-74 x U 8.33806",
+  "f125": {
+   "crown_w_walkart_px": 124.0,
+   "head_w": 200,
+   "head_h": 154,
+   "crown_per_head_w": 0.62,
+   "crown_per_head_h": 0.8052,
+   "crown_per_head_sqrt_area": 0.7066,
+   "crown_w_frame_px": 38.7,
+   "head_w_frame_px": 62.42,
+   "head_h_frame_px": 48.06
+  },
+  "v1": {
+   "crown_w_walkart_px": 124.0,
+   "head_w": 216.79,
+   "head_h": 200.11,
+   "crown_per_head_w": 0.572,
+   "crown_per_head_h": 0.6196,
+   "crown_per_head_sqrt_area": 0.5953,
+   "crown_w_frame_px": 38.7,
+   "head_w_frame_px": 67.66,
+   "head_h_frame_px": 62.45
+  },
+  "v2": {
+   "crown_w_walkart_px": 147.16,
+   "head_w": 216.79,
+   "head_h": 200.11,
+   "crown_per_head_w": 0.6788,
+   "crown_per_head_h": 0.7354,
+   "crown_per_head_sqrt_area": 0.7066,
+   "crown_w_frame_px": 45.93,
+   "head_w_frame_px": 67.66,
+   "head_h_frame_px": 62.45
+  },
+  "crown_gain_v2_over_v1": 1.18681,
+  "note": "crown gain = sqrt(head area build/walk); v2 restores the f125 crown/head ratio on the sqrt-area head size (by width alone it is 0.679 vs f125 0.620, by height 0.736 vs 0.805: the build head is relatively wider/taller-than-f125 in different proportions)"
+ },
+ "lab": {
+  "space": "CIE Lab D65, mean of opaque (alpha>=250) pixels",
+  "albert_walk_src": [
+   39.798,
+   24.444,
+   31.648
+  ],
+  "albert_build_src_before": [
+   42.71,
+   23.276,
+   27.773
+  ],
+  "shift_applied_to_build_src": [
+   -2.912,
+   1.168,
+   3.875
+  ],
+  "queen_walk_Q1_frames_16": [
+   47.423,
+   20.01,
+   28.32
+  ],
+  "queen_hammer_v1_frames_6": [
+   49.253,
+   19.838,
+   26.149
+  ],
+  "queen_hammer_v2_frames_6": [
+   45.474,
+   21.202,
+   28.606
+  ],
+  "dE_to_Q1_walk_frames": {
+   "v1": 2.845,
+   "v2": 2.302
+  }
+ },
+ "frames": [
+  {
+   "index": 0,
+   "file": "frames/queen_hammer_v2_00.png",
+   "sheet_x": 0,
+   "sheet_y": 0,
+   "w": 400,
+   "h": 340,
+   "duration_ms": 125.0,
+   "t_start_ms": 0.0,
+   "anchor_x": 200,
+   "anchor_y": 273.18,
+   "feet_y_in_cell": 240,
+   "rotation_deg_baked": 0,
+   "phase": "raise",
+   "hit": false
+  },
+  {
+   "index": 1,
+   "file": "frames/queen_hammer_v2_01.png",
+   "sheet_x": 400,
+   "sheet_y": 0,
+   "w": 400,
+   "h": 340,
+   "duration_ms": 125.0,
+   "t_start_ms": 125.0,
+   "anchor_x": 200,
+   "anchor_y": 273.18,
+   "feet_y_in_cell": 240,
+   "rotation_deg_baked": 0,
+   "phase": "raise",
+   "hit": false
+  },
+  {
+   "index": 2,
+   "file": "frames/queen_hammer_v2_02.png",
+   "sheet_x": 800,
+   "sheet_y": 0,
+   "w": 400,
+   "h": 340,
+   "duration_ms": 125.0,
+   "t_start_ms": 250.0,
+   "anchor_x": 200,
+   "anchor_y": 273.18,
+   "feet_y_in_cell": 240,
+   "rotation_deg_baked": 0,
+   "phase": "raise",
+   "hit": false
+  },
+  {
+   "index": 3,
+   "file": "frames/queen_hammer_v2_03.png",
+   "sheet_x": 1200,
+   "sheet_y": 0,
+   "w": 400,
+   "h": 340,
+   "duration_ms": 125.0,
+   "t_start_ms": 375.0,
+   "anchor_x": 200,
+   "anchor_y": 273.18,
+   "feet_y_in_cell": 240,
+   "rotation_deg_baked": 0,
+   "phase": "swing",
+   "hit": false
+  },
+  {
+   "index": 4,
+   "file": "frames/queen_hammer_v2_04.png",
+   "sheet_x": 1600,
+   "sheet_y": 0,
+   "w": 400,
+   "h": 340,
+   "duration_ms": 125.0,
+   "t_start_ms": 500.0,
+   "anchor_x": 200,
+   "anchor_y": 273.18,
+   "feet_y_in_cell": 240,
+   "rotation_deg_baked": 0,
+   "phase": "hit",
+   "hit": true
+  },
+  {
+   "index": 5,
+   "file": "frames/queen_hammer_v2_05.png",
+   "sheet_x": 2000,
+   "sheet_y": 0,
+   "w": 400,
+   "h": 340,
+   "duration_ms": 125.0,
+   "t_start_ms": 625.0,
+   "anchor_x": 200,
+   "anchor_y": 273.18,
+   "feet_y_in_cell": 240,
+   "rotation_deg_baked": 0,
+   "phase": "swing",
+   "hit": false
+  }
+ ]
+}
