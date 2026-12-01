@@ -1,4 +1,4 @@
-// ===================== CP6 (checkpoint 6, SEED MONEY BANK) — v76 =====================
+// ===================== CP6 (checkpoint 6, SEED MONEY BANK) — v77 =====================
 // Port of v1 cp6/cp6.js (Builder 4, Nov 14 2026) onto the BASE LAYER.
 // What changed vs v1 (and why — the base layer is NOT bv1):
 //  * No eval hook: v1 wired in via window.__cp6Eval + `step` / `startIdea` /
@@ -42,9 +42,12 @@
 //    least-invasive fix for spec §8.8; the meter simply sits at 10/10).
 //  * The tray card: base-layer renderMenu() rebuilds #emptyTray's
 //    innerHTML on every render, so v1's one-time append would be wiped.
-//    cp6 re-injects the card from its tick whenever it is missing (queen
-//    tab only), and styles it with the base layer's own card classes
-//    (.bl-card/.bl-thumb/.bl-name/.bl-build), not v1's .bvCard.
+//    cp6 re-injects the card from its tick whenever it is missing (trade /
+//    hammer tab only — v77, Chris Dec 1: the bank picture lives in the
+//    hammer menu), and styles it with the base layer's own card classes
+//    (.bl-card/.bl-thumb/.bl-name/.bl-build), not v1's .bvCard. Tapping
+//    the card (picture or BUILD) takes the player upstairs to the acorn
+//    on its own (v77 — no separate BUILD tap then hex tap).
 //  * The brain-button flash: v1 flashed #bvBrainBtn, which does not exist
 //    here. The equivalent is one pulse on #queenTarget (tap the queen =
 //    the brain menu) when the idea lands. No pop-up, per v1.
@@ -66,16 +69,25 @@
 //    the hole, walks to the bank door, vanishes inside (state 'gone').
 //    "Send home" walks him back out. Cap 4. Bulldoze teleports the
 //    inside ants home (they walk out only on "Send home").
-//  * Placement is MANUAL (player picks the card and taps the acorn hex),
-//    per the v1 build — not NP5's auto-start. Only the acorn hex is
-//    accepted; other taps are swallowed.
+//  * Placement: tapping the card takes the player upstairs to the acorn
+//    on its own (v77 — Chris Dec 1: auto-upstairs), then the player taps
+//    the acorn hex. Only the acorn hex is accepted; other taps are
+//    swallowed. The bank is a ONE-TIME build (v77): once built the card
+//    is gone forever — bulldozing returns the acorn but never re-offers
+//    the bank, so it can never be built again.
 //  * The queen trip reuses v1's numbers verbatim: GONE_S 0.6, BUILD_S 5,
 //    QW speed/stride, QH 6 frames 400x340 @ 8 fps, bankPt fractions,
 //    draw transform (x-.52S, y-.52S, S, S), 900 ms fade-in. BANK.S,
 //    EVERY_S, PER_ANT and the shared BANK object come from cp5.
+//  * Payout (v77 — Chris Dec 1): the bank pays a FLAT $5 every 120 s,
+//    no ants needed. The assign feature stays (ants can still be put
+//    inside), but it no longer gates the timer or the payout. The idea
+//    game shows the BANK picture growing at the centre (arrow-game.js
+//    popImg hook, passed by startIdeaGame) — the same picture that
+//    gets built, not a brain.
 // Classic script, one global: window.cp6. No ES modules, no CDN.
 (function(){'use strict';
-const C6={ready:false,errs:{},log:[],idea:{bank:false},inside:[],picking:false,money:0,game:null,sched:false,seenBrains:0,panel:false,panelArmed:false,transit:[]};
+const C6={ready:false,errs:{},log:[],idea:{bank:false},builtOnce:false,inside:[],picking:false,money:0,game:null,sched:false,seenBrains:0,panel:false,panelArmed:false,transit:[]};
 const URLQ=new URLSearchParams(location.search);
 const _src=(document.currentScript&&document.currentScript.src)||'';
 const BASE=window.CP6_BASE||((_src.replace(/[^/]+$/,'')||'cp6/')+'assets/');
@@ -198,7 +210,9 @@ function drawQueenBank(now){if(!queenUp())return;const s=qSheetS();let a=1;
 
 function drawBank(now){if(!BANK.built||!imOk(BANK_IM))return;const S=BANK.S;let a=1;if(BANK.builtT&&now-BANK.builtT<900)a=clamp((now-BANK.builtT)/900);
  ctx.save();ctx.globalAlpha*=a;ctx.drawImage(BANK_IM,BANK.x-.52*S,BANK.y-.52*S,S,S);ctx.restore()}
-function stepBank(dt){if(!BANK.built||BANK.ready)return;const n=bankIn().length;if(!n)return;BANK.t+=dt;if(BANK.t>=BANK.EVERY_S){BANK.t=0;BANK.ready=BANK.PER_ANT*n}}
+// v77 (Chris Dec 1): flat $5 every 120 s — no ants needed. The assign
+// feature stays, but it no longer gates the timer or the payout.
+function stepBank(dt){if(!BANK.built||BANK.ready)return;BANK.t+=dt;if(BANK.t>=BANK.EVERY_S){BANK.t=0;BANK.ready=BANK.PER_ANT}}
 function collectBank(){if(!BANK.ready)return 0;const v=BANK.ready;BANK.ready=0;BANK.t=0;
  try{C6.money+=v;flashSeed();syncBrainPill();
   const p=bankPt('bub');floatTxt('+$'+v,p.x,p.y)}catch(e){}
@@ -208,7 +222,7 @@ function collectBank(){if(!BANK.ready)return 0;const v=BANK.ready;BANK.ready=0;B
 // No queen-level counter. No auto-start: after the idea the bank appears in the build menu; the player
 // picks it, is offered only the acorn hex (window.CP5_ACORN_HEX), then the existing queen-hammer sequence runs.
 function markIdea(){plog('idea: seed bank accepted')}
-function markBuilt(){plog('bank built')}
+function markBuilt(){C6.builtOnce=true;removeBankCard();plog('bank built')}
 function sharedHex(){const h=window.CP5_ACORN_HEX||(window.cp5&&cp5.acornHex)||(window.cp5&&cp5.pickAcornHex&&cp5.pickAcornHex());return h?h.slice():[2,-2]}
 function ensureBankHex(){const h=sharedHex();BANK.hex=h.slice();const c=hexCenter(h[0],h[1]);BANK.x=c.cx;BANK.y=c.cy}
 
@@ -216,6 +230,17 @@ function ensureBankHex(){const h=sharedHex();BANK.hex=h.slice();const c=hexCente
 // Here the brain button is the queen herself (tap queen -> brain menu), so the flash is one pulse on #queenTarget.
 function acceptIdea(){if(C6.idea.bank)return;C6.idea.bank=true;markIdea();plog('idea: seed money bank (10th brain)');
  try{syncBrainPill();seedHudCss();const q=document.querySelector('#queenTarget');if(q){q.style.animation='';void q.offsetWidth;q.style.animation='cp6qflash .9s ease';setTimeout(function(){q.style.animation=''},950)}}catch(e){}
+ showBankCard()}
+// v77 (Chris Dec 1): the bank picture lives in the HAMMER (trade) menu,
+// and the build menu is usually always open — so when the idea lands,
+// open the menu and show the hammer tab with the bank card in it.
+function showBankCard(){
+ try{
+  const q=document.querySelector('#queenTarget');if(q)q.click(); // open the build menu (programmatic click passes through)
+  const tab=document.querySelector('#emptyTray [data-tab="trade"]');
+  if(tab)tab.click(); // hammer tab
+  else{const qt=document.querySelector('#emptyTray [data-tab="queen"]');if(qt)qt.click()}
+ }catch(e){}
  injectBankCard()}
 // Chris 12:18 PM ET: the idea comes ONLY from the old three-brain idea game (tapping the 10th brain bubble -> startIdea), never on its own.
 function offerIdea(){}
@@ -229,7 +254,7 @@ function offerIdea(){}
 function startIdeaGame(){if(C6.idea.bank||BANK.built||C6.game||typeof startArrowGame!=='function')return null;
  try{closeBuildMenu()}catch(e){}
  noCaption();C6.game=startArrowGame('Queen',function(r){const id=r&&r.id;C6.game=null;C6.lastGame=r;plog('idea game done: '+(id||r));
-  if(id==='seedbank')acceptIdea()},{container:(typeof game!=='undefined'&&game)||document.querySelector('#game'),brains:3,ids:['seedbank','seedbank','seedbank']});
+  if(id==='seedbank')acceptIdea()},{container:(typeof game!=='undefined'&&game)||document.querySelector('#game'),brains:3,ids:['seedbank','seedbank','seedbank'],popImg:IDEA_PIC}); // v77: the growing idea IS the bank picture
  plog('idea game: 3 brains');return C6.game}
 // CP5-4: the old idea game's 'Queen had an idea!' words (.ag-cap, locked arrow-game.js untouched) are hidden by a CSS rule; the brain still pops.
 function noCaption(){if(document.getElementById('cp6NoCap'))return;const st=document.createElement('style');st.id='cp6NoCap';st.textContent='.ag-cap{display:none!important}';document.head.appendChild(st)}
@@ -245,15 +270,18 @@ function hitAcorn(w){if(!BANK.acorn||BANK.built)return false;return hitAcornHex(
 function mmss(t){t=Math.max(0,Math.ceil(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
 function openBankPanel(){if(!BANK.built)return false;C6.panel=true;renderBankPanel();plog('bank panel');return true}
 function closeBankPanel(){C6.panel=false;C6.panelArmed=false;const el=document.getElementById('cp6BankPanel');if(el&&el.parentNode)el.parentNode.removeChild(el)}
-// Bulldozer on the bank (GM decision, Chris 12:20 "sensible behaviour"): the bank is taken down and the ACORN comes back on the same hex, the bank
-// card is back in the build menu (idea kept), so it can be rebuilt there. Same busy guard as port-b dozerCheck (queen busy / placing / idea game).
+// Bulldozer on the bank (v77 — Chris Dec 1: once the bank is built, the
+// player can NEVER build it again): the bank is taken down and the ACORN
+// comes back on the same hex, but the bank card NEVER comes back — no
+// rebuild. Same busy guard as port-b dozerCheck (queen busy / placing /
+// idea game).
 function bulldozeBank(){if(!BANK.built)return false;if(QB.step||C6.picking||C6.game){toast('The queen is busy - try again in a moment');return false}
  closeBankPanel();
  // The ants inside come straight home (they walk out only on "Send home").
  bankIn().slice().forEach(function(a){releaseAntHome(a,true)});
  C6.transit.slice().forEach(function(a){releaseAntHome(a,true)});
  BANK.built=false;BANK.builtT=0;BANK.ready=0;BANK.t=0;BANK.acorn=true;C6.inside.length=0;C6.transit.length=0;
- plog('bank bulldozed: acorn back on hex '+(BANK.hex&&BANK.hex.join(',')));injectBankCard();return true}
+ plog('bank bulldozed: acorn back on hex '+(BANK.hex&&BANK.hex.join(','))+', card gone for good');return true}
 
 // ---- ant intake: assign a grown ant to the bank, walk him in/out ----
 // Reuses the base layer's own walker: stepAnt walks any ant whose state is
@@ -306,7 +334,7 @@ function renderBankPanel(){if(!C6.panel||!BANK.built)return;const g=(typeof game
  const mk=function(tag,txt,cls){const d=document.createElement(tag);if(cls)d.className=cls;if(txt!=null)d.textContent=txt;el.appendChild(d);return d};
  mk('div','Seed Money Bank','bl-bname');
  const L=bankIn();
- const sub=L.length?(BANK.ready?'$'+BANK.ready+' ready to collect':'Next $'+(BANK.PER_ANT*L.length)+' in '+mmss(BANK.EVERY_S-BANK.t)+' ('+L.length+'/'+CAP_BANK+' ants)'):'Assign up to 4 ants: $5 each every 2:00';
+ const sub=BANK.ready?'$'+BANK.ready+' ready to collect':'Next $'+BANK.PER_ANT+' in '+mmss(BANK.EVERY_S-BANK.t)+(L.length?' ('+L.length+'/'+CAP_BANK+' ants)':'');
  mk('div',sub,'bl-bq');
  L.forEach(function(a,i){const row=document.createElement('div');row.className='bm3-row';row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0';
   const b=document.createElement('b');b.textContent='Ant '+(i+1);row.appendChild(b);
@@ -326,7 +354,7 @@ function renderBankPanel(){if(!C6.panel||!BANK.built)return;const g=(typeof game
 // ---- build menu: bank card only after the idea; placement offers ONLY the acorn hex ----
 const PLC={OK:'rgba(120,230,110,.30)',OK_LINE:'rgba(150,255,140,.95)',SUGGEST:'rgba(255,214,90,.95)'};
 function acornHex(){ensureBankHex();return {q:BANK.hex[0],r:BANK.hex[1],cx:BANK.x,cy:BANK.y}}
-function startBankPlace(){if(!C6.idea.bank||BANK.built||QB.step)return false;
+function startBankPlace(){if(!C6.idea.bank||BANK.built||C6.builtOnce||QB.step)return false;
  if(typeof window!=='undefined'&&window.BASE_PLACING)return false; // already carrying a base-layer item
  closeBuildMenu();
  C6.picking=true;try{if(typeof window!=='undefined')window.BASE_PLACING=true}catch(e){}
@@ -353,15 +381,26 @@ function drawPlaceHex(now){if(!C6.picking)return;
  ctx.fillStyle=PLC.OK;ctx.fill();ctx.strokeStyle=PLC.OK_LINE;ctx.lineWidth=2.5*lw;ctx.stroke();
  ctx.beginPath();hexStroke(c.cx,c.cy,w*(.86+.06*k));ctx.strokeStyle=PLC.SUGGEST;ctx.lineWidth=(3+2*k)*lw;ctx.stroke();
  ctx.restore()}
-function injectBankCard(){if(!C6.idea.bank||BANK.built)return;
+// v77 (Chris Dec 1): once the bank is built the card is GONE from the
+// menu — remove the stale card element now, so it does not sit visible in
+// the tray until the next renderMenu. injectBankCard will never put it
+// back (builtOnce), and tapping it would be a no-op anyway (startBankPlace
+// guards on builtOnce), but a visible card after the build is wrong.
+function removeBankCard(){try{const t=document.querySelector('#emptyTray');const card=t&&t.querySelector('[data-cp6="bank"]');if(card&&card.parentNode)card.parentNode.removeChild(card)}catch(e){}}
+function injectBankCard(){if(!C6.idea.bank||BANK.built||C6.builtOnce)return;
  const t=document.querySelector('#emptyTray');if(!t)return;
- // Queen tab only: the bank is a queen build. renderMenu rebuilds the tray
- // on every tab switch, so the tick re-injects whenever it is missing.
- const tab=t.querySelector('.bl-tab.on');if(tab&&tab.getAttribute('data-tab')&&tab.getAttribute('data-tab')!=='queen')return;
+ // v77 (Chris Dec 1): the bank picture lives in the HAMMER (trade) menu.
+ // renderMenu rebuilds the tray on every tab switch, so the tick
+ // re-injects whenever it is missing. Once built, builtOnce keeps the
+ // card gone forever (bulldozing never brings it back).
+ const tab=t.querySelector('.bl-tab.on');if(tab&&tab.getAttribute('data-tab')&&tab.getAttribute('data-tab')!=='trade')return;
  let cards=t.querySelector('.bl-cards');if(!cards)return;
  if(cards.querySelector('[data-cp6-build="bank"]'))return;
- const card=document.createElement('div');card.className='bl-card';card.setAttribute('data-cp6','bank');
+ const card=document.createElement('div');card.className='bl-card';card.setAttribute('data-cp6','bank');card.style.cursor='pointer';
  card.innerHTML='<div class="bl-thumb" style="background-image:url(\''+IDEA_PIC+'\')"></div><div class="bl-name">Seed Money Bank</div>';
+ // v77 (Chris Dec 1): tapping the bank PICTURE (the whole card) takes
+ // the player upstairs to the acorn on its own — no separate BUILD tap.
+ card.addEventListener('click',function(e){e.stopPropagation();startBankPlace()});
  const b=document.createElement('button');b.type='button';b.className='bl-build';b.setAttribute('data-cp6-build','bank');b.textContent='BUILD';
  b.addEventListener('click',function(e){e.stopPropagation();startBankPlace()});card.appendChild(b);cards.appendChild(card)}
 
@@ -390,7 +429,7 @@ function cp6Tick(dt,now){if(!C6.ready)return;
  if(b>=10&&!C6.idea.bank&&!BANK.built&&!C6.game&&!C6.sched){C6.sched=true;setTimeout(function(){C6.sched=false;startIdeaGame()},500)}
  if(C6.seenBrains!==b)C6.seenBrains=b;
  stepBank(dt);stepMenuWait();stepBankAnts(dt);syncBrainPill();
- if(C6.idea.bank&&!BANK.built)injectBankCard();
+ if(C6.idea.bank&&!BANK.built&&!C6.builtOnce)injectBankCard();
  if(C6.panel&&BANK.built)renderBankPanel();
  if(C6.picking&&typeof window!=='undefined'&&window.BASE_PLACING===false)window.BASE_PLACING=true;
  stepCp6Shortcut(now)}
@@ -455,12 +494,12 @@ function init(){if(C6.ready)return;
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
 
 window.cp6={init:guard('init',init),get ready(){return C6.ready},idea:C6.idea,QB,bank:BANK,
- debug:{C6,QB,BANK,QH,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,sendAntHome,totalMoney,flashSeed,injectBankCard,
+ debug:{C6,QB,BANK,QH,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,sendAntHome,totalMoney,flashSeed,injectBankCard,showBankCard,
   stockBank(n){C6.inside.length=0;for(let i=0;i<Math.max(1,n||1);i++)C6.inside.push({id:'bankant'+i,bank:{state:'in',stub:true}});return C6.inside.length},
   setBrains(n){plog('setBrains is a no-op in cp6 (BR is read-only from here)');return brains()},
   goUpstairs(){try{if(typeof begin==='function'&&state!=='entered')begin('entered');const h=BANK.hex||[2,-2],c=hexCenter(h[0],h[1]);if(window.openingDemo&&openingDemo.setView)openingDemo.setView({spp:Math.min((typeof MAX_SPP==='number'?MAX_SPP:4),2.4),lookX:c.cx,lookY:c.cy})}catch(e){}},
   get log(){return C6.log},get errs(){return Object.keys(C6.errs)},
-  state:function(){const trayEl=document.querySelector('#emptyTray');return {brains:brains(),brainCoins:brainCoins(),bankMoney:C6.money,total:totalMoney(),idea:!!C6.idea.bank,picking:!!C6.picking,qb:QB.step,acorn:!!BANK.acorn,built:!!BANK.built,ready:BANK.ready,hex:BANK.hex,x:BANK.x,y:BANK.y,inside:C6.inside.length,transit:C6.transit.length,tray:!!(document.querySelector('[data-cp6-build="bank"]')||(trayEl&&trayEl.querySelector('[data-cp6-build="bank"]'))),panel:!!C6.panel,game:!!C6.game}},
+  state:function(){const trayEl=document.querySelector('#emptyTray');return {brains:brains(),brainCoins:brainCoins(),bankMoney:C6.money,total:totalMoney(),idea:!!C6.idea.bank,builtOnce:!!C6.builtOnce,picking:!!C6.picking,qb:QB.step,acorn:!!BANK.acorn,built:!!BANK.built,ready:BANK.ready,hex:BANK.hex,x:BANK.x,y:BANK.y,inside:C6.inside.length,transit:C6.transit.length,tray:!!(document.querySelector('[data-cp6-build="bank"]')||(trayEl&&trayEl.querySelector('[data-cp6-build="bank"]'))),panel:!!C6.panel,game:!!C6.game}},
   eval:function(s){return eval(s)}}};
 init();
 })();
