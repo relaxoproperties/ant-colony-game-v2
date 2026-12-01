@@ -66,6 +66,12 @@
 
   function startArrowGame(antName, onDone, opts) {
     opts = opts || {};
+    // Optional: the picture the idea game shows instead of the brain
+    // (cp6 passes the Seed Money Bank picture so the growing idea IS
+    // the bank). Defaults to the brain when unset — every other caller
+    // is unchanged.
+    var POP_IMG = (typeof opts.popImg === 'string' && opts.popImg) || null;
+    function popSrc() { return POP_IMG || (BASE + 'assets/brain.png'); }
     var M = readMulti(opts), N = M.N;
     cssOnce();
     var name = String(antName == null ? '' : antName).trim();
@@ -81,7 +87,7 @@
     var qL, brain, qR, spots = null;
     if (N === 1) {
     qL = el('ag-icon ag-q ag-qL', Q_SVG, scene);
-    brain = el('ag-icon ag-brain', '<img alt="" draggable="false" src="' + BASE + 'assets/brain.png">', scene);
+    brain = el('ag-icon ag-brain', '<img alt="" draggable="false" src="' + popSrc() + '">', scene);
     qR = el('ag-icon ag-q ag-qR', Q_SVG, scene);
     } else {
       // v2 multi: spot 0 = left, 1 = middle, 2 = right. The middle is always a brain, exactly where the brain is now.
@@ -94,7 +100,7 @@
         var sp = { type: types[k], id: null, el: null };
         if (types[k] === 'brain') {
           sp.id = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-          sp.el = el('ag-icon ag-brain' + (k === 1 ? '' : ' ag-brain' + side[k]), '<img alt="" draggable="false" src="' + BASE + 'assets/brain.png">', scene);
+          sp.el = el('ag-icon ag-brain' + (k === 1 ? '' : ' ag-brain' + side[k]), '<img alt="" draggable="false" src="' + popSrc() + '">', scene);
         } else {
           sp.el = el('ag-icon ag-q ag-q' + side[k], Q_SVG, scene);
         }
@@ -165,7 +171,7 @@
       var R = root.getBoundingClientRect(), B = brain.getBoundingClientRect(), W = R.width, H = R.height;
       var x = B.left - R.left + B.width / 2, y = B.top - R.top + B.height / 2, cx = W / 2, cy = H * 0.42, w = Math.min(150, W * 0.42), D = CFG.popMs;
       brain.style.visibility = 'hidden';
-      var s = el('ag-pop', '<img alt="" src="' + BASE + 'assets/brain.png">', fx); s.style.width = w + 'px';
+      var s = el('ag-pop', '<img alt="" src="' + popSrc() + '">', fx); s.style.width = w + 'px';
       var k0 = B.width / w;
       s.animate([
         { left: x + 'px', top: y + 'px', transform: 'translate(-50%,-50%) scale(' + k0 + ')', opacity: 1 },
