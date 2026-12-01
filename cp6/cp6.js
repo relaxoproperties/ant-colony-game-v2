@@ -1,4 +1,4 @@
-// ===================== CP6 (checkpoint 6, SEED MONEY BANK) — v77 =====================
+// ===================== CP6 (checkpoint 6, SEED MONEY BANK) — v78 =====================
 // Port of v1 cp6/cp6.js (Builder 4, Nov 14 2026) onto the BASE LAYER.
 // What changed vs v1 (and why — the base layer is NOT bv1):
 //  * No eval hook: v1 wired in via window.__cp6Eval + `step` / `startIdea` /
@@ -81,10 +81,18 @@
 //    EVERY_S, PER_ANT and the shared BANK object come from cp5.
 //  * Payout (v77 — Chris Dec 1): the bank pays a FLAT $5 every 120 s,
 //    no ants needed. The assign feature stays (ants can still be put
-//    inside), but it no longer gates the timer or the payout. The idea
-//    game shows the BANK picture growing at the centre (arrow-game.js
-//    popImg hook, passed by startIdeaGame) — the same picture that
-//    gets built, not a brain.
+//    inside), but it no longer gates the timer or the payout.
+//  * The idea game (v78 — Chris Dec 1): THREE BRAINS, the illusion of
+//    choice — the player taps any one of the three brains and the SAME
+//    idea is revealed: the Seed Money Bank picture grows at the centre
+//    (arrow-game.js popImg hook, passed by startIdeaGame — the pop only;
+//    the spots are always brains). The player never knows all three give
+//    the same idea. v77 showed the bank picture in the spots instead of
+//    brains; that was a misread, corrected here.
+//  * The dust cloud (v78 — Chris Dec 1): the queen's 5 s hammer runs
+//    under a real dust cloud (v1's dustAt, 25 ellipses, bank-wide) that
+//    clears as the bank appears. v77 drew 4 tiny puffs that were
+//    invisible on the phone.
 // Classic script, one global: window.cp6. No ES modules, no CDN.
 (function(){'use strict';
 const C6={ready:false,errs:{},log:[],idea:{bank:false},builtOnce:false,inside:[],picking:false,money:0,game:null,sched:false,seenBrains:0,panel:false,panelArmed:false,transit:[]};
@@ -129,6 +137,12 @@ function bankIn(){return C6.inside}
 function qSheetS(){return (typeof QUEEN_DOWN_W==='number'?QUEEN_DOWN_W:27.5)*(104/200)/207}
 function qUnderW(){return (typeof QUEEN_UNDER_W==='number'?QUEEN_UNDER_W:34.36)}
 function dustK(){const HT=HEX.w*Math.sqrt(3)/4;return 2*HT*1.05/147}
+// v1 dustAt (v1 index.html:1060) — the build-cloud dust, ported verbatim.
+// 25 tan/brown ellipses, bank-wide, fading in over 0.3 s and out over
+// the last 0.45 s of the build. The base layer exposes no dust, so cp6
+// carries its own faithful copy (v78 — Chris Dec 1: the dust cloud was
+// missing while the queen hammered the bank).
+function dustAt(t,wx,wy,dur,k){const fade=Math.min(1,t/.3,(dur-t)/.45);if(fade<=0)return;ctx.save();ctx.translate(wx,wy);ctx.scale(k,k);for(let i=0;i<25;i++){let p=((t*.65+i*.137)%1),a=i*2.399;let x=Math.cos(a)*p*120,y=-Math.sin(p*Math.PI)*80+(i%4)*7;let r=(20+p*22)*(1-p*.3);ctx.globalAlpha=clamp(fade)*(.16+.18*(1-p));ctx.fillStyle=['#bc9869','#c9ac7e','#9b784c'][i%3];ctx.beginPath();ctx.ellipse(x,y,r,r*.75,0,0,Math.PI*2);ctx.fill()}ctx.restore()}
 // v1 HOLE_UP / EMERGE_UP, from the opening's own numbers (the mound door
 // and the spot just out of it) — same formula as base-layer SCOUT_HOLE_UP
 // / SCOUT_EMERGE_UP, which live inside its IIFE. BASE_TEST._scoutHoleUp
@@ -200,9 +214,11 @@ function drawQueenBank(now){if(!queenUp())return;const s=qSheetS();let a=1;
  const hole=holeUp();if(QB.step==='up'&&QB.path.length>1&&hole)a=clamp(Math.hypot(queen.x-hole.x,queen.y-hole.y)/10);
  ctx.save();ctx.globalAlpha*=a;
  if(QB.step==='hammer'){const im=QIM.side;if(imOk(im)){const f=Math.floor((now-QB.ht0)/1000*QH.FPS)%QH.N;ctx.translate(queen.x,queen.y);if(QB.face>0)ctx.scale(-1,1);ctx.drawImage(im,f*400,0,400,340,-QH.ax.side*s,-QH.ay*s,400*s,340*s)}ctx.restore();
-  // dust puffs at the bank while she hammers (v1 dustAt; the base layer
-  // exposes no dust, so cp6 draws its own small puffs).
-  try{const k=(QB.t%BUILD_S)/BUILD_S;ctx.save();ctx.globalAlpha*=.55;ctx.fillStyle='#c9ac7e';for(let i=0;i<4;i++){const p=((k+i*.25)%1);ctx.beginPath();ctx.arc(BANK.x-14+i*9+(p*6-3),BANK.y+20-p*14,3+p*3,0,7);ctx.fill()}ctx.restore()}catch(e){}
+  // v78 (Chris Dec 1): a real DUST CLOUD while she hammers — v1's
+  // dustAt (25 ellipses, bank-wide), called exactly as v1 called it.
+  // The cloud fades in over 0.3 s and clears over the last 0.45 s, so
+  // it is gone as the bank appears. v77's 4 tiny puffs were invisible.
+  dustAt((QB.t)%BUILD_S,BANK.x,BANK.y+20,BUILD_S,dustK()*.8);
   return}
  // walk: the opening's locked walk strip (already loaded as art.walk)
  if(typeof sprite==='function'&&typeof art==='object'&&art.walk){sprite(art.walk,Math.floor(QB.wf)%16,16,queen.x,queen.y,qUnderW(),a,QB.face>0);ctx.restore();return}
@@ -254,7 +270,7 @@ function offerIdea(){}
 function startIdeaGame(){if(C6.idea.bank||BANK.built||C6.game||typeof startArrowGame!=='function')return null;
  try{closeBuildMenu()}catch(e){}
  noCaption();C6.game=startArrowGame('Queen',function(r){const id=r&&r.id;C6.game=null;C6.lastGame=r;plog('idea game done: '+(id||r));
-  if(id==='seedbank')acceptIdea()},{container:(typeof game!=='undefined'&&game)||document.querySelector('#game'),brains:3,ids:['seedbank','seedbank','seedbank'],popImg:IDEA_PIC}); // v77: the growing idea IS the bank picture
+  if(id==='seedbank')acceptIdea()},{container:(typeof game!=='undefined'&&game)||document.querySelector('#game'),brains:3,ids:['seedbank','seedbank','seedbank'],popImg:IDEA_PIC}); // v78: the SPOTS are 3 brains (illusion of choice); the REVEAL — the pop at the centre — is the bank picture
  plog('idea game: 3 brains');return C6.game}
 // CP5-4: the old idea game's 'Queen had an idea!' words (.ag-cap, locked arrow-game.js untouched) are hidden by a CSS rule; the brain still pops.
 function noCaption(){if(document.getElementById('cp6NoCap'))return;const st=document.createElement('style');st.id='cp6NoCap';st.textContent='.ag-cap{display:none!important}';document.head.appendChild(st)}
