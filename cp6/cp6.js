@@ -128,6 +128,15 @@ const GONE_S=0.6,BUILD_S=5;
 const BANK_IM=loadIm(BASE+'bank/bank_house_cutout_dollar.png');
 const QIM={side:loadIm(BASE+'hammer-q2/queen_hammer_side_strip_v2.png')};
 const IDEA_PIC=BASE+'bank/bank_house_cutout_dollar.png';
+// v82 (Chris Dec 2 — the bank picture in the build-menu card was "so teeny
+// tiny"): the card thumbnail is a TIGHT CROP of the same house artwork
+// (634x635, ink fills 97% of the frame — the 1024x1024 original is only
+// 60% ink, the rest transparent padding, so at 104px contain the house
+// rendered ~54px while the globe/microscope render ~87-102px). Same fix as
+// the v51 dumbbell thumb crop: the card uses the cropped thumbnail; the
+// idea-game reveal pop and the in-game bank draw still use IDEA_PIC /
+// BANK_IM (the full original), unchanged.
+const CARD_PIC=BASE+'bank/bank_house_cutout_dollar_thumb.png?v=82';
 const QB={step:null,t:0,path:[],wf:0,face:1,ht0:0};
 // Kid walk frames for the bank ant above ground (base layer draws ants
 // only underground; cp6 draws the ant walking from the hole to the door).
@@ -466,7 +475,7 @@ function injectBankCard(){if(!C6.idea.bank||BANK.built||C6.builtOnce)return;
  let cards=t.querySelector('.bl-cards');if(!cards)return;
  if(cards.querySelector('[data-cp6-build="bank"]'))return;
  const card=document.createElement('div');card.className='bl-card';card.setAttribute('data-cp6','bank');card.style.cursor='pointer';
- card.innerHTML='<div class="bl-thumb" style="background-image:url(\''+IDEA_PIC+'\')"></div><div class="bl-name">Seed Money Bank</div>';
+ card.innerHTML='<div class="bl-thumb" style="background-image:url(\''+CARD_PIC+'\')"></div><div class="bl-name">Seed Money Bank</div>';
  // v77 (Chris Dec 1): tapping the bank PICTURE (the whole card) takes
  // the player upstairs to the acorn on its own — no separate BUILD tap.
  card.addEventListener('click',function(e){e.stopPropagation();startBankPlace()});
