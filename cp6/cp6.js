@@ -473,6 +473,27 @@ function drawBankBubble(now){if(!BANK.built||!BANK.ready)return;if(typeof state=
  ctx.font='900 '+(Rr*1.35).toFixed(3)+"px 'BM3 Sans','DejaVu Sans',sans-serif";ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=lw*1.2;ctx.strokeStyle='#1d5e1f';ctx.strokeText('$',p.x,p.y-r+Rr*.06);ctx.fillStyle='#2fae37';ctx.fillText('$',p.x,p.y-r+Rr*.06);ctx.restore();
  C6._bankB={x:p.x,y:p.y-r,r:Rr}}
 function hitBankBub(w){const b=C6._bankB;return !!(BANK.ready&&b&&Math.hypot(w.x-b.x,w.y-b.y)<=b.r*1.35)}
+// v80 (Chris Dec 1): "I don't see the timer above the acorn." The bank's
+// 2-minute countdown existed ONLY in the bank's DOM panel (the "Next $5 in
+// MM:SS" sub-line) — nothing was drawn in the world above the bank, and the
+// green $ bubble only appears when the $5 is ready. So while the bank
+// counted down, the player saw nothing above it. This draws the countdown
+// in the WORLD above the bank, in v1's drawTag style (zero-padded white
+// 11px bold text with a dark outline, bottom baseline 8 world units above
+// the bank's top edge) — exactly like the other item timers (the slide
+// timer sits above the slide, the desk timer above the desk, the miner's
+// timer above him). drawTag itself lives inside the base layer's IIFE
+// (not exposed), so cp6 carries its own faithful copy. When the $5 is
+// ready the timer reads 00:00 (the game's stay-visible-at-00:00
+// convention) and the $ bubble appears below it, clear of it.
+function drawBankTimer(now){if(!BANK.built)return;if(typeof state==='string'&&state!=='entered')return;
+ const S=BANK.S,y0=BANK.y-.52*S,txt=mmss(BANK.ready?0:BANK.EVERY_S-BANK.t);
+ const m=ctx.getTransform(),X=m.a*BANK.x+m.c*(y0-8)+m.e,Y=m.b*BANK.x+m.d*(y0-8)+m.f,d=(typeof view!=='undefined'&&view&&view.d)||1;
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);
+ ctx.font='700 '+(11*d)+"px 'BM3 Sans','DejaVu Sans',sans-serif";
+ ctx.textAlign='center';ctx.textBaseline='bottom';
+ ctx.lineJoin='round';ctx.lineWidth=3*d;ctx.strokeStyle='rgba(0,0,0,.72)';
+ ctx.strokeText(txt,X,Y);ctx.fillStyle='#fff';ctx.fillText(txt,X,Y);ctx.restore()}
 function drawBankAnts(now){for(let i=0;i<C6.transit.length;i++){const a=C6.transit[i];
  if(!a||!a.bank||a.hidden||a.state!=='walk')continue;
  if(a.bank.state!=='up'&&a.bank.state!=='door'&&a.bank.state!=='out')continue; // 'out' walks door->hole above ground — drawn, like 'up'
@@ -483,7 +504,7 @@ function drawBankAnts(now){for(let i=0;i<C6.transit.length;i++){const a=C6.trans
 
 function drawUpCP6(now,orig){if(orig)orig(now);
  if(!BANK.acorn&&!BANK.built&&!C6.picking&&!QB.step&&!C6.inside.length&&!C6.transit.length)return;
- drawPlaceHex(now);drawBank(now);drawQueenBank(now);drawBankAnts(now);drawBankBubble(now)}
+ drawPlaceHex(now);drawBank(now);drawQueenBank(now);drawBankAnts(now);drawBankBubble(now);drawBankTimer(now)}
 
 function cp6Tick(dt,now){if(!C6.ready)return;
  // The 10th brain starts the idea game 500 ms later (v1 setTimeout(startIdea,500)).
