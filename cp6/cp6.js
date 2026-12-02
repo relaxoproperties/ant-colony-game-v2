@@ -423,8 +423,14 @@ function startBankPlace(){if(!C6.idea.bank||BANK.built||C6.builtOnce||QB.step)re
  C6.picking=true;
  showCancel(true);
  ensureBankHex();const c=acornHex();
+ // v81 (Chris Dec 1 — the v80 timer was off-screen at the post-build
+ // close-up on a wide screen): frame the camera 40 world units ABOVE the
+ // acorn centre, so the bank AND its timer (8 world units above the bank
+ // top) are in frame at the close-up, on a wide desktop and on the phone.
+ // The timer itself does not move. The camera does not move after this
+ // (the post-build view IS this placement view).
  try{if(typeof begin==='function'&&state!=='entered')begin('entered');
-  if(window.openingDemo&&openingDemo.setView)openingDemo.setView({spp:Math.min((typeof MAX_SPP==='number'?MAX_SPP:4),2.8),lookX:c.cx,lookY:c.cy})}catch(e){}
+  if(window.openingDemo&&openingDemo.setView)openingDemo.setView({spp:Math.min((typeof MAX_SPP==='number'?MAX_SPP:4),2.8),lookX:c.cx,lookY:c.cy-40})}catch(e){}
  plog('place bank: only hex '+(BANK.hex&&BANK.hex.join(',')));return true}
 function endBankPlace(){C6.picking=false;try{if(typeof window!=='undefined')window.BASE_PLACING=false}catch(e){}
  showCancel(false)}
