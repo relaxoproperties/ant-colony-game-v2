@@ -128,15 +128,21 @@ const GONE_S=0.6,BUILD_S=5;
 const BANK_IM=loadIm(BASE+'bank/bank_house_cutout_dollar.png');
 const QIM={side:loadIm(BASE+'hammer-q2/queen_hammer_side_strip_v2.png')};
 const IDEA_PIC=BASE+'bank/bank_house_cutout_dollar.png';
-// v82 (Chris Dec 2 — the bank picture in the build-menu card was "so teeny
-// tiny"): the card thumbnail is a TIGHT CROP of the same house artwork
-// (634x635, ink fills 97% of the frame — the 1024x1024 original is only
-// 60% ink, the rest transparent padding, so at 104px contain the house
-// rendered ~54px while the globe/microscope render ~87-102px). Same fix as
-// the v51 dumbbell thumb crop: the card uses the cropped thumbnail; the
-// idea-game reveal pop and the in-game bank draw still use IDEA_PIC /
-// BANK_IM (the full original), unchanged.
-const CARD_PIC=BASE+'bank/bank_house_cutout_dollar_thumb.png?v=82';
+// v83 (parent's browser eyeball of live v82, Dec 2 — the bank picture was
+// STILL small in the card): v82's "ink" count was misleading — it counted
+// the DARK DIRT/TWIG MOUND below the house as part of the picture, so the
+// HOUSE (the pod) itself still rendered only ~79x59px on the phone, about
+// half the Globe's height. The house is a wide, low sideways acorn
+// (550x412, 1.33:1) sitting in the upper-middle of the frame with the mound
+// below it. v83 crops to the HOUSE POD ONLY — the mound is masked out
+// (below the house's lower edge: acorn curve / door bottom / cap bottom,
+// measured from the real PNG) and the house fills the card's picture area
+// (fills the width). The house is as large as the card allows; its height
+// is capped by its wide shape in the narrow card (~66px on the phone vs
+// the Globe's ~100px) — that is the shape, not the crop. Same artwork, no
+// redrawing; the idea-game reveal pop and the in-game bank draw still use
+// IDEA_PIC / BANK_IM (the full original), unchanged.
+const CARD_PIC=BASE+'bank/bank_house_cutout_dollar_house.png?v=83';
 const QB={step:null,t:0,path:[],wf:0,face:1,ht0:0};
 // Kid walk frames for the bank ant above ground (base layer draws ants
 // only underground; cp6 draws the ant walking from the hole to the door).
