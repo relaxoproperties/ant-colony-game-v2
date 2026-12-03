@@ -529,25 +529,33 @@ function drawUpCP6(now,orig){if(orig)orig(now);
  if(!BANK.acorn&&!BANK.built&&!C6.picking&&!QB.step&&!C6.inside.length&&!C6.transit.length)return;
  drawPlaceHex(now);drawBank(now);drawQueenBank(now);drawBankAnts(now);drawBankBubble(now);drawBankTimer(now)}
 
-// v85 (parent's browser eyeball of live v84, Dec 2 — after the bank is
-// built, going downstairs showed only blurry brown dirt, no chamber, no
-// bed, no hole, no queen): the placement camera stays at the acorn
-// (3017, 4840, spp 2.8) after the trip, and index.html's descent only
-// dips it ~15-60 world units — so the chamber (bed 2790, hole 2820) is
-// outside the viewport underground. PRE-EXISTING since the bank build
-// (v76): the descent math and the placement camera are identical in v83
-// and v84, and the v84 queenHome call does not touch the camera. When the
-// player comes downstairs after a bank build and the chamber is off-screen,
-// snap the camera to the standard underground view (the arrival framing,
-// centred on the chamber — the midpoint of the entrance hole and the bed —
-// at spp START_SPP) so the bed, the hole and the queen (on the bed) are
-// visible. Only fires after a bank build, only on the transition
-// INTO 'underground' from 'descending', only when the chamber is
-// off-screen — it never moves the camera while the player is upstairs or
-// while they are already underground, and it never moves the queen (she
-// stays on the bed — the v84 walk-home fix). The descent itself is
-// untouched (index.html's downEnd dip still runs); this only corrects the
-// landing when it would otherwise be empty dirt.
+// v86 (parent's browser eyeball of live v85, Dec 2 — going downstairs
+// after the bank build STILL showed only blurry brown dirt): v85's snap
+// NEVER FIRED in the live game. Its trigger was the transition INTO
+// 'underground' from 'descending' — but index.html's begin('underground')
+// synchronously calls queenTarget.click(), and the build menu auto-opens
+// on arrival, so the state goes 'descending' -> 'menu' in the same call
+// stack and cp6Tick NEVER observes 'underground' after a descent. The
+// v85 harness's simulateDescent set state='underground' directly (a
+// stubbed transition — the harness's begin() is state-only and there is
+// no index.html click handler), which is why the harness said "fixed"
+// while the live game was still broken. v86 fires on the REAL arrival
+// transition: 'descending' -> 'menu' (or 'underground', if the menu ever
+// does not auto-open). The snap itself is also fixed for the open menu:
+// with the tray open, drawUnderground's pan lifts the room so the queen
+// (on the bed) sits 28px above the tray top, so at the standard arrival
+// spp the entrance hole is pushed off the top of a wide desktop (the
+// hole-bed span is ~64 world units, ~738 CSS px on a 1919x998 screen,
+// but only ~699 px are visible above the tray). The snap caps spp so
+// the hole stays on screen above the tray at the current viewport
+// (never zooming IN past START_SPP); lookX/lookY are unchanged (the
+// midpoint of the hole and the bed). Only fires after a bank build, only
+// on the descending -> menu/underground transition, only when the
+// chamber is off-screen — it never moves the camera while the player is
+// upstairs or while they are already underground, and it never moves the
+// queen (she stays on the bed — the v84 walk-home fix). The descent
+// itself is untouched (index.html's downEnd dip still runs); this only
+// corrects the landing when it would otherwise be empty dirt.
 let _prevState85=null;
 function chamberOffScreen(){
  try{
@@ -568,11 +576,15 @@ function stepDownstairsCamFix(){
  try{st=(typeof state==='string')?state:null}catch(e){}
  const was=_prevState85;_prevState85=st;
  if(!BANK.built)return;
- if(st!=='underground'||was!=='descending')return;
+ // v86: the real arrival is 'descending' -> 'menu' (the build menu
+ // auto-opens on arrival — begin('underground') clicks queenTarget in
+ // the same call stack, so 'underground' is never observed at a tick).
+ // Accept either landing state; the 'descending' guard is what keeps
+ // this from yanking the camera while the player pans underground.
+ if((st!=='underground'&&st!=='menu')||was!=='descending')return;
  if(!chamberOffScreen())return;
  try{
   if(window.openingDemo&&openingDemo.setView){
-   const s=(typeof START_SPP==='number')?START_SPP:720/168;
    const cx=(typeof HEX==='object'&&HEX.cx)||2812;
    // Centre on the CHAMBER, not the hex: the bed sits ~45 world units
    // BELOW the hex centre, so the arrival framing (lookY = HEX.cy) puts
@@ -584,6 +596,24 @@ function stepDownstairsCamFix(){
    const holeY=(typeof BC==='object'&&BC.HOLE_W&&typeof BC.HOLE_W.y==='number')?BC.HOLE_W.y:null;
    const cy=(typeof HEX==='object'&&typeof HEX.cy==='number')?HEX.cy:4999.5;
    const lookYt=(home&&holeY!=null)?(home.y+holeY)/2:cy;
+   // v86: cap spp so the hole stays on screen above the OPEN tray. The
+   // menu auto-opens on arrival and drawUnderground's pan lifts the room
+   // so the queen (on the bed) sits 28px above the tray top — so the hole
+   // sits (home.y-holeY)*spp*view.s above her. Cap spp so the hole stays
+   // >=32px below the top edge at the current viewport; never zoom IN
+   // past the standard arrival spp. Falls back to START_SPP if the
+   // viewport or menu height cannot be read.
+   let s=(typeof START_SPP==='number')?START_SPP:720/168;
+   try{
+    const gh=(typeof innerHeight==='number'?innerHeight:600);
+    let menuH=0;
+    try{const m=document.querySelector('#buildMenu');if(m&&m.offsetHeight)menuH=m.offsetHeight}catch(e){}
+    if(!menuH)menuH=gh*0.30;
+    const qy=gh-menuH-28;
+    const span=(home&&holeY!=null)?(home.y-holeY):0;
+    const vs=(typeof view==='object'&&typeof view.s==='number'&&view.s>0)?view.s:1;
+    if(span>0&&vs>0){const cap=(qy-32)/(span*vs);if(isFinite(cap)&&cap>0)s=Math.min(s,cap)}
+   }catch(e){}
    openingDemo.setView({spp:s,lookX:cx,lookY:lookYt});
    plog('downstairs cam fix: snapped to chamber view');
   }
