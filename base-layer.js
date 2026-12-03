@@ -346,6 +346,7 @@
     draw: queenFrame,
     step: stepFrame, // v49: advance the clock + step the logic without drawing (upstairs — the game keeps running while Chris is up there)
     drawUp: drawUpScout, // v49: draw the scout(s) on the surface while they are out (upstairs); v52: also the patrolling soldier(s)
+    queenHome: queenHome, // v84 (cp6): the bank build sends her back to the bed — the base layer's own queenHome, exposed so cp6 can call it (it lives inside this IIFE, so it was not reachable from cp6 before). One additive line; no behaviour change for checkpoints 1-5.
   };
 
   // ---- CHECKPOINT 2: the brain timer (v1 CHAMBER_BUB / BRAIN_BED_ONLY) ----
