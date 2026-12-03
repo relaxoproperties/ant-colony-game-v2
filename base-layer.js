@@ -202,13 +202,40 @@
   function firstPrice(id) { var it = itemById(id); return (it && it.first) ? it.first : 0; }
   function nextPrice(id) { return firstPrice(id) + placedCount(id) * 10; }
   // Seed-money balance: the player starts with ZERO (Chris, Nov 16).
-  // No earning method or wallet exists yet — he will explain how seed
-  // money is earned at a future checkpoint, when it matters. canAfford()
-  // is the gate for the BUILD button colour: GREEN when the balance covers
-  // the price (a FREE copy is always affordable), RED only when the price
-  // is above the balance, and a red button cannot be tapped to build.
-  function seedBalance() { return 0; } // starting balance: zero seed money
+  // v89 (full-game playtest): the spendable balance is the total the game
+  // already displays everywhere (brain-menu "seed money" pill, seed HUD):
+  // brain coins + bank money. Brain bubbles pay 2-3 coins each and the
+  // scout's small seeds pay 2-3 (v1), both counted in BR.coins; the bank
+  // pays $5 per bubble into cp6's wallet, exposed read-only through
+  // cp6.debug.totalMoney(). The old hardcoded 0 meant NO priced item
+  // could ever be built, even after the player had earned coins — the
+  // economy was earn-only, never spendable. canAfford() is the gate for
+  // the BUILD button colour: GREEN when the balance covers the price (a
+  // FREE copy is always affordable), RED only when the price is above
+  // the balance, and a red button cannot be tapped to build.
+  function seedBalance() {
+    try {
+      if (typeof window !== 'undefined' && window.cp6 && window.cp6.debug && typeof window.cp6.debug.totalMoney === 'function') return window.cp6.debug.totalMoney();
+    } catch (e) {}
+    return BR.coins;
+  }
   function canAfford(price) { return price <= seedBalance(); }
+  // v89 (full-game playtest): spending. A fresh build charges its price
+  // against the spendable balance — brain coins first, then bank money
+  // (cp6's spendBank seam, the same additive pattern as v84's queenHome
+  // exposure). A moved copy is never re-charged. The spend is capped at
+  // the available balance, so a test placement that bypasses the BUILD
+  // gate can never drive it negative.
+  function spendCoins(n) {
+    var rem = n;
+    var fromBrain = Math.min(BR.coins, rem); BR.coins -= fromBrain; rem -= fromBrain;
+    if (rem > 0) {
+      try {
+        if (typeof window !== 'undefined' && window.cp6 && window.cp6.debug && typeof window.cp6.debug.spendBank === 'function') rem -= window.cp6.debug.spendBank(rem);
+      } catch (e) {}
+    }
+    return n - rem;
+  }
   function rectOf(cx, floorY, w, h) { return { x0: cx - w / 2, x1: cx + w / 2, y0: floorY - h, y1: floorY }; }
   function rectsOverlap(a, b) { return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0; }
   function overlapsPlaced(cx, floorY, w, h) {
@@ -2491,7 +2518,7 @@
           var sIdx;
           for (sIdx = scoutSmallSeedFound(); sIdx >= 0; sIdx = scoutSmallSeedFound()) {
             SCOUT_SMALL[sIdx].taken = true; S.seen.push(sIdx);
-            scoutSeedsFound++; scoutCoinsEarned += 2 + Math.floor(Math.random() * 2); // v1: +1 seed, +2-3 coins (counted here for the later bank)
+            scoutSeedsFound++; var sc = 2 + Math.floor(Math.random() * 2); scoutCoinsEarned += sc; BR.coins += sc; // v1: +1 seed, +2-3 coins to the wallet (v89: spendable via seedBalance; counted here for the later bank)
             if (!scoutFirstSeed) scoutFirstSeed = true; // v1: first seed unlocks the farm — no farm in this build
           }
           if (scoutGiantOnTile(cr[0], cr[1]).length) { S.carry = true; S.state = 'toHole'; S.path = [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }, { x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y }]; S.target = null; break; } // giant only after this tile is fully revealed
@@ -3600,6 +3627,7 @@
       // is FREE, then 10, 20, 30... seed money per type. A moved copy keeps
       // the uid and the cost it was built for — moving is not a new purchase.
       var cost = moved ? moved.cost : nextPrice(id);
+      if (!moved && cost > 0) spendCoins(cost); // v89: a fresh build charges its price (a move is never re-charged)
       var uid = moved ? moved.uid : nextUid++;
       if (moved) moveFrom = null; // the move is committed; a later cancel must not restore it again
       // v1: the item is added with t0 = DIG_PEND (not dug yet — no cloud,
