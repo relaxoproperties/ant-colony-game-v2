@@ -603,9 +603,11 @@ function init(){if(C6.ready)return;
  try{if(URLQ.get('checkpoint')==='6'&&window.cp5&&cp5.debug&&cp5.debug.C5)cp5.debug.C5.done=true}catch(e){}
  C6.ready=true;plog('cp6 ready (10th brain idea; bank from the build menu on the acorn hex)');
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
-
+// v89 (full-game playtest): debug.spendBank is the base layer's spend seam —
+// a priced build charges brain coins first, then bank money. Additive only
+// (same pattern as v84's queenHome exposure); collectBank/totalMoney unchanged.
 window.cp6={init:guard('init',init),get ready(){return C6.ready},idea:C6.idea,QB,bank:BANK,
- debug:{C6,QB,BANK,QH,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,sendAntHome,totalMoney,flashSeed,injectBankCard,showBankCard,
+ debug:{C6,QB,BANK,QH,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,sendAntHome,totalMoney,spendBank(n){var s=Math.min(C6.money,Math.max(0,n|0));C6.money-=s;return s},flashSeed,injectBankCard,showBankCard,
   stockBank(n){C6.inside.length=0;for(let i=0;i<Math.max(1,n||1);i++)C6.inside.push({id:'bankant'+i,bank:{state:'in',stub:true}});return C6.inside.length},
   setBrains(n){plog('setBrains is a no-op in cp6 (BR is read-only from here)');return brains()},
   goUpstairs(){try{if(typeof begin==='function'&&state!=='entered')begin('entered');const h=BANK.hex||[2,-2],c=hexCenter(h[0],h[1]);if(window.openingDemo&&openingDemo.setView)openingDemo.setView({spp:Math.min((typeof MAX_SPP==='number'?MAX_SPP:4),2.4),lookX:c.cx,lookY:c.cy})}catch(e){}},
