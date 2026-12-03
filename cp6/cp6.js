@@ -529,93 +529,7 @@ function drawUpCP6(now,orig){if(orig)orig(now);
  if(!BANK.acorn&&!BANK.built&&!C6.picking&&!QB.step&&!C6.inside.length&&!C6.transit.length)return;
  drawPlaceHex(now);drawBank(now);drawQueenBank(now);drawBankAnts(now);drawBankBubble(now);drawBankTimer(now)}
 
-// v87 (parent's browser eyeball of live v86, Dec 2 — going downstairs
-// after the bank build STILL showed the chamber as a small arched window
-// in a vast brown field, queen not identifiable on a leaf bed): v86's
-// snap NEVER FIRED when the player had zoomed OUT upstairs first. Its
-// guard chamberOffScreen() only fires when the bed/queen is OUTSIDE the
-// viewport — but the descent preserves whatever spp the player had
-// upstairs (downEnd does not change spp), so once the player zooms out
-// upstairs past ~4 wheel notches on desktop (spp ≲ 1.5) or ~5 on the
-// phone (spp ≲ 1.2), the bed lands ON-screen but the chamber is tiny
-// (hex ~20-26% of viewport width) — the guard returns false and the snap
-// never fires. A single deltaY=500 scroll drops spp to 1.32 and
-// reproduces it. v87 removes the gate: the snap fires on EVERY
-// descending -> menu/underground transition after a bank build — the
-// floor switch RESETS the camera to the known-good chamber framing,
-// REGARDLESS of the player's zoom/pan upstairs. It is a no-op if the
-// camera is already there (setView sets the same values). The descent
-// itself is untouched (index.html's downEnd dip still runs); this only
-// corrects the landing. chamberOffScreen() is kept below as a debug
-// helper only; it no longer gates the snap.
-let _prevState85=null;
-function chamberOffScreen(){
- try{
-  const q=(window.BASE_TIMERS&&BASE_TIMERS.queen)||null;
-  const home=q&&q.home;
-  const pts=[];
-  if(home)pts.push(home);
-  if(q)pts.push({x:q.x,y:q.y});
-  if(!pts.length)return false;
-  const W=(typeof innerWidth==='number'?innerWidth:800),H=(typeof innerHeight==='number'?innerHeight:600);
-  for(let i=0;i<pts.length;i++){const s=screenPos(pts[i].x,pts[i].y);
-   if(s.x<0||s.x>W||s.y<0||s.y>H)return true}
-  return false;
- }catch(e){return false}
-}
-function stepDownstairsCamFix(){
- let st=null;
- try{st=(typeof state==='string')?state:null}catch(e){}
- const was=_prevState85;_prevState85=st;
- if(!BANK.built)return;
- // v87: the real arrival is 'descending' -> 'menu' (the build menu
- // auto-opens on arrival — begin('underground') clicks queenTarget in
- // the same call stack, so 'underground' is never observed at a tick).
- // Accept either landing state; the 'descending' guard is what keeps
- // this from yanking the camera while the player pans underground.
- // v87: NO off-screen gate — the snap fires on EVERY post-bank descent,
- // regardless of the player's zoom/pan upstairs (v86's chamberOffScreen
- // gate missed a zoomed-out descent, where the chamber lands on-screen
- // but tiny). If the camera is already at the target, setView is a no-op.
- if((st!=='underground'&&st!=='menu')||was!=='descending')return;
- try{
-  if(window.openingDemo&&openingDemo.setView){
-   const cx=(typeof HEX==='object'&&HEX.cx)||2812;
-   // Centre on the CHAMBER, not the hex: the bed sits ~45 world units
-   // BELOW the hex centre, so the arrival framing (lookY = HEX.cy) puts
-   // the bed just below the bottom edge on a wide desktop. The midpoint
-   // of the entrance hole and the bed puts both (and the queen on the bed)
-   // comfortably in frame on desktop AND phone at START_SPP.
-   const q=(window.BASE_TIMERS&&BASE_TIMERS.queen)||null;
-   const home=q&&q.home;
-   const holeY=(typeof BC==='object'&&BC.HOLE_W&&typeof BC.HOLE_W.y==='number')?BC.HOLE_W.y:null;
-   const cy=(typeof HEX==='object'&&typeof HEX.cy==='number')?HEX.cy:4999.5;
-   const lookYt=(home&&holeY!=null)?(home.y+holeY)/2:cy;
-   // v86: cap spp so the hole stays on screen above the OPEN tray. The
-   // menu auto-opens on arrival and drawUnderground's pan lifts the room
-   // so the queen (on the bed) sits 28px above the tray top — so the hole
-   // sits (home.y-holeY)*spp*view.s above her. Cap spp so the hole stays
-   // >=32px below the top edge at the current viewport; never zoom IN
-   // past the standard arrival spp. Falls back to START_SPP if the
-   // viewport or menu height cannot be read.
-   let s=(typeof START_SPP==='number')?START_SPP:720/168;
-   try{
-    const gh=(typeof innerHeight==='number'?innerHeight:600);
-    let menuH=0;
-    try{const m=document.querySelector('#buildMenu');if(m&&m.offsetHeight)menuH=m.offsetHeight}catch(e){}
-    if(!menuH)menuH=gh*0.30;
-    const qy=gh-menuH-28;
-    const span=(home&&holeY!=null)?(home.y-holeY):0;
-    const vs=(typeof view==='object'&&typeof view.s==='number'&&view.s>0)?view.s:1;
-    if(span>0&&vs>0){const cap=(qy-32)/(span*vs);if(isFinite(cap)&&cap>0)s=Math.min(s,cap)}
-   }catch(e){}
-   openingDemo.setView({spp:s,lookX:cx,lookY:lookYt});
-   plog('downstairs cam fix: snapped to chamber view');
-  }
- }catch(e){}
-}
 function cp6Tick(dt,now){if(!C6.ready)return;
- stepDownstairsCamFix(); // v85: land on the chamber when coming downstairs after a bank build
  // The 10th brain starts the idea game 500 ms later (v1 setTimeout(startIdea,500)).
  // Poll: the base layer owns BR and exposes it read-only through BASE_TIMERS.
  const b=brains();
@@ -691,7 +605,7 @@ function init(){if(C6.ready)return;
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
 
 window.cp6={init:guard('init',init),get ready(){return C6.ready},idea:C6.idea,QB,bank:BANK,
- debug:{C6,QB,BANK,QH,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,sendAntHome,totalMoney,flashSeed,injectBankCard,showBankCard,stepDownstairsCamFix,chamberOffScreen,
+ debug:{C6,QB,BANK,QH,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,sendAntHome,totalMoney,flashSeed,injectBankCard,showBankCard,
   stockBank(n){C6.inside.length=0;for(let i=0;i<Math.max(1,n||1);i++)C6.inside.push({id:'bankant'+i,bank:{state:'in',stub:true}});return C6.inside.length},
   setBrains(n){plog('setBrains is a no-op in cp6 (BR is read-only from here)');return brains()},
   goUpstairs(){try{if(typeof begin==='function'&&state!=='entered')begin('entered');const h=BANK.hex||[2,-2],c=hexCenter(h[0],h[1]);if(window.openingDemo&&openingDemo.setView)openingDemo.setView({spp:Math.min((typeof MAX_SPP==='number'?MAX_SPP:4),2.4),lookX:c.cx,lookY:c.cy})}catch(e){}},
