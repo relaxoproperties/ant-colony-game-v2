@@ -529,33 +529,25 @@ function drawUpCP6(now,orig){if(orig)orig(now);
  if(!BANK.acorn&&!BANK.built&&!C6.picking&&!QB.step&&!C6.inside.length&&!C6.transit.length)return;
  drawPlaceHex(now);drawBank(now);drawQueenBank(now);drawBankAnts(now);drawBankBubble(now);drawBankTimer(now)}
 
-// v86 (parent's browser eyeball of live v85, Dec 2 — going downstairs
-// after the bank build STILL showed only blurry brown dirt): v85's snap
-// NEVER FIRED in the live game. Its trigger was the transition INTO
-// 'underground' from 'descending' — but index.html's begin('underground')
-// synchronously calls queenTarget.click(), and the build menu auto-opens
-// on arrival, so the state goes 'descending' -> 'menu' in the same call
-// stack and cp6Tick NEVER observes 'underground' after a descent. The
-// v85 harness's simulateDescent set state='underground' directly (a
-// stubbed transition — the harness's begin() is state-only and there is
-// no index.html click handler), which is why the harness said "fixed"
-// while the live game was still broken. v86 fires on the REAL arrival
-// transition: 'descending' -> 'menu' (or 'underground', if the menu ever
-// does not auto-open). The snap itself is also fixed for the open menu:
-// with the tray open, drawUnderground's pan lifts the room so the queen
-// (on the bed) sits 28px above the tray top, so at the standard arrival
-// spp the entrance hole is pushed off the top of a wide desktop (the
-// hole-bed span is ~64 world units, ~738 CSS px on a 1919x998 screen,
-// but only ~699 px are visible above the tray). The snap caps spp so
-// the hole stays on screen above the tray at the current viewport
-// (never zooming IN past START_SPP); lookX/lookY are unchanged (the
-// midpoint of the hole and the bed). Only fires after a bank build, only
-// on the descending -> menu/underground transition, only when the
-// chamber is off-screen — it never moves the camera while the player is
-// upstairs or while they are already underground, and it never moves the
-// queen (she stays on the bed — the v84 walk-home fix). The descent
+// v87 (parent's browser eyeball of live v86, Dec 2 — going downstairs
+// after the bank build STILL showed the chamber as a small arched window
+// in a vast brown field, queen not identifiable on a leaf bed): v86's
+// snap NEVER FIRED when the player had zoomed OUT upstairs first. Its
+// guard chamberOffScreen() only fires when the bed/queen is OUTSIDE the
+// viewport — but the descent preserves whatever spp the player had
+// upstairs (downEnd does not change spp), so once the player zooms out
+// upstairs past ~4 wheel notches on desktop (spp ≲ 1.5) or ~5 on the
+// phone (spp ≲ 1.2), the bed lands ON-screen but the chamber is tiny
+// (hex ~20-26% of viewport width) — the guard returns false and the snap
+// never fires. A single deltaY=500 scroll drops spp to 1.32 and
+// reproduces it. v87 removes the gate: the snap fires on EVERY
+// descending -> menu/underground transition after a bank build — the
+// floor switch RESETS the camera to the known-good chamber framing,
+// REGARDLESS of the player's zoom/pan upstairs. It is a no-op if the
+// camera is already there (setView sets the same values). The descent
 // itself is untouched (index.html's downEnd dip still runs); this only
-// corrects the landing when it would otherwise be empty dirt.
+// corrects the landing. chamberOffScreen() is kept below as a debug
+// helper only; it no longer gates the snap.
 let _prevState85=null;
 function chamberOffScreen(){
  try{
@@ -576,13 +568,16 @@ function stepDownstairsCamFix(){
  try{st=(typeof state==='string')?state:null}catch(e){}
  const was=_prevState85;_prevState85=st;
  if(!BANK.built)return;
- // v86: the real arrival is 'descending' -> 'menu' (the build menu
+ // v87: the real arrival is 'descending' -> 'menu' (the build menu
  // auto-opens on arrival — begin('underground') clicks queenTarget in
  // the same call stack, so 'underground' is never observed at a tick).
  // Accept either landing state; the 'descending' guard is what keeps
  // this from yanking the camera while the player pans underground.
+ // v87: NO off-screen gate — the snap fires on EVERY post-bank descent,
+ // regardless of the player's zoom/pan upstairs (v86's chamberOffScreen
+ // gate missed a zoomed-out descent, where the chamber lands on-screen
+ // but tiny). If the camera is already at the target, setView is a no-op.
  if((st!=='underground'&&st!=='menu')||was!=='descending')return;
- if(!chamberOffScreen())return;
  try{
   if(window.openingDemo&&openingDemo.setView){
    const cx=(typeof HEX==='object'&&HEX.cx)||2812;
