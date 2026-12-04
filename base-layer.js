@@ -365,7 +365,7 @@
     drawPlaygroundStageTimer(now); // v40 fix 2: the slide ride's timer ABOVE the slide
     drawSchoolStageTimer(now); // v40 fix 4: the desk timer ABOVE the desk (grow when it finishes)
     drawTradeTrainTimer(now); // CHECKPOINT 4: the 8s training countdown ABOVE the trade item being trained at
-    drawMinerDigTimer(now); // v47 fix 1: the discovery countdown ABOVE the digging miner (Chris, Nov 18)
+    // v90 (Chris Dec 4): miner dig timer removed — no timer above a working ant.
     if (QN.mode === 'walk') positionTarget();
   }
   window.BASE_QUEEN = {
@@ -1892,33 +1892,7 @@
       drawTag(p.cx, p.floorY - h - 8, brainMmss(a.train.until - QT), 1, 0);
     }
   }
-  function drawMinerDigTimer(now) {
-    // v47 fix 1 (Chris, Nov 18): "You're missing the timer on top of the
-    // ant that is digging." The discovery countdown (the dig's duration —
-    // 120 s for the first hexagon, MINE_DISCOVER_S = 2352 s after that,
-    // v48) is drawn ABOVE the digging miner, in v1's drawTag
-    // style (zero-padded mmss, white 11px bold, dark outline) — the same
-    // "above the ant" offset as the other stage timers (top - 8). His feet
-    // are at a.y and his head is MINER_BODY_H_PX*MINER_PW_S above it (the
-    // digging ant's body height, same formula as drawMinerDig), so the
-    // timer sits at a.y - MINER_BODY_H_PX*MINER_PW_S - 8. It counts down from the full
-    // discovery time and stays visible (brainMmss clamps at 00:00) for the
-    // whole time he digs that hexagon; it vanishes when he finishes it
-    // (finishDig clears a.mine) and reappears over the next one.
-    for (var i = 0; i < ANTS.length; i++) {
-      var a = ANTS[i];
-      if (a.state !== 'dig' || !a.mine || a.mine.digT0 == null) continue;
-      var dur = (a.mine.dur != null) ? a.mine.dur : MINE_DISCOVER_S; // v48: the first hexagon is 120 s, later ones 2352 s
-      // v49: the timer is the FOG FRACTION — it hits 00:00 exactly when the
-      // hexagon finishes (the miner clears the fog by walking, so the time
-      // left is the fog left, not a fixed clock). Falls back to the clock
-      // when the fog mask is empty (fogTotal 0 — no fog to clear).
-      var left;
-      if (a.mine.fogTotal > 0) left = dur * Math.max(0, (a.mine.fogLeft != null ? a.mine.fogLeft : a.mine.fogTotal)) / a.mine.fogTotal;
-      else left = dur - (QT - a.mine.digT0);
-      drawTag(a.x, a.y - MINER_BODY_H_PX * MINER_PW_S - 8, brainMmss(left), 1, 0); // v53: MINER_PW_S, same as drawMinerDig
-    }
-  }
+  // v90 (Chris, Dec 4): drawMinerDigTimer REMOVED — the digging miner has no timer above him any more. Once the ants have jobs there is no reason for the player to click on them, so no timer. The miner still digs and clears fog exactly as before (startMining / stepTrade / finishDig untouched); only the drawTag above him is gone. (v47 added it at Chris's Nov 18 ask; he changed his mind Dec 4 after the full-game playtest.)
   // ---- the trade assignment (drawer rule, capacity rule) ----
   // A grown-up ant (schooled, adult size, no job yet) takes the earliest
   // trade in order (miner -> scout -> soldier) that has NO worker yet and a
