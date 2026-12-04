@@ -70,7 +70,7 @@ const APPEAR=BC.toW(BC.HOLE.x,BC.HOLE.y+BC.STAND_DY),QUEEN_UNDER_W=QUEEN_DOWN_W*
 const VIDEO_FADE_SECONDS=2.6,LANDING_FPS=24,LANDING_SECONDS=126/LANDING_FPS,FLOOR_REVEAL_SECONDS=1.4;
 const INITIAL={spp:START_SPP,lookX:2812,lookY:MAP_RECT.y+MAP_RECT.h/2};
 let spp=INITIAL.spp,lookX=INITIAL.lookX,lookY=INITIAL.lookY;
-const MIN_SPP=Math.max(720/WORLD.w,1280/WORLD.h),MAX_SPP=START_SPP/FAR.s;
+const MIN_SPP=Math.max(720/WORLD.w,1280/WORLD.h),MAX_SPP=START_SPP/FAR.s*3; // v90 (Chris Dec 4): zoom in SIGNIFICANTLY more on the first hexagon — 3x the old max (was START_SPP/FAR.s, ~1.6x the start view; now ~4.8x, so the bed fills the screen). Zoom-out limit (MIN_SPP) unchanged; camera mechanism untouched.
 // Uniform 5.8 sent the early path high and right, so a phone side-crop and a wide
 // desktop top-crop hid the entrance and she first read as already on the dirt ring.
 // Stretch X so frame 0 starts fully off the right; keep Y flatter so she enters
@@ -147,10 +147,13 @@ function syncFloors(){
   goUp.disabled=moving||upstairs;
   goDown.disabled=moving||!upstairs||!basementReady;
 }
+// v90 (Chris Dec 4, flicker): the ended intro video stays mounted over the canvas as a live video layer even after fading to opacity 0 — on a phone that layer is composited every frame and the game flickers. Once the 2.6 s fade is done, take it out of the compositing path entirely (display:none). The video is only ever shown during 'intro', so this cannot affect the opening. Scheduled once, the first time the game leaves 'intro'.
+let videoGone=false;
+function hideVideoLayer(){if(videoGone)return;videoGone=true;setTimeout(()=>{try{video.style.display='none'}catch(e){}},3000)}
 function begin(next){
   state=next;started=performance.now();game.dataset.stage=next;if(next==='landing'){landLast=started;landLag=0}
   // Leave the ended video mounted on its last frame; CSS fades it over the live canvas.
-  if(next!=='intro')video.classList.add('hidden');
+  if(next!=='intro'){video.classList.add('hidden');hideVideoLayer();}
   if(next==='landing')olog('landing start');if(next==='awaitClaim')olog('landing end');if(next!=='intro'&&next!=='landing')loadBasement()   // HOTFIX-FLYIN (1)
   if(next==='descending'||next==='ascending'){
     floorPanStart=next==='ascending'?pan:0;
@@ -235,7 +238,10 @@ function horizonPath(){
   return pts;
 }
 function aboveCutPath(){const pts=horizonPath();ctx.moveTo(-1e6,-1e6);pts.forEach(p=>ctx.lineTo(p.x,p.y));ctx.lineTo(1e6,-1e6);ctx.closePath()}
-function resize(){const r=game.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=r.width*d;canvas.height=r.height*d;queenFly.width=r.width*d;queenFly.height=r.height*d;view.s=Math.max(r.width/720,r.height/1280);view.x=(r.width-720*view.s)/2;view.y=(r.height-1280*view.s)/2;view.d=d;if(typeof olog==='function')olog('canvas '+canvas.width+'x'+canvas.height+' (css '+Math.round(r.width)+'x'+Math.round(r.height)+', dpr '+devicePixelRatio+' capped '+d+')');positionTarget()}
+function resize(){const r=game.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),nw=Math.floor(r.width*d),nh=Math.floor(r.height*d);
+  // v90 (Chris Dec 4, flicker): assigning canvas.width/height CLEARS the canvas even when the value is identical, and iOS Safari fires resize spuriously (toolbar show/hide with 100dvh). If the pixel size has not changed, do nothing — the view is already correct. This stops both canvases being blanked for a frame on every spurious resize.
+  if(canvas.width===nw&&canvas.height===nh&&view.d===d)return;
+  canvas.width=nw;canvas.height=nh;queenFly.width=nw;queenFly.height=nh;view.s=Math.max(r.width/720,r.height/1280);view.x=(r.width-720*view.s)/2;view.y=(r.height-1280*view.s)/2;view.d=d;if(typeof olog==='function')olog('canvas '+canvas.width+'x'+canvas.height+' (css '+Math.round(r.width)+'x'+Math.round(r.height)+', dpr '+devicePixelRatio+' capped '+d+')');positionTarget()}
 function positionTarget(){if(onSurface()){const p=plainToCanvas(queen.x,queen.y);queenTarget.style.left=(view.x+p.x*view.s)+'px';queenTarget.style.top=(view.y+p.y*view.s)+'px'}else{const p=worldToCanvas(queen.x,queen.y),s=QUEEN_UNDER_W*spp;queenTarget.style.left=(view.x+p.x*view.s)+'px';queenTarget.style.top=(view.y+(p.y-pan)*view.s)+'px';queenTarget.style.width=(72/70*s*view.s)+'px';queenTarget.style.height=(72/70*s*view.s)+'px'}}
 // When the tray opens, lift the room so the standing queen stays visible above it.
 function panTarget(){const gh=game.getBoundingClientRect().height,top=gh-menu.offsetHeight,want=(top-28-view.y)/view.s;const p=worldToCanvas(queen.x,queen.y);return Math.max(0,p.y-want)}
@@ -338,9 +344,12 @@ function drawRevealingFloor(reveal,now,roomPan=0){
 const LANDING_STEP_MAX_MS=1000/LANDING_FPS,LAND={f0:null,n:0,seen:new Set(),trace:null};let landLag=0,landLast=0;
 function landingT(now){const dl=now-landLast;if(dl>LANDING_STEP_MAX_MS)landLag+=LAND.n?dl-LANDING_STEP_MAX_MS:dl;   // a late FIRST paint still shows frame 0
  if(now>landLast)landLast=now;return (now-started-landLag)/1000}
+let flyHadContent=false; // v90 (Chris Dec 4, flicker): the fly canvas is only drawn during the landing — see the gated clear in render().
 function render(now){
   requestAnimationFrame(render);if(DBG)dbgTick(now);if(!ready)return;if(window.BV)BV.frame(now);
-  flyCtx.setTransform(1,0,0,1,0,0);flyCtx.clearRect(0,0,queenFly.width,queenFly.height);
+  // v90 (Chris Dec 4, flicker): the queenFly canvas is only ever drawn during the landing (drawFlyingQueen). Clearing it every frame forced a pointless full-screen layer repaint/composite for the whole game. Clear it while landing, once on the first frame after landing (to erase the last flight frame), then never again.
+  if(state==='landing'){flyCtx.setTransform(1,0,0,1,0,0);flyCtx.clearRect(0,0,queenFly.width,queenFly.height);flyHadContent=true}
+  else if(flyHadContent){flyCtx.setTransform(1,0,0,1,0,0);flyCtx.clearRect(0,0,queenFly.width,queenFly.height);flyHadContent=false}
   const d=view.d;ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#291a10';ctx.fillRect(0,0,canvas.width/d,canvas.height/d);ctx.translate(view.x,view.y);ctx.scale(view.s,view.s);
   const t=(now-started)/1000,current=state;
   if(SURFACE.includes(current))drawSurface(current,t,now);
@@ -383,7 +392,7 @@ goUp.addEventListener('click',e=>{e.preventDefault();if((state==='underground'||
 // Read-only diagnostics for verification; no visible debug UI and no autoplay shortcuts.
 window.openingDemo={get openLog(){return OPEN_LOG.slice()},get land(){return {f0:LAND.f0,n:LAND.n,seen:LAND.seen.size,lag:landLag,trace:LAND.trace}},traceLanding(){LAND.trace=[]},get basementReady(){return basementReady},get stage(){return state},get videoWhy(){return videoWhy},downEnd:()=>downEnd(),get queen(){return {...queen}},get tile(){return TILE},get spp(){return spp},get lookX(){return lookX},get lookY(){return lookY},HEX,CEILING_HEX,FLOOR_HEX,HORIZON_Y,BUILT_CEILINGS,horizonPath,CHAMBER,ROOM_COMPOSE,COMPOSE_X,APPEAR,QUEEN_DOWN_W,QUEEN_DOWN_BOB,VIDEO_FADE_SECONDS,LANDING_FPS,LANDING_SECONDS,FLOOR_REVEAL_SECONDS,get revealProgress(){return floorRevealProgress()},get panProgress(){return floorRevealProgress()},get dip(){return {startLookY:floorLookYStart,world:floorDipWorld,phonePx:floorDipWorld*spp*view.s,lastDownWorld:lastDownDipWorld}},get menuPan(){return pan},BC,APPEAR,QUEEN_UNDER_W,get view(){return {...view}},get hexCss(){return HEX.w*spp*view.s},get spiralCss(){const c=worldToCanvas(BC.SPIRAL_W.x,BC.SPIRAL_W.y);return {x:view.x+c.x*view.s,y:view.y+(c.y-pan)*view.s}},get queenDrawn(){return {...queen,w:QUEEN_UNDER_W,emerge:emergeT0?clamp((performance.now()-emergeT0)/1000/BC.EMERGE_SECONDS):0}},INITIAL,MAP_RECT,MIN_SPP,MAX_SPP,worldToCanvas,plainToCanvas,setView(v){spp=v.spp??spp;lookX=v.lookX??lookX;lookY=v.lookY??lookY;cameraBounds();positionTarget()},jump(next){begin(next)},seek(seconds){started=performance.now()-seconds*1000}};
 </script>
-<script src="base-layer.js?v=89"></script>
+<script src="base-layer.js?v=90"></script>
 <script src="cp5/cp5-data.js?v=75"></script>
 <script src="cp5/cp5.js?v=75"></script>
 <script src="cp6/cp6.js?v=89"></script>
