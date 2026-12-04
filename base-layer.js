@@ -2870,6 +2870,20 @@
     if (QN.busy) return;
     // A build waiting for the queen goes first, then a queued reaction.
     if (activeBuild) return; // activeBuild implies busy; a stale one must not stall the queue
+    // v91 (Chris, Dec 4): a TAPPED egg tend queued while the queen was busy
+    // must not stall forever. runBasketPending() is the only drain that
+    // looks at basketQueue, and it is only called when a BASKET job
+    // finishes — a tend tapped during a build (or any non-basket job) sat
+    // queued while runPending() ran on every other job's completion, so
+    // the tap had hidden the timer (tapped=true) and the egg then sat
+    // with no timer, no bubble, no next tend and no hatch. Drain the
+    // basket queue here too; a moot job (basket/egg gone) falls through
+    // to the builds below instead of stalling them.
+    var k = basketQueue.shift();
+    if (k) {
+      runBasketJob(k);
+      if (QN.busy) return; // the basket job started; it drains the rest when done
+    }
     var b = buildQueue.shift();
     if (b) { beginBuild(b); return; }
     var next = pendingScripts.shift();
@@ -3032,11 +3046,17 @@
     return n;
   }
   // Erase one hexagon from the fog mask with a SOFT feathered edge (no hard
-  // line, no sticker edge). Only clears (never re-fogs). The feather is a
-  // smooth falloff across FOG_FEATHER world units centred on the hexagon
-  // edge. Only cells in the hexagon's bounding box are touched.
+  // line, no sticker edge). The feather runs OUTWARD from the hexagon edge:
+  // fully clear (0) at the edge itself, ramping to full fog over
+  // FOG_FEATHER world units outside. v91 (Chris, Dec 4): the old feather
+  // was CENTRED on the edge (t=(d+10)/20, so the edge itself stayed 50%
+  // fog) — the shared edge between two cleared hexagons kept a dark line,
+  // a visible "joint" seam. With the feather outward, two cleared
+  // hexagons join with no line at all, and the outer boundary still has
+  // the same 20-unit soft transition into the fog. Only clears (never
+  // re-fogs). Only cells in the hexagon's bounding box are touched.
   function clearFogHexMask(cx, cy, w) {
-    var r = w / 2 + FOG_FEATHER, f2 = FOG_FEATHER / 2;
+    var r = w / 2 + FOG_FEATHER;
     var i0 = Math.max(0, Math.floor((cx - r) / FOG_FC)), i1 = Math.min(FOG_FW - 1, Math.ceil((cx + r) / FOG_FC));
     var j0 = Math.max(0, Math.floor((cy - r) / FOG_FC)), j1 = Math.min(FOG_FH - 1, Math.ceil((cy + r) / FOG_FC));
     var i, j, k, px, py, d, t, target;
@@ -3044,7 +3064,7 @@
       for (i = i0; i <= i1; i++) {
         px = i * FOG_FC + FOG_FC / 2; py = j * FOG_FC + FOG_FC / 2;
         d = hexDist(px, py, cx, cy, w);
-        t = (d + f2) / FOG_FEATHER; if (t < 0) t = 0; else if (t > 1) t = 1;
+        t = d / FOG_FEATHER; if (t < 0) t = 0; else if (t > 1) t = 1;
         target = Math.round(255 * t);
         k = j * FOG_FW + i;
         if (target < fogMask[k]) fogMask[k] = target;
@@ -3058,8 +3078,10 @@
   // digs and spreads across the hexagon as r grows. A cell is clear only
   // when BOTH the hexagon feather AND the reveal front say clear (the mask
   // value is the max of the two), so the reveal never clears fog outside
-  // the hexagon. Only clears (never re-fogs), same feather as
-  // clearFogHexMask. Only cells in the hexagon's bounding box are touched.
+  // the hexagon. The hexagon feather is the same outward feather as
+  // clearFogHexMask (v91: fully clear at the edge, so no joint seam when
+  // the hexagon joins the exposed area). Only clears (never re-fogs).
+  // Only cells in the hexagon's bounding box are touched.
   function clearFogHexPartialMask(cx, cy, w, fx, fy, r) {
     var R = w / 2 + FOG_FEATHER, f2 = FOG_FEATHER / 2;
     var i0 = Math.max(0, Math.floor((cx - R) / FOG_FC)), i1 = Math.min(FOG_FW - 1, Math.ceil((cx + R) / FOG_FC));
@@ -3069,7 +3091,7 @@
       for (i = i0; i <= i1; i++) {
         px = i * FOG_FC + FOG_FC / 2; py = j * FOG_FC + FOG_FC / 2;
         d = hexDist(px, py, cx, cy, w);
-        t = (d + f2) / FOG_FEATHER; if (t < 0) t = 0; else if (t > 1) t = 1;
+        t = d / FOG_FEATHER; if (t < 0) t = 0; else if (t > 1) t = 1;
         target = Math.round(255 * t);
         // Reveal front: soft circle of radius r around the dig point.
         dr = Math.hypot(px - fx, py - fy);
