@@ -1764,8 +1764,13 @@
   // v51: the 20 s wander-and-return timer (SCOUT_OUT_S, returnScout,
   // scoutNextOut) is GONE — it was invented in v49/v50; v1 has no such
   // timer. The scout below is the v1 tile machine (see the scout section).
-  var GUARD_ARC = [165, 140, 115, 90, 65, 40, 15]; // v1 cp4 GUARD.ARC (degrees, around the hole)
-  var GUARD_RX = 30, GUARD_RY = 16; // v1 cp4 GUARD.RX/RY (world units)
+  // v92 (Chris, Dec 5): the soldier patrols the FULL square tile the ant
+  // mound sits on (the home surface tile) — not the tight v1 arc at the
+  // hole. GUARD_TILE_MARGIN is how far inside the tile edge his route
+  // runs, so he stays visibly inside the tile. (The v1 cp4 arc —
+  // GUARD_ARC 165..15, RX 30, RY 16 — is gone; it kept him in a 60x32
+  // patch at the hole while the tile is 311.67 x 526.53.)
+  var GUARD_TILE_MARGIN = 20; // world units inside the tile edge
   var GUARD_SPEED = 40 * 69 * 0.175 / 26.1; // v1 cp4 GUARD.SPEED = v1's scoutSpeed (~18.5 world/s)
   var GUARD_GONE_S = 0.6, GUARD_FADE_S = 0.4; // v1 cp4 GUARD.GONE_S / FADE_S (emerge pause + fade-in)
   var GUARD_STEP_R = 8; // v1 cp4 GUARD.STEP_R (each extra soldier patrols one ring further out)
@@ -1920,18 +1925,17 @@
     for (var i = 0; i < sts.length; i++) if (!tradeItemBusy(sts[i].uid)) return sts[i];
     return null;
   }
-  function tradeHasWorker(trade) {
-    for (var i = 0; i < ANTS.length; i++) {
-      var a = ANTS[i];
-      if (a.job === trade && a.state !== 'gone') return true;
-    }
-    return false;
-  }
+  // v92 (Chris, Dec 5): a soldier who has gone upstairs to guard STILL
+  // counts as a soldier — guarding upstairs IS his job, he never comes
+  // back. The old 'gone' exclusion made the soldier trade look empty
+  // (0 workers) the moment the first soldier went upstairs, so every new
+  // graduate was funnelled into soldier again (two soldiers in a row
+  // while miner/scout sat full). One station = one worker, upstairs or not.
   // v47 (Chris, Nov 18): how many ants already work a trade. A second
   // worker for a trade needs a SECOND station (more miners = more globes).
   function tradeWorkerCount(trade) {
     var n = 0;
-    for (var i = 0; i < ANTS.length; i++) { var a = ANTS[i]; if (a.job === trade && a.state !== 'gone') n++; }
+    for (var i = 0; i < ANTS.length; i++) { var a = ANTS[i]; if (a.job === trade) n++; }
     return n;
   }
   function goToTrade(a, p, trade) {
@@ -1941,28 +1945,38 @@
     a.job = trade; a.tradeItem = p.uid;
     walkAnt(a, { x: p.cx, y: p.floorY }, function () { startTrain(a, p, trade); });
   }
-  function tryAssignTrade(a) {
-    if (!a || a.job || a.state !== 'idle' || a.m <= KID_SCALE || !a.schooled) return false;
+  // v92 (Chris, Dec 5): a graduating ant picks its job AT RANDOM among
+  // the trades that have a free station and room for another worker,
+  // preferring the LEAST-crowded trades first — so the jobs spread evenly
+  // and no sector gets overcrowded (two soldiers in a row). The drawer
+  // rule still holds: one ant per station, and a second worker needs a
+  // second station (v47). If no trade has a free station, the ant waits.
+  // In the standard cp4 progression (globe, then easel, then dumbbell,
+  // one at a time) only one trade has a free station at each step, so
+  // the pick is deterministic there — the randomness only matters when
+  // several trades have free stations at once.
+  function pickTrade() {
+    var open = [];
     for (var t = 0; t < TRADE_ORDER.length; t++) {
       var trade = TRADE_ORDER[t];
-      if (tradeHasWorker(trade)) continue;
-      var st = tradeFreeStation(trade);
-      if (st) { goToTrade(a, st, trade); return true; }
+      if (!tradeFreeStation(trade)) continue;
+      if (tradeWorkerCount(trade) >= tradeStations(trade).length) continue;
+      open.push(trade);
     }
-    // v47 (Chris, Nov 18): the fallback only sends a SECOND worker to a
-    // trade when there is a SECOND station for it. Without this guard it
-    // sent a second ant to the SAME globe once the first miner finished
-    // training and left it (the globe looked free — finishTrain clears
-    // tradeItem — so the station was free but the trade already had its
-    // miner): three miners from one globe, and the ?checkpoint=4 shortcut
-    // (three ants, one per trade) broke. One station = one worker.
-    for (var u = 0; u < TRADE_ORDER.length; u++) {
-      var tradeU = TRADE_ORDER[u];
-      if (tradeWorkerCount(tradeU) >= tradeStations(tradeU).length) continue;
-      var st2 = tradeFreeStation(tradeU);
-      if (st2) { goToTrade(a, st2, tradeU); return true; }
-    }
-    return false;
+    if (!open.length) return null;
+    var min = Infinity;
+    for (var j = 0; j < open.length; j++) min = Math.min(min, tradeWorkerCount(open[j]));
+    var tied = open.filter(function (tr) { return tradeWorkerCount(tr) === min; });
+    return tied[Math.floor(Math.random() * tied.length)];
+  }
+  function tryAssignTrade(a) {
+    if (!a || a.job || a.state !== 'idle' || a.m <= KID_SCALE || !a.schooled) return false;
+    var trade = pickTrade();
+    if (!trade) return false;
+    var st = tradeFreeStation(trade);
+    if (!st) return false;
+    goToTrade(a, st, trade);
+    return true;
   }
   function tryAssignTrades() {
     for (var i = 0; i < ANTS.length; i++) tryAssignTrade(ANTS[i]);
@@ -2080,7 +2094,9 @@
       a.state = 'dig'; a.mine.phase = 'dig'; a.mine.digT0 = QT;
       a.mine.dur = (minedCount === 0) ? FIRST_MINE_S : MINE_DISCOVER_S; // v48: the first hexagon takes 120 s, later ones 2352 s (fixed at dig start, so the timer and the walk use one duration)
       // v49: his dig-walk speed is set so the hexagon takes ~its duration
-      // (PATH/duration), and the fog to clear is counted now (for the timer).
+      // (PATH/duration), and the fog to clear is counted now (for the
+      // safety net — v90 removed the miner's timer, so nothing reads a
+      // fog fraction any more; fogLeft is refreshed at the 0.5 s sync).
       a.mine.spd = MINE_PATH_PER_HEX / a.mine.dur;
       a.mine.fogTotal = countFogInHex(cell);
       a.mine.fogLeft = a.mine.fogTotal;
@@ -2596,24 +2612,34 @@
   // ---- the soldier's job (Chris, Nov 17) ----
   // After training he GUARDS UPSTAIRS: he walks out through the hole to
   // the surface (the same emerge path the v51 scout uses — SCOUT_HOLE_UP /
-  // SCOUT_EMERGE_UP), then patrols the mound on v1 cp4's GUARD arc around
-  // the surface mound hole (RX 30, RY 16, angles 165..15, back and forth,
-  // SPEED = v1's scoutSpeed ~18.5 world/s). NO THREAT in checkpoint 4 —
-  // he patrols only; the attacks come in a future checkpoint.
+  // SCOUT_EMERGE_UP), then patrols the mound. v92 (Chris, Dec 5): the
+  // patrol area is the FULL square tile the ant mound sits on (the home
+  // surface tile) — he roams the whole tile, not just a tight circle at
+  // the hole. He stays around the mound (within that tile) and never
+  // wanders to other tiles. NO THREAT in checkpoint 4 — he patrols only;
+  // the attacks come in a future checkpoint.
   // v52 fix 1: the v44-v51 code patrolled BELOW ground — guardPoint used
   // BC.HOLE_W (the underground spiral hole, ~2820,4980) and the normal
   // underground ant draw drew him there. That whole path is gone: he now
   // emerges upstairs (a.guard, stepped by stepSoldierUp from stepTrade,
   // drawn in drawUp alongside the scout) and is never drawn underground
-  // while guarding. guardRoute / stepSoldierUp are v1 cp4's guardRoute /
-  // stepSoldiersUp, ported verbatim (arc centre HOLE_UP - 3, +sin, route
-  // reversed at each end, GONE_S 0.6 emerge pause, FADE_S 0.4 fade-in).
+  // while guarding. The route walks the tile perimeter (corners + edge
+  // midpoints), reversed at each end, GONE_S 0.6 emerge pause, FADE_S 0.4
+  // fade-in; each extra soldier patrols a smaller concentric rectangle
+  // (inset by GUARD_STEP_R per soldier) so they don't overlap.
   function guardRoute(a, rev) {
     var k = 0;
-    for (var i = 0; i < ANTS.length; i++) { if (ANTS[i] === a) break; if (ANTS[i].guard) k++; } // v1 STEP_R: each extra soldier patrols one ring further out
-    var rx = GUARD_RX + GUARD_STEP_R * k, ry = GUARD_RY + GUARD_STEP_R * 0.55 * k;
-    var C = { x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y - 3 };
-    var pts = GUARD_ARC.map(function (d) { var th = d * Math.PI / 180; return { x: C.x + rx * Math.cos(th), y: C.y + ry * Math.sin(th) }; });
+    for (var i = 0; i < ANTS.length; i++) { if (ANTS[i] === a) break; if (ANTS[i].guard) k++; } // v92: each extra soldier patrols one ring further IN (tile-bounded)
+    var inset = GUARD_TILE_MARGIN + GUARD_STEP_R * k;
+    var t = scoutTileRect(0, 0); // the home tile the mound sits on
+    var x0 = t.x0 + inset, x1 = t.x1 - inset, y0 = t.y0 + inset, y1 = t.y1 - inset;
+    var mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    var pts = [
+      { x: x0, y: y0 }, { x: mx, y: y0 }, { x: x1, y: y0 },
+      { x: x1, y: my },
+      { x: x1, y: y1 }, { x: mx, y: y1 }, { x: x0, y: y1 },
+      { x: x0, y: my }
+    ];
     if (rev) pts.reverse();
     return pts;
   }
@@ -2675,9 +2701,12 @@
           // mask edit is cheap; the full fog-canvas redraw is not, so it is
           // synced every 0.5 s, not every tick.
           clearFogHexPartialMask(cell.x, cell.y, HEXW, a.x, a.y, MINE_CLEAR_R);
-          if (QT - (m.lastSync || 0) >= 0.5) { m.lastSync = QT; fogMaskToCanvas(); }
+          // v92 (Chris, Dec 5): the fog-left recount is done HERE, at the
+          // 0.5 s sync — not every tick. countFogInHex costs ~0.53 ms and
+          // the per-tick call was pure waste (fogLeft is only ever read
+          // as a coarse progress measure); twice a second is plenty.
+          if (QT - (m.lastSync || 0) >= 0.5) { m.lastSync = QT; fogMaskToCanvas(); m.fogLeft = countFogInHex(cell); }
           if (step >= d - 1e-6) m.target = null; // reached the fogged spot; pick the next one
-          m.fogLeft = countFogInHex(cell); // for the timer (fog fraction)
         }
         // safety net (fog mask empty/broken, v48 behaviour): if there was
         // no fog to clear at dig start, finish on the clock instead.
@@ -2685,7 +2714,7 @@
       }
       else if (a.job === 'scout' && a.scout) stepScoutAnt(a, dt); // v51: the v1 tile machine (lead or solo)
       else if (a.job === 'scout' && a.follow) stepFollower(a, dt); // v51: a follower walks with the lead (cp4)
-      else if (a.job === 'soldier' && a.guard) stepSoldierUp(a, dt); // v52: the soldier patrols UPSTAIRS on the guard arc (v1 cp4)
+      else if (a.job === 'soldier' && a.guard) stepSoldierUp(a, dt); // v92: the soldier patrols UPSTAIRS around the full home tile (v52 was the tight arc at the hole)
     }
     tryAssignTrades();
   }
@@ -3024,6 +3053,23 @@
   var FOG_FEATHER = 20; // world units of soft edge when a hexagon is cleared
   var fogMask = new Uint8Array(FOG_FW * FOG_FH); // 0 = clear, 255 = fog
   var fogC = null, fogX = null, fogImg = null, fogReady = false, fogInitFailed = false;
+  // v92 (Chris, Dec 5): the dirty rectangle of the fog mask — the cells
+  // that changed since the last canvas sync. The miner's dig only ever
+  // touches a few hundred cells per step, so syncing just that rect
+  // (instead of all 704x1250 = 880,000 cells every 0.5 s) removes the
+  // main-thread spike that showed as flicker while he digs. null = nothing
+  // changed since the last sync. Set to the full mask for the first sync
+  // (initFog), when the whole mask is new.
+  var fogDirty = null;
+  function markFogDirty(i0, i1, j0, j1) {
+    if (!fogDirty) fogDirty = { i0: i0, i1: i1, j0: j0, j1: j1 };
+    else {
+      if (i0 < fogDirty.i0) fogDirty.i0 = i0;
+      if (i1 > fogDirty.i1) fogDirty.i1 = i1;
+      if (j0 < fogDirty.j0) fogDirty.j0 = j0;
+      if (j1 > fogDirty.j1) fogDirty.j1 = j1;
+    }
+  }
   // Signed distance from a point to a hexagon edge (negative inside,
   // positive outside, 0 on the edge). Convex-polygon SDF: the max over the
   // six edge normals of (dot(p - centre, n) - apothem).
@@ -3070,6 +3116,7 @@
         if (target < fogMask[k]) fogMask[k] = target;
       }
     }
+    markFogDirty(i0, i1, j0, j1);
   }
   // v46 (Chris): PROGRESSIVE reveal of one hexagon — the miner discovers
   // it the way the scout discovers a tile, but 10x slower. Clears the fog
@@ -3102,6 +3149,7 @@
         if (target < fogMask[k]) fogMask[k] = target;
       }
     }
+    markFogDirty(i0, i1, j0, j1);
   }
   // ---- v38 rock texture (procedural, single continuous field, no tiling) ----
   // A deterministic seeded value-noise fBm. The hash mixes absolute integer
@@ -3234,17 +3282,27 @@
   // Write the fog mask into the display canvas: ROCK texture per cell (not
   // one flat brown) with the mask as alpha. Guarded: the harness fake
   // canvas has no putImageData, and the game must never crash on it.
+  // v92 (Chris, Dec 5): only the DIRTY rectangle is copied and pushed
+  // (fogDirty, from the mask edits since the last sync) — the miner's dig
+  // touches a few hundred cells per step, not all 880,000. Same pixels on
+  // screen, no full-canvas copy twice a second. Nothing changed (fogDirty
+  // null) = nothing to sync.
   function fogMaskToCanvas() {
     if (!fogX || !fogImg) return false;
+    if (!fogDirty) return true; // nothing changed since the last sync
     try {
       if (!rockRGB) genRock();
-      var d = fogImg.data, k, n = fogMask.length, o;
-      for (k = 0; k < n; k++) {
-        o = k * 3;
-        d[k * 4] = rockRGB[o]; d[k * 4 + 1] = rockRGB[o + 1]; d[k * 4 + 2] = rockRGB[o + 2];
-        d[k * 4 + 3] = fogMask[k];
+      var d = fogImg.data, i, j, k, o;
+      var i0 = fogDirty.i0, i1 = fogDirty.i1, j0 = fogDirty.j0, j1 = fogDirty.j1;
+      for (j = j0; j <= j1; j++) {
+        for (i = i0; i <= i1; i++) {
+          k = j * FOG_FW + i; o = k * 3;
+          d[k * 4] = rockRGB[o]; d[k * 4 + 1] = rockRGB[o + 1]; d[k * 4 + 2] = rockRGB[o + 2];
+          d[k * 4 + 3] = fogMask[k];
+        }
       }
-      fogX.putImageData(fogImg, 0, 0);
+      fogX.putImageData(fogImg, 0, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1);
+      fogDirty = null;
       return true;
     } catch (e) { return false; }
   }
@@ -3265,6 +3323,9 @@
       // Display canvas for the mask.
       try { fogImg = fogX.createImageData(FOG_FW, FOG_FH); } catch (e) { fogImg = null; }
       if (!fogImg) { try { fogImg = new ImageData(new Uint8ClampedArray(FOG_FW * FOG_FH * 4), FOG_FW, FOG_FH); } catch (e2) { fogImg = null; } }
+      // v92: the first sync is a FULL sync — the whole mask is new
+      // (fogThreshold), not just the entrance hex clearFogHexMask marked.
+      fogDirty = { i0: 0, i1: FOG_FW - 1, j0: 0, j1: FOG_FH - 1 };
       fogMaskToCanvas();
       fogReady = true;
       // The fog-map image is only needed to initialise the fog layer; release
@@ -3688,7 +3749,7 @@
         grid: HEX_GRID.map(function (c) { return { k: c.k, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100 }; }),
         tradePrices: (function () { var out = {}; TRADE_ITEMS.forEach(function (it) { out[it.id] = { count: placedCount(it.id), next: nextPrice(it.id), visible: isVisible(it.id) }; }); return out; })(),
         ants: ANTS.map(function (a) { return { id: a.id, job: a.job || null, state: a.state, tradeItem: a.tradeItem || null, mine: a.mine ? a.mine.cell.k : null, mineDur: a.mine ? (a.mine.dur != null ? a.mine.dur : null) : null, hidden: !!a.hidden, guard: a.guard ? { x: +a.guard.x.toFixed(1), y: +a.guard.y.toFixed(1), alpha: +a.guard.alpha.toFixed(2), rev: !!a.guard.rev, wait: +(a.guard.wait || 0).toFixed(2), path: a.guard.path.length } : null, scout: a.scout ? { role: a.scout.role, state: a.scout.state, tile: a.scout.tile ? a.scout.tile.join(',') : null, x: +a.scout.x.toFixed(1), y: +a.scout.y.toFixed(1), carry: !!a.scout.carry } : (a.follow ? { role: 'follower', state: a.follow.state, tile: null, x: +a.follow.x.toFixed(1), y: +a.follow.y.toFixed(1), carry: false } : null) }; }),
-        minerSpeed: MINER_SPEED, trainS: TRAIN_S, mineDiscoverS: MINE_DISCOVER_S, firstMineS: FIRST_MINE_S, minedCount: minedCount, guardSpeed: GUARD_SPEED, guardArc: GUARD_ARC.slice(), guardRx: GUARD_RX, guardRy: GUARD_RY,
+        minerSpeed: MINER_SPEED, trainS: TRAIN_S, mineDiscoverS: MINE_DISCOVER_S, firstMineS: FIRST_MINE_S, minedCount: minedCount, guardSpeed: GUARD_SPEED, guardTile: scoutTileRect(0, 0), guardMargin: GUARD_TILE_MARGIN,
         walkF: WALK_F, queenWalkBodyW: QUEEN_WALK_BODY_W, queenWalkBodyH: QUEEN_WALK_BODY_H, minerPwS: MINER_PW_S, minerBodyW: MINER_BODY_W_PX, minerBodyH: MINER_BODY_H_PX, minerFeetRow: MINER_FEET_ROW
       };
     }
@@ -4743,6 +4804,14 @@
   window.BASE_TEST.colonyCounts = colonyCounts;
   window.BASE_TEST.rosterRows = rosterRows;
   window.BASE_TEST._finishTrain = finishTrain;
+  // v92 test hooks (Chris, Dec 5): random job selection + second-ant training + fog performance probe.
+  window.BASE_TEST._tryAssignTrade = tryAssignTrade;
+  window.BASE_TEST._goToTrade = goToTrade;
+  window.BASE_TEST._pickTrade = pickTrade;
+  window.BASE_TEST._fogMaskToCanvas = fogMaskToCanvas;
+  window.BASE_TEST._countFogInHex = countFogInHex;
+  window.BASE_TEST._fogDirty = function () { return fogDirty ? { i0: fogDirty.i0, i1: fogDirty.i1, j0: fogDirty.j0, j1: fogDirty.j1, cells: (fogDirty.i1 - fogDirty.i0 + 1) * (fogDirty.j1 - fogDirty.j0 + 1) } : null; };
+  window.BASE_TEST._fogDims = function () { return { fw: FOG_FW, fh: FOG_FH, total: FOG_FW * FOG_FH }; };
   window.BASE_TEST.tapQueen = function () { openBrain(QUEEN_ANT); }; // harness: the trusted-tap equivalent (v56: straight to the brain menu)
   window.BASE_TEST.refreshBrainMenu = function () { if (window.BrainMenu3) BrainMenu3.refresh(); };
   Object.defineProperty(window.BASE_TEST, 'brainMenu', {
