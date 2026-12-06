@@ -227,6 +227,14 @@ function ensureSeedHud(){seedHudCss();if(seedHudEl)return seedHudEl;const g=(typ
 function flashSeed(){const el=ensureSeedHud();if(!el)return;el.innerHTML='seed money <b>'+totalMoney()+'</b>';el.classList.add('on');el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');
  if(seedHudT)clearTimeout(seedHudT);seedHudT=setTimeout(function(){el.classList.remove('on')},2500)}
 function syncBrainPill(){try{if(!window.BrainMenu3||!BrainMenu3.isOpen)return;const els=BrainMenu3.root.querySelectorAll('.smAmt');for(let i=0;i<els.length;i++){const t=String(totalMoney());if(els[i].textContent!==t)els[i].textContent=t}}catch(e){}}
+// v97 (Chris, Dec 6): the GREEN $ earning cue — a green "$" that shines
+// for ~1 s above the bank when it pays $5, so the player sees where the
+// money came from. Green is the seed-money colour (#58d64d). Same DOM-float
+// pattern as floatTxt (gold), but green, bigger, 1 s pop+fade.
+function floatCoin(wx,wy){const g=(typeof game!=='undefined'&&game)||document.querySelector('#game');if(!g)return;const s=screenPos(wx,wy);
+ const d=document.createElement('div');d.textContent='$';
+ d.style.cssText="position:absolute;left:"+s.x+"px;top:"+s.y+"px;transform:translate(-50%,-50%) scale(1);z-index:9460;pointer-events:none;color:#58d64d;font:800 26px/1 'BM3 Sans','DejaVu Sans',sans-serif;text-shadow:0 0 10px #58d64d,0 2px 3px #000;transition:opacity 1s,margin-top 1s,transform .3s";
+ g.appendChild(d);requestAnimationFrame(function(){d.style.transform='translate(-50%,-50%) scale(1.25)';d.style.opacity='0';d.style.marginTop='-32px'});setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},1000)}
 function floatTxt(t,wx,wy){const g=(typeof game!=='undefined'&&game)||document.querySelector('#game');if(!g)return;const s=screenPos(wx,wy);
  const d=document.createElement('div');d.textContent=t;
  d.style.cssText="position:absolute;left:"+s.x+"px;top:"+s.y+"px;transform:translate(-50%,-50%);z-index:9460;pointer-events:none;color:#ffe38a;font:800 20px/1 'BM3 Sans','DejaVu Sans',sans-serif;text-shadow:0 2px 3px #000,0 0 6px #000a;transition:opacity .6s,margin-top .6s";
@@ -289,7 +297,8 @@ function drawBank(now){if(!imOk(BANK_IM))return;const S=BANK.S;let a=1;
 function stepBank(dt){if(!BANK.built||BANK.ready)return;BANK.t+=dt;if(BANK.t>=BANK.EVERY_S){BANK.t=0;BANK.ready=BANK.PER_ANT}}
 function collectBank(){if(!BANK.ready)return 0;const v=BANK.ready;BANK.ready=0;BANK.t=0;
  try{C6.money+=v;flashSeed();syncBrainPill();
-  const p=bankPt('bub');floatTxt('+$'+v,p.x,p.y)}catch(e){}
+  const p=bankPt('bub');floatCoin(p.x,p.y); // v97: GREEN $ above the bank — it earned $5 (replaces the gold "+$5", the seed HUD still flashes the new total)
+  if(window.BASE_MENU_REFRESH)window.BASE_MENU_REFRESH()}catch(e){} // v97: the balance changed, refresh the BUILD buttons
  plog('bank collect $'+v+' (wallet bank '+C6.money+', brain coins '+brainCoins()+')');return v}
 
 // Chris 11:20 AM ET: the TENTH collected brain (BR.brains / IDEA_NEED) gives the seed money bank idea.
