@@ -351,7 +351,10 @@
     lastDrainNow = now;
     stepQueen(dt);
     // Brain timer (v1): runs only while she rests idle and settled on the bed.
-    // Pauses while placing; resets when she leaves the bed (brainReset calls).
+    // v100 (Chris, Dec 6): it PAUSES when she leaves the bed — BR.t keeps
+    // its remaining time and the timer RESUMES when she settles back on the
+    // bed. It does NOT reset to 2:00 (the old v1 brainReset calls are gone);
+    // the timer only restarts to 0 after a brain is earned (tapBrainBubble).
     var brainIdle = QN.mode === 'idle' && !QN.busy && mode !== 'carrying' &&
       (typeof state === 'undefined' || state === 'underground' || state === 'menu') && atHome();
     if (mode !== 'carrying' && brainIdle && !BR.ready && BR.brains < BRAIN_CAP) {
@@ -406,13 +409,14 @@
   // v1: a 2-minute timer that runs ONLY while she rests idle and settled on her
   // Royal grass bed. When it completes, a brain bubble appears above her head;
   // tap = +1 brain, 2-3 coins (counted in BR.coins; checkpoint 2 has no money
-  // HUD and no idea minigame). The timer pauses while placing and resets
-  // whenever she leaves the bed (any build activity distracts her, v1 brainReset).
+  // HUD and no idea minigame). The timer PAUSES whenever she leaves the bed
+  // (v100, Chris Dec 6: it keeps its remaining time and continues when she
+  // goes back to her bed — it does NOT reset to 2:00). The timer only
+  // restarts to 0 after a brain is earned (tapBrainBubble).
   var BRAIN_EVERY = 120; // v1 CHAMBER_BUB.EVERY_S
   var BRAIN_COINS = [2, 3]; // v1
   var BRAIN_CAP = 10; // CHECKPOINT 6 ends at 10 brains (v1's idea game at 10 — the seed money bank; checkpoint 5 ended at 9, where the squirrel comes)
   var BR = { t: 0, ready: false, brains: 0, coins: 0 };
-  function brainReset() { BR.t = 0; }
   function queenHeadW() { return { x: queen.x, y: queen.y - QUEEN_UNDER_W * 0.58 }; } // v1
   function atHome() {
     if (!QN.home) return false;
@@ -681,7 +685,14 @@
   }
 
   // ---- CHECKPOINT 2: the egg cycle (v1 EGG_CYCLE, doLay/doTend/doRemove, stepEggs) ----
-  // v1 values: lay 2s, tends at +2/+4/+6 min, hatch at +8 min, spoil window 120s.
+  // v1 values: lay 2s, tends at +2/+4 min, hatch at +8 min, spoil window 120s.
+  // v100 (Chris, Dec 6): ONE heart egg REMOVED to help accelerate the game
+  // — an egg needed 3 heart tends to hatch (at +2/+4/+6 min), now it needs
+  // 2 (at +2/+4 min). The hatch stays at +8 min and the spoil window stays
+  // 120 s; the tend phase now completes at +4 min instead of +6 min, so the
+  // queen makes one fewer tend trip and there is one fewer 120 s spoil
+  // window that could spoil the basket. The number of kids per basket (2)
+  // and the grow (1.2 s) are unchanged.
   // The basket is the ONE placed egg basket (not v1's 4 nursery baskets).
   // Lay: she walks to the basket, waits 2s, two eggs appear, the cycle starts.
   // Tend: at each tend time a bubble (egg cutout + heart) appears over the basket;
@@ -692,8 +703,8 @@
   // The hatch spawns 2 kid ants in v1 (GENS/newKid/walkAnt + kid sprites) —
   // checkpoint 3 ports that whole kid system (see "the kids" above).
   var EGG_CYCLE = {
-    TEND_AT_S: [120, 240, 360],
-    TEND_COUNT: 3,
+    TEND_AT_S: [120, 240],
+    TEND_COUNT: 2,
     HATCH_AT_S: 480,
     SPOIL_WINDOW_S: 120,
     LAY_WAIT_S: 2, TEND_LOOK_S: 2, SPOIL_REMOVE_S: 2
@@ -1296,8 +1307,8 @@
       if (a.slot) {
         a.rode = true; // v39: rode = has had his turn on a park item (gates school). The item itself is NOT used up — it FREES when he gets off, and a waiting kid takes it (Chris's capacity rule). The v32 "used forever" rule is gone.
         // v93 (Chris, Dec 6): the ride time ESCALATES — the 1st ride is
-        // the base 12s, the 2nd is 2 min, the 3rd 3 min, the 4th 4 min,
-        // the 5th 5 min, +1 min each time (v96). v97 (Chris, Dec 6): the
+        // the base 12s, the 2nd is 1 min, the 3rd 2 min, the 4th 3 min,
+        // the 5th 4 min, +1 min each time (v100). v97 (Chris, Dec 6): the
         // count is per PIECE INSTANCE — a newly-built piece starts FRESH
         // at the base 12 s, it does NOT inherit the first piece's counter.
         // (RIDE_COUNT stays as the per-piece-type TOTAL for the test
@@ -1556,7 +1567,7 @@
     // v93 (Chris, Dec 6): a rider is NOT moved to school until his ride is
     // DONE (QT >= arrT + rideDur) — the escalated ride time is real time
     // the ant spends on the piece, not just a display. A kid still riding
-    // a 2-min second ride stays on the slide until the 2 min are up, even
+    // a 1-min second ride stays on the slide until the 1 min is up, even
     // if a desk is already free. NOBODY is moved (no partial batch) — the
     // gen stays in the playground and tryAssignSchool retries once the
     // rides finish, so no rider is ever stranded mid-ride. (The stall-end
@@ -1705,13 +1716,13 @@
         if (arrived) {
           g.phase = 'stall';
           // v93 (Chris, Dec 6): the stage time ESCALATES per item — the 1st
-          // use is the base time, the 2nd is 2 min, the 3rd 3 min, the 4th
-          // 4 min, the 5th 5 min, +1 min each time (v96). Playground: the
+          // use is the base time, the 2nd is 1 min, the 3rd 2 min, the 4th
+          // 3 min, the 5th 4 min, +1 min each time (v100). Playground: the
           // stall lasts until the LONGEST ride among the kids riding ends
           // (each rider's rideDur was fixed when he started riding); a gen
           // with no rider keeps the base 12s. School: one desk count for
           // the whole stage (the kids study together) — the 1st school
-          // stage is 10s, the 2nd 2 min, the 3rd 3 min, and so on. The EGG
+          // stage is 10s, the 2nd 1 min, the 3rd 2 min, and so on. The EGG
           // does not escalate and the grow (1.2s) does not escalate.
           if (g.stage === 'playground') {
             var pu = QT + CYCLE1.PLAY_S;
@@ -1901,18 +1912,19 @@
   // leaves the desk for it (the desk frees for the next kid).
   var TRAIN_S = 8; // v1 CYCLE1.TRAIN_S — the training stall at every trade item
   // v93 (Chris, Dec 6): the time an ant spends at a step ESCALATES — the
-  // first use is a quick demo at the base time, the second use takes 2 min,
-  // the third 3 min, the fourth 4 min, the fifth 5 min, and so on (+1 min
-  // each time — v96, Chris Dec 6: "I would rather go from two minutes to
-  // three minutes to four minutes to five minutes and so on", NOT +2 min).
+  // first use is a quick demo at the base time, the second use takes 1 min,
+  // the third 2 min, the fourth 3 min, the fifth 4 min, and so on (+1 min
+  // each time — v100, Chris Dec 6: "do the 10 or 15 seconds and then go to
+  // one minute and then two minutes and then three minutes and then four
+  // minutes", so the game starts out faster; v96 had the 2nd use at 2 min).
   // The escalation is INDEPENDENT per item: each trade (miner/scout/soldier),
   // each park piece (slide/swingset/spinningcircle/teetertotter) and the
   // school desk has its own count, so the first miner is 8s AND the first
-  // scout is 8s, the second miner is 2 min AND the second scout is 2 min.
+  // scout is 8s, the second miner is 1 min AND the second scout is 1 min.
   // The EGG does NOT escalate (Chris: "The egg should not change. We had
   // the eggs good") and the grow (1.2s) does not escalate either — it is a
   // 1.2s transition, not a step the ant "does".
-  function escalatedDur(baseS, count) { return count === 0 ? baseS : 60 * (count + 1); }
+  function escalatedDur(baseS, count) { return count === 0 ? baseS : 60 * count; }
   var TRAIN_COUNT = { miner: 0, scout: 0, soldier: 0 }; // trainings so far, per trade
   var RIDE_COUNT = {}; // rides so far, per park piece id (slide/swingset/spinningcircle/teetertotter)
   var STUDY_COUNT = { desk: 0 }; // school stages so far (one desk type; the kids study together)
@@ -2209,8 +2221,8 @@
   function startTrain(a, p, trade) {
     a.state = 'train'; a.arrT = QT;
     // v93 (Chris, Dec 6): the training time ESCALATES — the 1st training
-    // is the base 8s demo, the 2nd is 2 min, the 3rd 3 min, the 4th 4 min,
-    // the 5th 5 min, +1 min each time (v96). v97 (Chris, Dec 6): the count
+    // is the base 8s demo, the 2nd is 1 min, the 3rd 2 min, the 4th 3 min,
+    // the 5th 4 min, +1 min each time (v100). v97 (Chris, Dec 6): the count
     // is per ITEM INSTANCE — a newly-built trade item starts FRESH at the
     // base 8 s, it does NOT inherit the first item's counter. (TRAIN_COUNT
     // stays as the per-trade TOTAL for the test handle.) The timer above
@@ -3267,7 +3279,8 @@
     if (id === 'eggbasket' && !remaining) basketJob = null;
     if (id === 'slide' || id === 'swingset' || id === 'teetertotter' || id === 'spinningcircle' || id === 'desk') releaseKidsFor(p); // CHECKPOINT 3: free any kid riding it / at school there
     if (id === 'globe' || id === 'microscope' || id === 'easelchalk' || id === 'easelmap' || id === 'dumbbell' || id === 'treadmill' || id === 'benchpress') releaseTradeFor(p); // CHECKPOINT 4: free any ant walking to train / training there
-    brainReset(); // v1: any build activity distracts the queen
+    // v100: removing an item does NOT reset the brain timer — it pauses
+    // while she is off the bed and resumes when she settles back on it.
     if (id === 'leafbed') {
       // Her home is the bed she settled on; erasing a different bed leaves it.
       if (QN.homeUid === p.uid) { QN.home = null; QN.settled = false; QN.homeUid = null; }
@@ -3851,7 +3864,8 @@
     if (p.id === 'globe' || p.id === 'microscope' || p.id === 'easelchalk' || p.id === 'easelmap' || p.id === 'dumbbell' || p.id === 'treadmill' || p.id === 'benchpress') releaseTradeFor(p); // CHECKPOINT 4: picking it up frees any ant walking to train / training there
     moveFrom = p; // keep the whole placed object, not just its spot (a moved basket keeps its eggs)
     placed.splice(idx, 1);
-    brainReset(); // v1: any build activity distracts the queen
+    // v100: picking up an item does NOT reset the brain timer — it pauses
+    // while she is off the bed and resumes when she settles back on it.
     hideBubble();
     mode = 'carrying'; carryId = p.id; // the TYPE being carried (multiples: the copy itself is in moveFrom)
     ghost = { cx: p.cx, floorY: p.floorY };
@@ -3961,7 +3975,8 @@
       // when she arrives; the timer starts only after the item is built.
       placed.push({ uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost, uses: 0 }); // v39: no `used` flag — a park piece / desk is occupied while a kid is on it (slotTaken / toSchool) and FREED when he leaves; a waiting kid takes a freed one (Chris's capacity rule). The v32 "used forever" rule is gone. v97: uses = times this ITEM INSTANCE has been used (the escalation and first-use showcase are per instance, not per type — a newly-built item starts fresh at the base time).
       queenFree = true; // the QN system takes over from here; checkpoint 1 is done
-      brainReset(); // v1: any build activity distracts the queen
+      // v100: placing an item does NOT reset the brain timer — it pauses
+      // while she walks to build and resumes when she settles back on the bed.
       renderMenu();
       startBuild(uid, it.id, pcx, pfy);
       return true;
@@ -5202,8 +5217,9 @@
     // overwrites queen.x/y to the spiral every frame while !BASE_QUEEN.free,
     // and stepFrame (the brain timer) never runs. That is why the
     // ?checkpoint=5 shortcut never started on his phone: the queen stood at
-    // the spiral, no countdown showed, and his first placement reset BR.t to
-    // 0 (brainReset), so a full 2:00 counter started. Test shortcuts only;
+    // the spiral, no countdown showed, and his first placement used to reset
+    // BR.t to 0 (v100: the timer now PAUSES instead of resetting, so a
+    // placement no longer restarts the counter). Test shortcuts only;
     // normal play is untouched (queenFree still flips on first placement).
     var bed = { uid: nextUid++, id: 'leafbed', cx: 2790, floorY: 5050, w: 27.34, building: false, t0: 0, cost: 0 };
     placed.push(bed);
