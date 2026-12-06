@@ -385,7 +385,8 @@ canvas.addEventListener('pointermove',e=>{
  else if(pointers.size===1){lookX-=(p.x-old.x)/spp;lookY-=(p.y-old.y)/spp;cameraBounds();positionTarget()}
 });
 function endPtr(e){if(!pointers.has(e.pointerId))return;const tap=e.type!=='pointercancel'&&tapCandidate?.id===e.pointerId&&!tapCandidate.moved&&pointers.size===1;pointers.delete(e.pointerId);gesture=null;if(!pointers.size)tapCandidate=null;if(tap&&state==='awaitClaim'){const p=pointerToPlain(e);if(p.x>170&&p.x<550&&p.y>430&&p.y<870)begin('digging')}
- if(tap&&(state==='underground'||state==='menu')&&window.BV&&BV.started){const c=eventCanvas(e);BV.tap(canvasToWorld(c.x,c.y+pan),e)}}
+ if(tap&&(state==='underground'||state==='menu')&&window.BV&&BV.started){const c=eventCanvas(e);BV.tap(canvasToWorld(c.x,c.y+pan),e)}
+ if(tap&&state==='entered'&&window.BASE_QUEEN&&BASE_QUEEN.free){const c=eventCanvas(e);BASE_QUEEN.tapUp(canvasToWorld(c.x,c.y))}} // v96 (Chris, Dec 6): a surface tap on/near a WAITING scout (parked on a giant seed) releases him to carry it home — same gate as the drawUp above (entered + queenFree); no pan offset on the surface. A tap with no waiting scout nearby does nothing.
 canvas.addEventListener('pointerup',endPtr);canvas.addEventListener('pointercancel',endPtr);
 canvas.addEventListener('wheel',e=>{if(!canNavigate())return;e.preventDefault();zoomAt(spp*Math.exp(-e.deltaY*.0015),eventCanvas(e))},{passive:false});
 queenTarget.addEventListener('click',()=>{if(window.BV&&BV.placing)return;if(state==='underground'||state==='menu'){state='menu';started=performance.now();game.dataset.stage='menu';menu.classList.add('open');syncFloors();if(window.BV)BV.onMenuOpen()}});
@@ -394,7 +395,7 @@ goUp.addEventListener('click',e=>{e.preventDefault();if((state==='underground'||
 // Read-only diagnostics for verification; no visible debug UI and no autoplay shortcuts.
 window.openingDemo={get openLog(){return OPEN_LOG.slice()},get land(){return {f0:LAND.f0,n:LAND.n,seen:LAND.seen.size,lag:landLag,trace:LAND.trace}},traceLanding(){LAND.trace=[]},get basementReady(){return basementReady},get stage(){return state},get videoWhy(){return videoWhy},downEnd:()=>downEnd(),get queen(){return {...queen}},get tile(){return TILE},get spp(){return spp},get lookX(){return lookX},get lookY(){return lookY},HEX,CEILING_HEX,FLOOR_HEX,HORIZON_Y,BUILT_CEILINGS,horizonPath,CHAMBER,ROOM_COMPOSE,COMPOSE_X,APPEAR,QUEEN_DOWN_W,QUEEN_DOWN_BOB,VIDEO_FADE_SECONDS,LANDING_FPS,LANDING_SECONDS,FLOOR_REVEAL_SECONDS,get revealProgress(){return floorRevealProgress()},get panProgress(){return floorRevealProgress()},get dip(){return {startLookY:floorLookYStart,world:floorDipWorld,phonePx:floorDipWorld*spp*view.s,lastDownWorld:lastDownDipWorld}},get menuPan(){return pan},BC,APPEAR,QUEEN_UNDER_W,get view(){return {...view}},get hexCss(){return HEX.w*spp*view.s},get spiralCss(){const c=worldToCanvas(BC.SPIRAL_W.x,BC.SPIRAL_W.y);return {x:view.x+c.x*view.s,y:view.y+(c.y-pan)*view.s}},get queenDrawn(){return {...queen,w:QUEEN_UNDER_W,emerge:emergeT0?clamp((performance.now()-emergeT0)/1000/BC.EMERGE_SECONDS):0}},INITIAL,MAP_RECT,MIN_SPP,MAX_SPP,worldToCanvas,plainToCanvas,setView(v){spp=v.spp??spp;lookX=v.lookX??lookX;lookY=v.lookY??lookY;cameraBounds();positionTarget()},jump(next){begin(next)},seek(seconds){started=performance.now()-seconds*1000}};
 </script>
-<script src="base-layer.js?v=95"></script>
+<script src="base-layer.js?v=96"></script>
 <script src="cp5/cp5-data.js?v=75"></script>
 <script src="cp5/cp5.js?v=75"></script>
 <script src="cp6/cp6.js?v=89"></script>
