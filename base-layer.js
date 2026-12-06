@@ -328,6 +328,14 @@
     var dt = qLastNow ? Math.min(0.1, (now - qLastNow) / 1000) : 0;
     qLastNow = now;
     QT += dt;
+    // v93 (Chris, Dec 6): the food/water meters DRAIN at the v1 rate (food
+    // 1.0/min, water 1.2/min), clamped at 0. Runs on every frame tick, both
+    // underground and upstairs (stepFrame is shared). The queen only refills
+    // them by eating/drinking at the fridge/cooler, so nothing auto-refills.
+    if (dt > 0) {
+      MV.food = Math.max(0, MV.food - METERS.food.drainPerMin * dt / 60);
+      MV.water = Math.max(0, MV.water - METERS.water.drainPerMin * dt / 60);
+    }
     stepQueen(dt);
     // Brain timer (v1): runs only while she rests idle and settled on the bed.
     // Pauses while placing; resets when she leaves the bed (brainReset calls).
@@ -351,6 +359,10 @@
     // button is hidden whenever the menu is hidden.
     if (typeof window !== 'undefined' && QT - bmRefreshT > 0.5) {
       bmRefreshT = QT;
+      // v93: the HUD food/water bars refresh here too, so the v1 drain is
+      // VISIBLE on the game screen — hudMeters used to run only on a refill,
+      // so the bars would have sat at 70 while MV drained underneath.
+      hudMeters();
       if (window.BrainMenu3 && BrainMenu3.isOpen) BrainMenu3.refresh();
       if (typeof rosterWin !== 'undefined' && rosterWin && !rosterWin.hidden) renderRosterWin();
     }
@@ -579,7 +591,9 @@
     for (var i = 0; i < ANTS.length; i++) {
       var a = ANTS[i];
       if (a.state !== 'ride' || !a.slot || !a.slot.p || a.arrT == null) continue;
-      var left = a.arrT + CYCLE1.PLAY_S - QT;
+      // v93: the ride time escalates per piece — the timer shows this ride's
+      // own duration (rideDur, fixed when he started riding), not the base 12s.
+      var left = a.arrT + (a.rideDur != null ? a.rideDur : CYCLE1.PLAY_S) - QT;
       // v42: no `left <= 0` skip — the timer stays visible (00:00) while the
       // ant is still riding / occupying the piece after the timer runs out.
       var p = a.slot.p, it = itemById(a.slot.piece);
@@ -1240,7 +1254,18 @@
     }
     if (!a.path.length) {
       a.state = a.slot ? 'ride' : 'idle'; a.arrT = QT; // v30 fix 4: the moment he starts riding he has had his turn on that item (rode=true) — a kid walking to a slot that gets erased never rode, so he can take another slot
-      if (a.slot) { a.rode = true; } // v39: rode = has had his turn on a park item (gates school). The item itself is NOT used up — it FREES when he gets off, and a waiting kid takes it (Chris's capacity rule). The v32 "used forever" rule is gone.
+      if (a.slot) {
+        a.rode = true; // v39: rode = has had his turn on a park item (gates school). The item itself is NOT used up — it FREES when he gets off, and a waiting kid takes it (Chris's capacity rule). The v32 "used forever" rule is gone.
+        // v93 (Chris, Dec 6): the ride time ESCALATES per park piece — the
+        // 1st ride on a piece is the base 12s, the 2nd is 2 min, the 3rd
+        // 4 min, the 4th 6 min, +2 min each time. Each piece id has its own
+        // count, independent of the others. The duration is fixed the moment
+        // he starts riding (arrT), so the timer above the piece shows the
+        // right time for this ride.
+        var pc = RIDE_COUNT[a.slot.piece] || 0;
+        a.rideDur = escalatedDur(CYCLE1.PLAY_S, pc);
+        RIDE_COUNT[a.slot.piece] = pc + 1;
+      }
       // v39: no `used` on the desk either — a desk FREES when its kid
       // leaves it for the next thing, never on grow (v43 drawer rule: the
       // grown ant stays at the desk, so a waiting kid takes a freed desk
@@ -1435,6 +1460,19 @@
     if (!spots.length) return; // no desk to go to — the gen stays where it is
     var schoolKids0 = g.kids.filter(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled; });
     if (!schoolKids0.length) return; // nobody has ridden yet — the gen stays where it is
+    // v93 (Chris, Dec 6): a rider is NOT moved to school until his ride is
+    // DONE (QT >= arrT + rideDur) — the escalated ride time is real time
+    // the ant spends on the piece, not just a display. A kid still riding
+    // a 2-min second ride stays on the slide until the 2 min are up, even
+    // if a desk is already free. NOBODY is moved (no partial batch) — the
+    // gen stays in the playground and tryAssignSchool retries once the
+    // rides finish, so no rider is ever stranded mid-ride. (The stall-end
+    // caller already waits for the longest ride via g.until, so this gate
+    // only bites on the tryAssignSchool / desk-built paths.)
+    for (var ri = 0; ri < schoolKids0.length; ri++) {
+      var rk = schoolKids0[ri];
+      if (rk.state === 'ride' && rk.arrT != null && QT < rk.arrT + (rk.rideDur != null ? rk.rideDur : CYCLE1.PLAY_S)) return;
+    }
     schoolKids0.forEach(function (a) { if (a.slot) a.slot = null; if (a.state === 'ride') a.state = 'idle'; });
     g.stage = 'kidschool'; g.phase = 'move';
     // v43 (drawer rule): only reset the school assignment for kids who
@@ -1573,7 +1611,28 @@
         var arrived = g.kids.every(function (a) { return a.state !== 'walk'; });
         if (arrived) {
           g.phase = 'stall';
-          g.until = QT + (g.stage === 'playground' ? CYCLE1.PLAY_S : g.stage === 'kidschool' ? CYCLE1.SCHOOL_S : 0);
+          // v93 (Chris, Dec 6): the stage time ESCALATES per item — the 1st
+          // use is the base time, the 2nd is 2 min, the 3rd 4 min, the 4th
+          // 6 min, +2 min each time. Playground: the stall lasts until the
+          // LONGEST ride among the kids riding ends (each rider's rideDur
+          // was fixed when he started riding); a gen with no rider keeps
+          // the base 12s. School: one desk count for the whole stage (the
+          // kids study together) — the 1st school stage is 10s, the 2nd
+          // 2 min, the 3rd 4 min, and so on. The EGG does not escalate and
+          // the grow (1.2s) does not escalate.
+          if (g.stage === 'playground') {
+            var pu = QT + CYCLE1.PLAY_S;
+            for (var ri = 0; ri < g.kids.length; ri++) {
+              var rk = g.kids[ri];
+              if (rk.state === 'ride' && rk.rideDur != null && rk.arrT != null) pu = Math.max(pu, rk.arrT + rk.rideDur);
+            }
+            g.until = pu;
+          } else if (g.stage === 'kidschool') {
+            g.until = QT + escalatedDur(CYCLE1.SCHOOL_S, STUDY_COUNT.desk);
+            STUDY_COUNT.desk++;
+          } else {
+            g.until = QT;
+          }
         }
       } else if (g.phase === 'stall') {
         if (QT >= g.until) {
@@ -1729,6 +1788,20 @@
   // his desk until the next thing is built — when the globe is built he
   // leaves the desk for it (the desk frees for the next kid).
   var TRAIN_S = 8; // v1 CYCLE1.TRAIN_S — the training stall at every trade item
+  // v93 (Chris, Dec 6): the time an ant spends at a step ESCALATES — the
+  // first use is a quick demo at the base time, the second use takes 2 min,
+  // the third 4 min, the fourth 6 min, and so on (+2 min each time). The
+  // escalation is INDEPENDENT per item: each trade (miner/scout/soldier),
+  // each park piece (slide/swingset/spinningcircle/teetertotter) and the
+  // school desk has its own count, so the first miner is 8s AND the first
+  // scout is 8s, the second miner is 2 min AND the second scout is 2 min.
+  // The EGG does NOT escalate (Chris: "The egg should not change. We had
+  // the eggs good") and the grow (1.2s) does not escalate either — it is a
+  // 1.2s transition, not a step the ant "does".
+  function escalatedDur(baseS, count) { return count === 0 ? baseS : count * 120; }
+  var TRAIN_COUNT = { miner: 0, scout: 0, soldier: 0 }; // trainings so far, per trade
+  var RIDE_COUNT = {}; // rides so far, per park piece id (slide/swingset/spinningcircle/teetertotter)
+  var STUDY_COUNT = { desk: 0 }; // school stages so far (one desk type; the kids study together)
   var MINER_SPEED = (40 * 69 * 0.175 / 26.1) / 3; // v1's live scoutSpeed (SCOUT_WALK) / 3 = ~6.17 world/s — slow, 3x slower than a scout
   // v46 (Chris, Nov 17): the miner discovers a hexagon the way the scout
   // discovers a tile — GRADUALLY revealing the fog — but 10x SLOWER. The
@@ -1983,7 +2056,14 @@
   }
   function startTrain(a, p, trade) {
     a.state = 'train'; a.arrT = QT;
-    a.train = { uid: p.uid, itemId: p.id, trade: trade, t0: QT, until: QT + TRAIN_S };
+    // v93 (Chris, Dec 6): the training time ESCALATES per trade — the 1st
+    // training at a trade is the base 8s demo, the 2nd is 2 min, the 3rd
+    // 4 min, the 4th 6 min, +2 min each time. Each trade (miner/scout/
+    // soldier) has its own count, independent of the others. The timer
+    // above the item reads a.train.until, so it shows the escalated time.
+    var tc = TRAIN_COUNT[trade] || 0;
+    a.train = { uid: p.uid, itemId: p.id, trade: trade, t0: QT, until: QT + escalatedDur(TRAIN_S, tc) };
+    TRAIN_COUNT[trade] = tc + 1;
   }
   function finishTrain(a) {
     var tr = a.train;
@@ -2771,8 +2851,13 @@
   var FLY_MS = 750, FLY_STAGGER_MS = 175; // v1 COIN.FLY_MS / COIN.STAGGER_MS
   // v1's food/water meters (index.html METERS/MV): cap 100, start 70, a full
   // eat/drink cycle fills 35 (food) / 40 (water), split across the 5 icons.
-  // No drain in checkpoint 2 (v1's drainPerMin not ported).
-  var METERS = { food: { cap: 100, start: 70, fillPerCycle: 35 }, water: { cap: 100, start: 70, fillPerCycle: 40 } };
+  // v93 (Chris, Dec 6): the meters DRAIN again at the v1 rate — food
+  // 1.0/min, water 1.2/min — so the queen's food and water visibly go down
+  // over time (food 70 -> 60 and water 70 -> 58 over 10 min). The drain
+  // was never ported ("No drain in checkpoint 2"), so the meters sat at 70
+  // forever; that is the bug Chris noticed. Clamped at 0 (nothing in this
+  // build gates on the meters, so an empty meter is display-only).
+  var METERS = { food: { cap: 100, start: 70, fillPerCycle: 35, drainPerMin: 1.0 }, water: { cap: 100, start: 70, fillPerCycle: 40, drainPerMin: 1.2 } };
   var MV = { food: METERS.food.start, water: METERS.water.start };
   function flyIcons(kind, srcX, srcY) {
     var cfg = FLY[kind];
@@ -3719,7 +3804,7 @@
     get chain() { return { gateOpen: bedGate, visible: ITEMS.filter(function (it) { return isVisible(it.id); }).map(function (it) { return it.id; }) }; },
     get prices() { var out = {}; ITEMS.forEach(function (it) { out[it.id] = { count: placedCount(it.id), next: nextPrice(it.id) }; }); return out; },
     get dust() { return placed.filter(function (p) { return p.building; }).length; },
-    get build() { return { active: activeBuild ? { id: activeBuild.id, cx: activeBuild.cx, floorY: activeBuild.floorY } : null, queued: buildQueue.length, meters: { food: MV.food, water: MV.water } }; },
+    get build() { return { active: activeBuild ? { id: activeBuild.id, cx: activeBuild.cx, floorY: activeBuild.floorY } : null, queued: buildQueue.length, meters: { food: MV.food, water: MV.water, foodDrain: METERS.food.drainPerMin, waterDrain: METERS.water.drainPerMin } }; },
     get room() {
       var out = {};
       for (var id in roomTimers) out[id] = { left: roomTimerLeft(id), ready: roomTimers[id].ready };
@@ -3733,8 +3818,8 @@
     get kids() { // CHECKPOINT 3: the kids, generations, and the park/desk gates
       return {
         parkUnlocked: parkUnlocked, firstSlidePass: firstSlidePass, schoolUnlocked: schoolUnlocked,
-        kids: ANTS.map(function (a) { return { id: a.id, m: a.m, state: a.state, x: Math.round(a.x), y: Math.round(a.y), slot: a.slot ? a.slot.piece + ':' + a.slot.k : null, rode: a.rode, schooled: a.schooled, toSchool: a.toSchool, schoolDesk: a.schoolDesk }; }),
-        gens: GENS.map(function (g) { return { id: g.id, stage: g.stage, phase: g.phase, kids: g.kids.length, bx: g.bx, by: g.by }; }),
+        kids: ANTS.map(function (a) { return { id: a.id, m: a.m, state: a.state, x: Math.round(a.x), y: Math.round(a.y), slot: a.slot ? a.slot.piece + ':' + a.slot.k : null, rode: a.rode, schooled: a.schooled, toSchool: a.toSchool, schoolDesk: a.schoolDesk, rideDur: a.rideDur != null ? a.rideDur : null }; }),
+        gens: GENS.map(function (g) { return { id: g.id, stage: g.stage, phase: g.phase, kids: g.kids.length, bx: g.bx, by: g.by, until: +g.until.toFixed(2) }; }),
         parkVisible: PARK_ITEMS.filter(function (it) { return isVisible(it.id); }).map(function (it) { return it.id; }),
         schoolVisible: SCHOOL_ITEMS.filter(function (it) { return isVisible(it.id); }).map(function (it) { return it.id; }),
         parkPrices: (function () { var out = {}; PARK_ITEMS.forEach(function (it) { out[it.id] = { count: placedCount(it.id), next: nextPrice(it.id) }; }); return out; })(),
@@ -3748,8 +3833,8 @@
         frontier: frontierCells().map(function (c) { return c.k; }),
         grid: HEX_GRID.map(function (c) { return { k: c.k, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100 }; }),
         tradePrices: (function () { var out = {}; TRADE_ITEMS.forEach(function (it) { out[it.id] = { count: placedCount(it.id), next: nextPrice(it.id), visible: isVisible(it.id) }; }); return out; })(),
-        ants: ANTS.map(function (a) { return { id: a.id, job: a.job || null, state: a.state, tradeItem: a.tradeItem || null, mine: a.mine ? a.mine.cell.k : null, mineDur: a.mine ? (a.mine.dur != null ? a.mine.dur : null) : null, hidden: !!a.hidden, guard: a.guard ? { x: +a.guard.x.toFixed(1), y: +a.guard.y.toFixed(1), alpha: +a.guard.alpha.toFixed(2), rev: !!a.guard.rev, wait: +(a.guard.wait || 0).toFixed(2), path: a.guard.path.length } : null, scout: a.scout ? { role: a.scout.role, state: a.scout.state, tile: a.scout.tile ? a.scout.tile.join(',') : null, x: +a.scout.x.toFixed(1), y: +a.scout.y.toFixed(1), carry: !!a.scout.carry } : (a.follow ? { role: 'follower', state: a.follow.state, tile: null, x: +a.follow.x.toFixed(1), y: +a.follow.y.toFixed(1), carry: false } : null) }; }),
-        minerSpeed: MINER_SPEED, trainS: TRAIN_S, mineDiscoverS: MINE_DISCOVER_S, firstMineS: FIRST_MINE_S, minedCount: minedCount, guardSpeed: GUARD_SPEED, guardTile: scoutTileRect(0, 0), guardMargin: GUARD_TILE_MARGIN,
+        ants: ANTS.map(function (a) { return { id: a.id, job: a.job || null, state: a.state, tradeItem: a.tradeItem || null, train: a.train ? { trade: a.train.trade, t0: +a.train.t0.toFixed(2), until: +a.train.until.toFixed(2) } : null, mine: a.mine ? a.mine.cell.k : null, mineDur: a.mine ? (a.mine.dur != null ? a.mine.dur : null) : null, hidden: !!a.hidden, guard: a.guard ? { x: +a.guard.x.toFixed(1), y: +a.guard.y.toFixed(1), alpha: +a.guard.alpha.toFixed(2), rev: !!a.guard.rev, wait: +(a.guard.wait || 0).toFixed(2), path: a.guard.path.length } : null, scout: a.scout ? { role: a.scout.role, state: a.scout.state, tile: a.scout.tile ? a.scout.tile.join(',') : null, x: +a.scout.x.toFixed(1), y: +a.scout.y.toFixed(1), carry: !!a.scout.carry } : (a.follow ? { role: 'follower', state: a.follow.state, tile: null, x: +a.follow.x.toFixed(1), y: +a.follow.x.toFixed(1), carry: false } : null) }; }),
+        minerSpeed: MINER_SPEED, trainS: TRAIN_S, trainCount: { miner: TRAIN_COUNT.miner, scout: TRAIN_COUNT.scout, soldier: TRAIN_COUNT.soldier }, rideCount: Object.assign({}, RIDE_COUNT), studyCount: STUDY_COUNT.desk, mineDiscoverS: MINE_DISCOVER_S, firstMineS: FIRST_MINE_S, minedCount: minedCount, guardSpeed: GUARD_SPEED, guardTile: scoutTileRect(0, 0), guardMargin: GUARD_TILE_MARGIN,
         walkF: WALK_F, queenWalkBodyW: QUEEN_WALK_BODY_W, queenWalkBodyH: QUEEN_WALK_BODY_H, minerPwS: MINER_PW_S, minerBodyW: MINER_BODY_W_PX, minerBodyH: MINER_BODY_H_PX, minerFeetRow: MINER_FEET_ROW
       };
     }
