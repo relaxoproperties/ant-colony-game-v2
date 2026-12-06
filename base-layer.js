@@ -4296,6 +4296,7 @@
       return {
         tabs: TABS.map(function (t) { return { id: t.id, items: tabItems(t).map(function (it) { return it.id; }), visibleItems: tabItems(t).filter(function (it) { return isVisible(it.id); }).map(function (it) { return it.id; }) }; }),
         activeTab: activeTab,
+        autoShow: lastAutoShowId, // v102: the fresh item the menu last scrolled into view (null if none yet)
         clue: nextClue(),
         descs: ALL_ITEMS.map(function (it) { return { id: it.id, desc: it.desc || null }; })
       };
@@ -4608,7 +4609,10 @@
 
   // v101: which items are visible in the build menu RIGHT NOW (for the
   // auto-open below). lastVisibleIds remembers the previous render's set.
+  // v102: lastAutoShowId remembers which newly-appearing item the menu last
+  // scrolled into view (exposed to the harness via menu101.autoShow).
   var lastVisibleIds = [];
+  var lastAutoShowId = null;
   function renderMenu() {
     if (!tray) return;
     if (activeTab === 'soother' && !parkUnlocked) activeTab = 'queen'; // the soother tab cannot be active before the first hatch
@@ -4624,6 +4628,12 @@
     var visNow = [];
     TABS.forEach(function (t) { tabItems(t).forEach(function (it) { if (isVisible(it.id)) visNow.push(it.id); }); });
     var fresh = visNow.filter(function (id) { return lastVisibleIds.indexOf(id) < 0; });
+    // v102: the fresh item whose appearance auto-opened the tab — its
+    // SECTION is scrolled into view below, so the player actually SEES it.
+    // The soother tab stacks Play above Study, so a newly unlocked Study
+    // section sits below the fold in the 30%-height menu and was invisible
+    // until now (Chris Dec 6: the slide hit 00:00 and no desk appeared).
+    var autoShowId = null;
     if (fresh.length && mode !== 'carrying') {
       var nt = tabForItem(fresh[0]);
       // v101: do NOT steal the tab while the Seed Money Bank card is on
@@ -4633,7 +4643,7 @@
       // tab) must not hide the bank card before the player sees it.
       var bankOffered = false;
       try { bankOffered = !!tray.querySelector('[data-cp6-build="bank"]'); } catch (e) { bankOffered = false; }
-      if (nt && !(bankOffered && activeTab === 'trade')) activeTab = nt;
+      if (nt && !(bankOffered && activeTab === 'trade')) { activeTab = nt; autoShowId = fresh[0]; }
     }
     lastVisibleIds = visNow;
     var html = '<div class="bl-head">' +
@@ -4666,7 +4676,7 @@
       tab.sections.forEach(function (sec) {
         var vis = sec.items.filter(function (it) { return isVisible(it.id); }); // the bed gate: hidden items are not shown at all, never "Locked"
         if (!vis.length) return;
-        html += '<div class="bl-sec"><div class="bl-secname">' + sec.label + '</div><div class="bl-cards">' + vis.map(cardHtml).join('') + '</div></div>';
+        html += '<div class="bl-sec" data-sec="' + sec.label + '"><div class="bl-secname">' + sec.label + '</div><div class="bl-cards">' + vis.map(cardHtml).join('') + '</div></div>';
       });
       html += '<div class="bl-scrollhint" aria-hidden="true">\u203a</div></div>';
     } else {
@@ -4681,6 +4691,23 @@
     updateScrollHint(); // v52 fix 2: show the hint only while more cards sit to the right (tab change / unlock re-renders, so it re-checks then too)
     var cardsEls = tray.querySelectorAll('.bl-cards');
     for (var ci = 0; ci < cardsEls.length; ci++) cardsEls[ci].addEventListener('scroll', updateScrollHint);
+    if (autoShowId) { // v102: scroll the newly-appearing item's SECTION into view (see the auto-open above) — switching the tab alone does not show it when the section sits below the fold in the 30%-height menu. scrollIntoView scrolls #trayScroll (the only scrollable ancestor; the page itself is overflow:hidden). 'nearest' scrolls the minimum to show the whole section (header + card) without hiding it under the sticky tab header. Guarded: the harness fake DOM has no scrollIntoView, and a missing target is a no-op. lastAutoShowId is the harness handle (menu101.autoShow).
+      lastAutoShowId = autoShowId;
+      try {
+        var secLabel = null;
+        if (tab.sections) {
+          for (var s2 = 0; s2 < tab.sections.length; s2++) {
+            for (var k2 = 0; k2 < tab.sections[s2].items.length; k2++) {
+              if (tab.sections[s2].items[k2].id === autoShowId) { secLabel = tab.sections[s2].label; break; }
+            }
+            if (secLabel) break;
+          }
+        }
+        var showTarget = secLabel ? tray.querySelector('[data-sec="' + secLabel + '"]') : null;
+        if (!showTarget) showTarget = tray.querySelector('[data-build="' + autoShowId + '"]');
+        if (showTarget && typeof showTarget.scrollIntoView === 'function') showTarget.scrollIntoView({ block: 'nearest' });
+      } catch (e) {}
+    }
     var dz = document.getElementById('blDozer');
     if (dz) dz.addEventListener('click', function (e) {
       e.stopPropagation();
