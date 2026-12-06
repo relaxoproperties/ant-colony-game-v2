@@ -499,11 +499,30 @@
     requestAnimationFrame(function () { d.style.opacity = '0'; d.style.marginTop = '-28px'; });
     setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 700);
   }
+  // v97 (Chris, Dec 6): the GREEN $ earning cue — a green "$" that shines
+  // for ~1 s above the ant who earned seed money, so the player sees who
+  // earned it and where it came from. Green is the seed-money colour
+  // (#58d64d, the seed-money pill). Same DOM-float pattern as floatTxt
+  // (gold "+1"), but green, bigger, and a 1 s pop+fade: it pops to 1.25x
+  // with a bright green glow, then floats up and fades over 1 s.
+  function floatCoin(wx, wy) {
+    var game = document.querySelector('#game');
+    if (!game) return;
+    var s = worldToScreen(wx, wy);
+    var d = document.createElement('div');
+    d.textContent = '$';
+    d.style.cssText = "position:absolute;left:" + s.x + "px;top:" + s.y + "px;transform:translate(-50%,-50%) scale(1);z-index:9460;pointer-events:none;color:#58d64d;font:800 26px/1 'BM3 Sans','DejaVu Sans',sans-serif;text-shadow:0 0 10px #58d64d,0 2px 3px #000;transition:opacity 1s,margin-top 1s,transform .3s";
+    game.appendChild(d);
+    requestAnimationFrame(function () { d.style.transform = 'translate(-50%,-50%) scale(1.25)'; d.style.opacity = '0'; d.style.marginTop = '-32px'; });
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1000);
+  }
   function tapBrainBubble(b) {
     BR.ready = false; BR.t = 0; BR.brains = Math.min(BRAIN_CAP, BR.brains + 1); // checkpoint 6 stops at 10 brains
     var n = BRAIN_COINS[0] + Math.floor(Math.random() * (BRAIN_COINS[1] - BRAIN_COINS[0] + 1));
     BR.coins += n;
     floatTxt('+1', b.x, b.y);
+    floatCoin(b.x, b.y - 6); // v97: green $ above the queen — she earned coins (offset from the +1 so they do not sit on top of each other)
+    refreshMenuAfford(); // v97: the balance changed, refresh the BUILD buttons
     // (coins counted in BR.coins; no money HUD in checkpoint 2, no idea minigame)
   }
 
@@ -628,13 +647,19 @@
   function drawSchoolStageTimer(now) {
     for (var i = 0; i < GENS.length; i++) {
       var g = GENS[i];
-      if (g.stage !== 'kidschool' || g.phase !== 'stall' || g.until <= QT) continue;
+      if (g.stage !== 'kidschool' || g.phase !== 'stall') continue;
       for (var j = 0; j < g.kids.length; j++) {
         var a = g.kids[j];
         if (!a.toSchool || a.schoolDesk == null || a.state !== 'idle') continue;
         var d = placedByUid(a.schoolDesk);
         if (!d) continue;
-        drawTag(d.cx, d.floorY - KSDESK_W - 8, brainMmss(g.until - QT), 1, 0);
+        // v97: per-desk-instance timer — this kid's own remaining study
+        // time (from HIS desk's use count), not the stage time. A kid at
+        // a new desk shows ~10 s even while a sibling at an old desk
+        // shows minutes. Falls back to the stage time if studyUntil was
+        // never set (defensive; the stall transition always sets it).
+        var end = (a.studyUntil != null ? a.studyUntil : g.until);
+        drawTag(d.cx, d.floorY - KSDESK_W - 8, brainMmss(end - QT), 1, 0);
       }
     }
   }
@@ -1270,15 +1295,19 @@
       a.state = a.slot ? 'ride' : 'idle'; a.arrT = QT; // v30 fix 4: the moment he starts riding he has had his turn on that item (rode=true) — a kid walking to a slot that gets erased never rode, so he can take another slot
       if (a.slot) {
         a.rode = true; // v39: rode = has had his turn on a park item (gates school). The item itself is NOT used up — it FREES when he gets off, and a waiting kid takes it (Chris's capacity rule). The v32 "used forever" rule is gone.
-        // v93 (Chris, Dec 6): the ride time ESCALATES per park piece — the
-        // 1st ride on a piece is the base 12s, the 2nd is 2 min, the 3rd
-        // 3 min, the 4th 4 min, the 5th 5 min, +1 min each time (v96).
-        // Each piece id has its own count, independent of the others. The
-        // duration is fixed the moment he starts riding (arrT), so the
-        // timer above the piece shows the right time for this ride.
-        var pc = RIDE_COUNT[a.slot.piece] || 0;
+        // v93 (Chris, Dec 6): the ride time ESCALATES — the 1st ride is
+        // the base 12s, the 2nd is 2 min, the 3rd 3 min, the 4th 4 min,
+        // the 5th 5 min, +1 min each time (v96). v97 (Chris, Dec 6): the
+        // count is per PIECE INSTANCE — a newly-built piece starts FRESH
+        // at the base 12 s, it does NOT inherit the first piece's counter.
+        // (RIDE_COUNT stays as the per-piece-type TOTAL for the test
+        // handle.) The duration is fixed the moment he starts riding
+        // (arrT), so the timer above the piece shows the right time for
+        // this ride.
+        var pc = a.slot.p.uses || 0;
         a.rideDur = escalatedDur(CYCLE1.PLAY_S, pc);
-        RIDE_COUNT[a.slot.piece] = pc + 1;
+        a.slot.p.uses = pc + 1;
+        RIDE_COUNT[a.slot.piece] = (RIDE_COUNT[a.slot.piece] || 0) + 1;
       }
       // v39: no `used` on the desk either — a desk FREES when its kid
       // leaves it for the next thing, never on grow (v43 drawer rule: the
@@ -1382,16 +1411,40 @@
     }
     return false;
   }
+  // v97 (Chris, Dec 6): a baby RANDOMLY picks a park item among those
+  // with a FREE spot (drawer rule: one ant per item) — so no piece gets
+  // overcrowded, the same principle as the v92 random job selection. BUT
+  // the FIRST time a newly-built item is used, the next baby goes
+  // DIRECTLY to it (first-use showcase: the player sees the new item
+  // being used). After that item has been used once, babies choose
+  // randomly. A never-used item is one whose placed instance has
+  // uses===0 (uses is per instance, v97). If several new items are free,
+  // the most recently built one (highest uid) gets showcased first.
+  function pickParkSlot(usedKeys) {
+    var slots = parkSlots();
+    var free = [];
+    for (var j = 0; j < slots.length; j++) {
+      var key = slots[j].p.uid + ':' + slots[j].k;
+      if (usedKeys && usedKeys[key]) continue;
+      if (slotTaken(slots[j].p.uid, slots[j].k)) continue;
+      free.push(slots[j]);
+    }
+    if (!free.length) return null;
+    var unused = [];
+    for (var k = 0; k < free.length; k++) if (!(free[k].p.uses > 0)) unused.push(free[k]);
+    if (unused.length) {
+      var best = unused[0];
+      for (var m = 1; m < unused.length; m++) if (unused[m].p.uid > best.p.uid) best = unused[m];
+      return best;
+    }
+    return free[Math.floor(Math.random() * free.length)];
+  }
   function playSpots(n, bx, by) { // v1 playSpots: ride slots first, extras idle on the floor
     var slots = parkSlots();
     var out = [], used = {};
     for (var i = 0; i < n; i++) {
-      var s = null;
-      for (var j = 0; j < slots.length; j++) {
-        var key = slots[j].p.uid + ':' + slots[j].k;
-        if (used[key] || slotTaken(slots[j].p.uid, slots[j].k)) continue;
-        s = slots[j]; used[key] = true; break;
-      }
+      var s = pickParkSlot(used); // v97: first-use-directly, else random (was: first free slot in fixed order)
+      if (s) used[s.p.uid + ':' + s.k] = true;
       if (s) {
         var spot = rideSpot(s.p, s.piece, s.k);
         out.push({ x: spot.x, y: spot.y, slot: s });
@@ -1460,6 +1513,32 @@
       walkAnt(a, { x: spots[i].x, y: spots[i].y });
     });
   }
+  // v97 (Chris, Dec 6): a kid RANDOMLY picks a desk among those with a
+  // FREE spot — so no desk gets overcrowded, the same principle as the
+  // v92 random job selection and the park (pickParkSlot). BUT the FIRST
+  // time a newly-built desk is used, the next kid goes DIRECTLY to it
+  // (first-use showcase: the player sees the new desk being used). After
+  // that desk has been used once, kids choose randomly. A never-used desk
+  // is one whose placed instance has uses===0 (uses is per instance,
+  // v97). If several new desks are free, the most recently built one
+  // (highest uid) gets showcased first.
+  function pickDesk(excludeUids) {
+    var spots = deskSpots();
+    var free = [];
+    for (var j = 0; j < spots.length; j++) {
+      if (excludeUids && excludeUids[spots[j].desk.uid]) continue;
+      free.push(spots[j]);
+    }
+    if (!free.length) return null;
+    var unused = [];
+    for (var k = 0; k < free.length; k++) if (!(free[k].desk.uses > 0)) unused.push(free[k]);
+    if (unused.length) {
+      var best = unused[0];
+      for (var m = 1; m < unused.length; m++) if (unused[m].desk.uid > best.desk.uid) best = unused[m];
+      return best;
+    }
+    return free[Math.floor(Math.random() * free.length)];
+  }
   function goToSchool(g) { // v1 goTo (kidschool)
     // v30 fix 4 (Chris): ONE kid per desk, and only kids who RODE a park
     // item move on to school. A kid who never rode stays idle near where he
@@ -1496,10 +1575,13 @@
     // go to school again, so skipping them changes nothing for this trip.
     g.kids.forEach(function (a) { if (!a.schooled) { a.toSchool = false; a.schoolDesk = null; } });
     var schoolKids = g.kids.filter(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled; });
-    schoolKids.forEach(function (a, i) {
-      if (i < spots.length) {
-        a.toSchool = true; a.schoolDesk = spots[i].desk.uid;
-        walkAnt(a, { x: spots[i].x, y: spots[i].y });
+    var assignedUids = {};
+    schoolKids.forEach(function (a) {
+      var sp = pickDesk(assignedUids); // v97: first-use-directly, else random (was: the desks in placed order, first-fit)
+      if (sp) {
+        assignedUids[sp.desk.uid] = true;
+        a.toSchool = true; a.schoolDesk = sp.desk.uid;
+        walkAnt(a, { x: sp.x, y: sp.y });
       } else {
         // no free desk for this kid — he waits near where he was born
         walkAnt(a, { x: g.bx + (g.kids.indexOf(a) - 0.5) * 14, y: g.by + 6 });
@@ -1525,17 +1607,14 @@
     // the occupancy check — a piece is free when no kid is walking to it or
     // riding it.)
     if (!g) return;
-    var slots = parkSlots();
     for (var i = 0; i < g.kids.length; i++) {
       var a = g.kids[i];
       if (a.state !== 'idle' || a.slot || a.rode || a.m > KID_SCALE || a.schooled) continue;
-      for (var j = 0; j < slots.length; j++) {
-        if (slotTaken(slots[j].p.uid, slots[j].k)) continue;
-        var spot = rideSpot(slots[j].p, slots[j].piece, slots[j].k);
-        a.slot = slots[j];
-        walkAnt(a, { x: spot.x, y: spot.y });
-        break;
-      }
+      var s = pickParkSlot(null); // v97: first-use-directly, else random (was: first free slot in fixed order)
+      if (!s) continue;
+      var spot = rideSpot(s.p, s.piece, s.k);
+      a.slot = s;
+      walkAnt(a, { x: spot.x, y: spot.y });
     }
   }
   function deskFree() {
@@ -1642,7 +1721,26 @@
             }
             g.until = pu;
           } else if (g.stage === 'kidschool') {
-            g.until = QT + escalatedDur(CYCLE1.SCHOOL_S, STUDY_COUNT.desk);
+            // v97 (Chris, Dec 6): the study time is per DESK INSTANCE — a
+            // newly-built desk starts FRESH at the base 10 s, it does NOT
+            // inherit the first desk's counter. Each kid's study duration
+            // comes from HIS desk's use count (studyDur / studyUntil, so
+            // the timer above each desk shows that kid's own remaining
+            // time); the stage lasts until the LONGEST study finishes.
+            // (STUDY_COUNT.desk stays as the per-stage TOTAL for the test
+            // handle — one count per school stage, not per desk-use.)
+            var maxStudy = 0;
+            for (var si = 0; si < g.kids.length; si++) {
+              var sa = g.kids[si];
+              if (!sa.toSchool || sa.schoolDesk == null) continue;
+              var sd = placedByUid(sa.schoolDesk);
+              var suc = sd ? (sd.uses || 0) : 0;
+              sa.studyDur = escalatedDur(CYCLE1.SCHOOL_S, suc);
+              sa.studyUntil = QT + sa.studyDur;
+              if (sd) sd.uses = suc + 1;
+              if (sa.studyDur > maxStudy) maxStudy = sa.studyDur;
+            }
+            g.until = QT + (maxStudy > 0 ? maxStudy : CYCLE1.SCHOOL_S);
             STUDY_COUNT.desk++;
           } else {
             g.until = QT;
@@ -2058,8 +2156,34 @@
     var tied = open.filter(function (tr) { return tradeWorkerCount(tr) === min; });
     return tied[Math.floor(Math.random() * tied.length)];
   }
+  // v97 (Chris, Dec 6): a newly-built trade item gets its FIRST use
+  // directly — the next graduate goes straight to it (first-use showcase,
+  // the same pattern as the park and the school). A never-used item is one
+  // whose placed instance has uses===0 (uses is per instance, v97). If
+  // several new items are free, the most recently built one (highest uid)
+  // gets showcased first. (The v92 random pick does NOT guarantee this —
+  // a new station of an already-crowded trade is not the least-crowded,
+  // so pickTrade alone can leave the new item waiting.)
+  function newTradeStation() {
+    var best = null;
+    for (var i = 0; i < placed.length; i++) {
+      var p = placed[i], it = itemById(p.id);
+      if (!it || !it.trade || p.building) continue;
+      if (p.uses > 0) continue; // already used — not new
+      if (tradeItemBusy(p.uid)) continue;
+      if (tradeWorkerCount(it.trade) >= tradeStations(it.trade).length) continue; // no room in this trade
+      if (!best || p.uid > best.uid) best = p; // most recently built new station
+    }
+    return best;
+  }
   function tryAssignTrade(a) {
     if (!a || a.job || a.state !== 'idle' || a.m <= KID_SCALE || !a.schooled) return false;
+    var ns = newTradeStation(); // v97: a brand-new trade item gets its first use directly
+    if (ns) {
+      var ntrade = itemById(ns.id).trade;
+      goToTrade(a, ns, ntrade);
+      return true;
+    }
     var trade = pickTrade();
     if (!trade) return false;
     var st = tradeFreeStation(trade);
@@ -2072,15 +2196,17 @@
   }
   function startTrain(a, p, trade) {
     a.state = 'train'; a.arrT = QT;
-    // v93 (Chris, Dec 6): the training time ESCALATES per trade — the 1st
-    // training at a trade is the base 8s demo, the 2nd is 2 min, the 3rd
-    // 3 min, the 4th 4 min, the 5th 5 min, +1 min each time (v96). Each
-    // trade (miner/scout/soldier) has its own count, independent of the
-    // others. The timer above the item reads a.train.until, so it shows
-    // the escalated time.
-    var tc = TRAIN_COUNT[trade] || 0;
+    // v93 (Chris, Dec 6): the training time ESCALATES — the 1st training
+    // is the base 8s demo, the 2nd is 2 min, the 3rd 3 min, the 4th 4 min,
+    // the 5th 5 min, +1 min each time (v96). v97 (Chris, Dec 6): the count
+    // is per ITEM INSTANCE — a newly-built trade item starts FRESH at the
+    // base 8 s, it does NOT inherit the first item's counter. (TRAIN_COUNT
+    // stays as the per-trade TOTAL for the test handle.) The timer above
+    // the item reads a.train.until, so it shows the escalated time.
+    var tc = p.uses || 0;
     a.train = { uid: p.uid, itemId: p.id, trade: trade, t0: QT, until: QT + escalatedDur(TRAIN_S, tc) };
-    TRAIN_COUNT[trade] = tc + 1;
+    p.uses = tc + 1;
+    TRAIN_COUNT[trade] = (TRAIN_COUNT[trade] || 0) + 1;
   }
   function finishTrain(a) {
     var tr = a.train;
@@ -2627,12 +2753,15 @@
         if (!n) {
           if (!S.tileDone) { S.tileDone = true; scoutTileDone(cr[0], cr[1]); if (!cr[0] && !cr[1]) S.homeDone = true; }
           // v1 R3-13: a scout NEVER stops for a small seed — picked up on the move at tile completion.
-          var sIdx;
+          var sIdx, seedsGot = 0;
           for (sIdx = scoutSmallSeedFound(); sIdx >= 0; sIdx = scoutSmallSeedFound()) {
             SCOUT_SMALL[sIdx].taken = true; S.seen.push(sIdx);
             scoutSeedsFound++; var sc = 2 + Math.floor(Math.random() * 2); scoutCoinsEarned += sc; BR.coins += sc; // v1: +1 seed, +2-3 coins to the wallet (v89: spendable via seedBalance; counted here for the later bank)
+            floatCoin(S.x + seedsGot * 16, S.y - 14); // v97: green $ above the scout — he earned coins (offset per seed so two in one tile fan out instead of stacking)
+            seedsGot++;
             if (!scoutFirstSeed) scoutFirstSeed = true; // v1: first seed unlocks the farm — no farm in this build
           }
+          if (seedsGot) refreshMenuAfford(); // v97: the balance changed, refresh the BUILD buttons
           var giants = scoutGiantOnTile(cr[0], cr[1]);
           if (giants.length) { parkScoutAtSeed(a, giants[0]); break; } // v96: STOP ON the giant seed and WAIT for the player's tap (v1 cp4 holdFinder/parkAtSeed) — he does NOT walk home yet; tapUpScout releases him to carry it home. Giant only after this tile is fully revealed.
           scoutPick(a);
@@ -3818,7 +3947,7 @@
       // v1: the item is added with t0 = DIG_PEND (not dug yet — no cloud,
       // invisible). The queen walks to the spot first; the cloud starts only
       // when she arrives; the timer starts only after the item is built.
-      placed.push({ uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost }); // v39: no `used` flag — a park piece / desk is occupied while a kid is on it (slotTaken / toSchool) and FREED when he leaves; a waiting kid takes a freed one (Chris's capacity rule). The v32 "used forever" rule is gone.
+      placed.push({ uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost, uses: 0 }); // v39: no `used` flag — a park piece / desk is occupied while a kid is on it (slotTaken / toSchool) and FREED when he leaves; a waiting kid takes a freed one (Chris's capacity rule). The v32 "used forever" rule is gone. v97: uses = times this ITEM INSTANCE has been used (the escalation and first-use showcase are per instance, not per type — a newly-built item starts fresh at the base time).
       queenFree = true; // the QN system takes over from here; checkpoint 1 is done
       brainReset(); // v1: any build activity distracts the queen
       renderMenu();
@@ -4154,6 +4283,23 @@
     });
   }
 
+  // v97 (Chris, Dec 6): the BUILD button colour is computed at renderMenu
+  // time — nothing re-rendered the menu when the balance changed, so a
+  // $10 item stayed red after the player earned 16 coins (the buttons
+  // only went green on a tab switch, a build, or an unlock). This
+  // refreshes ONLY the affordability class on the existing buttons (no
+  // rebuild, no lost taps) and is called whenever the balance changes
+  // (brain tap, scout seed, bank collect). The click handler already
+  // re-checks canAfford at tap time, so this is display-only.
+  function refreshMenuAfford() {
+    if (!tray) return;
+    tray.querySelectorAll('[data-build]').forEach(function (b) {
+      var id = b.getAttribute('data-build');
+      if (canAfford(nextPrice(id))) b.classList.remove('bl-cant'); else b.classList.add('bl-cant');
+    });
+  }
+  window.BASE_MENU_REFRESH = refreshMenuAfford; // v97: cp6's bank collect calls this (cp6.js cannot see the local refreshMenuAfford)
+
   // ---- CHECKPOINT 2: the item bubble ----
   // Tap a placed item: a bubble with arrows to MOVE it inside the hexagon and a
   // bulldozer to ERASE it. The bulldozer asks "are you sure?" first.
@@ -4445,11 +4591,18 @@
   //   Rally    = 0, honestly: there is no rally system in checkpoints 1-5.
   // Kids still in the nursery / at school are not on any card — they show in
   // the roster instead.
+  // v97 (Chris, Dec 6): the counts include EVERY living ant on a job —
+  // the scout out exploring ('out', hidden) and the soldier guarding
+  // upstairs ('gone', hidden) ARE counted. 'hidden' only means "not drawn
+  // underground" (he is upstairs), not "does not exist". The old
+  // 'gone'/hidden skip made the Scout and Soldier/Attack cards read 0
+  // while the miner (underground, drawn) read 1 — Chris had 1 miner, 1
+  // scout, 1 soldier and the menu only showed the 1 minor.
   function colonyCounts() {
     var c = { str: 0, work: 0, atk: 0, rally: 0, mine: 0, scout: 0 };
     for (var i = 0; i < ANTS.length; i++) {
       var a = ANTS[i];
-      if (!a || a.state === 'gone' || a.hidden) continue;
+      if (!a) continue;
       if (a.job === 'miner') c.mine++;
       else if (a.job === 'scout') { c.scout++; if (a.scout && a.scout.carry) c.str++; }
       else if (a.job === 'soldier') c.atk++;
@@ -4481,7 +4634,7 @@
     var rows = [{ n: 'QUEEN', v: queenActivity() }];
     for (var i = 0; i < ANTS.length; i++) {
       var a = ANTS[i];
-      if (!a || a.state === 'gone' || a.hidden) continue;
+      if (!a) continue; // v97: same as colonyCounts — 'gone'/hidden ants are upstairs (soldier guarding, scout exploring) and still belong in the roster
       rows.push({ n: brainFor(a).name, v: antActivity(a) });
     }
     return rows;
@@ -4763,8 +4916,13 @@
   var ideaMeter = document.createElement('div'); ideaMeter.className = 'bm3-meter'; ideaMeter.innerHTML = '<i></i><span class="bar"><b></b></span><em></em>'; BrainMenu3.root.appendChild(ideaMeter);
   var ideaPause = document.createElement('div'); ideaPause.className = 'bm3-pause'; ideaPause.hidden = true; BrainMenu3.root.appendChild(ideaPause);
   function updateSeedPill() {
+    // v97 (Chris, Dec 6): the pill shows the SPENDABLE wallet
+    // (seedBalance = BR.coins + bank money), not just BR.coins — so the
+    // number the player sees is the number the BUILD buttons are gated on.
+    // (Before, the pill showed BR.coins while canAfford used seedBalance;
+    // with a bank built the two could differ.)
     var els = BrainMenu3.root.querySelectorAll('.smAmt');
-    for (var i = 0; i < els.length; i++) els[i].textContent = String(BR.coins);
+    for (var i = 0; i < els.length; i++) els[i].textContent = String(seedBalance());
   }
   function updateIdeaMeter() {
     var q = BrainMenu3.current === QUEEN_ANT;
@@ -4939,6 +5097,17 @@
   window.BASE_TEST._tryAssignTrade = tryAssignTrade;
   window.BASE_TEST._goToTrade = goToTrade;
   window.BASE_TEST._pickTrade = pickTrade;
+  window.BASE_TEST._pickParkSlot = pickParkSlot; // v97: random park pick + first-use showcase (harness)
+  window.BASE_TEST._pickDesk = pickDesk; // v97: random desk pick + first-use showcase (harness)
+  window.BASE_TEST._newTradeStation = newTradeStation; // v97: first-use trade station (harness)
+  window.BASE_TEST._setBrain = function (o) { // v97: harness probe — set BR fields (BASE_TIMERS.brain is a read-only snapshot, so the harness cannot set coins/brains through it)
+    if (!o) return;
+    if (o.brains != null) BR.brains = o.brains;
+    if (o.coins != null) BR.coins = o.coins;
+    if (o.ready != null) BR.ready = o.ready;
+    if (o.t != null) BR.t = o.t;
+  };
+  window.BASE_TEST._placed = placed; // v97: the LIVE placed array (BASE_ITEMS.placed is a copy via slice(), so the harness cannot push fake items through it)
   window.BASE_TEST._fogMaskToCanvas = fogMaskToCanvas;
   window.BASE_TEST._countFogInHex = countFogInHex;
   window.BASE_TEST._fogDirty = function () { return fogDirty ? { i0: fogDirty.i0, i1: fogDirty.i1, j0: fogDirty.j0, j1: fogDirty.j1, cells: (fogDirty.i1 - fogDirty.i0 + 1) * (fogDirty.j1 - fogDirty.j0 + 1) } : null; };
@@ -4965,7 +5134,7 @@
       return { title: (rosterWin.querySelector('.bm3-panel-title') || {}).textContent || '', rows: Array.prototype.slice.call(body.querySelectorAll('.bm3-row')).map(function (r) { return { n: (r.querySelector('b') || {}).textContent || '', v: (r.querySelector('span') || {}).textContent || '' }; }) };
     }
   });
-  Object.defineProperty(window.BASE_TEST, 'seedMoney', { get: function () { return BR.coins; } });
+  Object.defineProperty(window.BASE_TEST, 'seedMoney', { get: function () { return seedBalance(); } }); // v97: the displayed seed money is the wallet (BR.coins + bank), not just BR.coins
 
   renderMenu();
 
