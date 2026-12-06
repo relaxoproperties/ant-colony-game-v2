@@ -272,6 +272,7 @@
   var QN = { mode: 'idle', path: [], until: 0, cb: null, wf: 0, flip: false, home: null, busy: false, settled: false };
   var QSPD = 36; // world units per second (v1)
   var QT = 0, qLastNow = 0; // queen clock (v1's T), advanced in the draw step
+  var lastDrainNow = 0; // v95: real-time clock for the food/water drain (see stepFrame) — the drain tracks real elapsed time, NOT the capped frame dt
   var EAT_WAIT_S = 3, DRINK_WAIT_S = 3, LAY_WAIT_S = 2, BED_WAIT_S = 2; // v1 EGG_CYCLE values
   var queenFree = false;
   var runningScriptId = null;
@@ -328,14 +329,26 @@
     var dt = qLastNow ? Math.min(0.1, (now - qLastNow) / 1000) : 0;
     qLastNow = now;
     QT += dt;
-    // v93 (Chris, Dec 6): the food/water meters DRAIN at the v1 rate (food
-    // 1.0/min, water 1.2/min), clamped at 0. Runs on every frame tick, both
-    // underground and upstairs (stepFrame is shared). The queen only refills
-    // them by eating/drinking at the fridge/cooler, so nothing auto-refills.
-    if (dt > 0) {
-      MV.food = Math.max(0, MV.food - METERS.food.drainPerMin * dt / 60);
-      MV.water = Math.max(0, MV.water - METERS.water.drainPerMin * dt / 60);
+    // v95 (Chris, Dec 6): the food/water meters DRAIN at the v1 rate (food
+    // 1.0/min, water 1.2/min), clamped at 0, on REAL elapsed time — NOT on
+    // the capped frame dt. dt is capped at 0.1 s per call (to stop the game
+    // jumping forward after the tab is backgrounded), so when the render
+    // loop runs slower than 10 fps the capped dt discards real time: on
+    // the live v94 page the browser's rAF ran at ~1 fps, so each frame
+    // only credited 0.1 s of the ~1.2 s that actually passed and the
+    // meters drained ~12x too slowly (1 point per 12 min instead of
+    // ~1/min). The drain is a slow background process that must tick in
+    // real time, so it tracks its own clock (lastDrainNow) and drains for
+    // the real seconds since the last update, independent of the frame dt.
+    // The queen only refills them by eating/drinking at the fridge/cooler,
+    // so nothing auto-refills. QT and all game logic still use the capped
+    // dt — only the drain uses real time.
+    if (lastDrainNow && now > lastDrainNow) {
+      var drainDt = (now - lastDrainNow) / 1000; // real seconds, uncapped
+      MV.food = Math.max(0, MV.food - METERS.food.drainPerMin * drainDt / 60);
+      MV.water = Math.max(0, MV.water - METERS.water.drainPerMin * drainDt / 60);
     }
+    lastDrainNow = now;
     stepQueen(dt);
     // Brain timer (v1): runs only while she rests idle and settled on the bed.
     // Pauses while placing; resets when she leaves the bed (brainReset calls).
