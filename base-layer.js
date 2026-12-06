@@ -2087,11 +2087,12 @@
   // v90 (Chris, Dec 4): drawMinerDigTimer REMOVED — the digging miner has no timer above him any more. Once the ants have jobs there is no reason for the player to click on them, so no timer. The miner still digs and clears fog exactly as before (startMining / stepTrade / finishDig untouched); only the drawTag above him is gone. (v47 added it at Chris's Nov 18 ask; he changed his mind Dec 4 after the full-game playtest.)
   // ---- the trade assignment (drawer rule, capacity rule) ----
   // A grown-up ant (schooled, adult size, no job yet) takes the earliest
-  // trade in order (miner -> scout -> soldier) that has NO worker yet and a
-  // built, free station; if every trade already has a worker, he takes any
-  // free station (a second miner, a second scout...). A station is a BUILT
-  // trade item no ant is training at or walking to — the drawer rule, per
-  // item. If nothing is free he waits where he is (at the desk).
+  // A trade is open for the next graduate when it has a BUILT, FREE
+  // station — a station is a trade item no ant is training at or walking
+  // to (the drawer rule, per item). v99 (Chris, Dec 6): a free station
+  // trains the next graduate even if that trade already has workers —
+  // stations train ants CONTINUOUSLY, one after another. If nothing is
+  // free he waits where he is (at the desk).
   function tradeStations(trade) {
     var out = [];
     for (var i = 0; i < placed.length; i++) {
@@ -2117,9 +2118,14 @@
   // back. The old 'gone' exclusion made the soldier trade look empty
   // (0 workers) the moment the first soldier went upstairs, so every new
   // graduate was funnelled into soldier again (two soldiers in a row
-  // while miner/scout sat full). One station = one worker, upstairs or not.
-  // v47 (Chris, Nov 18): how many ants already work a trade. A second
-  // worker for a trade needs a SECOND station (more miners = more globes).
+  // while miner/scout sat full). v99 (Chris, Dec 6): the count is ONLY
+  // used to prefer the least-crowded trade — it is NEVER a cap on how
+  // many workers a trade may have. A free station trains the next
+  // graduate even if that trade already has workers.
+  // v47 (Chris, Nov 18): how many ants already work a trade. v99: a
+  // second worker does NOT need a second station — he trains at the same
+  // station once it frees up. Two stations are only needed to train two
+  // workers AT THE SAME TIME.
   function tradeWorkerCount(trade) {
     var n = 0;
     for (var i = 0; i < ANTS.length; i++) { var a = ANTS[i]; if (a.job === trade) n++; }
@@ -2133,11 +2139,17 @@
     walkAnt(a, { x: p.cx, y: p.floorY }, function () { startTrain(a, p, trade); });
   }
   // v92 (Chris, Dec 5): a graduating ant picks its job AT RANDOM among
-  // the trades that have a free station and room for another worker,
-  // preferring the LEAST-crowded trades first — so the jobs spread evenly
-  // and no sector gets overcrowded (two soldiers in a row). The drawer
-  // rule still holds: one ant per station, and a second worker needs a
-  // second station (v47). If no trade has a free station, the ant waits.
+  // the trades that have a free station, preferring the LEAST-crowded
+  // trades first — so the jobs spread evenly and no sector gets
+  // overcrowded (two soldiers in a row). v99 (Chris, Dec 6): a trade
+  // item trains ants CONTINUOUSLY — a free station trains the next
+  // graduate even if that trade already has workers. The worker count
+  // is ONLY a preference (least-crowded first), NEVER a cap: the v47
+  // "one station = one worker" cap is REMOVED. The only constraint is
+  // the drawer rule — one ant per station AT A TIME. To train faster
+  // (in parallel) the player builds more stations; that is the
+  // bottleneck, not a cap on total workers. If no trade has a free
+  // station, the ant waits.
   // In the standard cp4 progression (globe, then easel, then dumbbell,
   // one at a time) only one trade has a free station at each step, so
   // the pick is deterministic there — the randomness only matters when
@@ -2147,7 +2159,6 @@
     for (var t = 0; t < TRADE_ORDER.length; t++) {
       var trade = TRADE_ORDER[t];
       if (!tradeFreeStation(trade)) continue;
-      if (tradeWorkerCount(trade) >= tradeStations(trade).length) continue;
       open.push(trade);
     }
     if (!open.length) return null;
@@ -2163,7 +2174,9 @@
   // several new items are free, the most recently built one (highest uid)
   // gets showcased first. (The v92 random pick does NOT guarantee this —
   // a new station of an already-crowded trade is not the least-crowded,
-  // so pickTrade alone can leave the new item waiting.)
+  // so pickTrade alone can leave the new item waiting.) v99 (Chris,
+  // Dec 6): the showcase applies even if the trade already has workers —
+  // the new item is free and gets its first use directly, no worker cap.
   function newTradeStation() {
     var best = null;
     for (var i = 0; i < placed.length; i++) {
@@ -2171,7 +2184,6 @@
       if (!it || !it.trade || p.building) continue;
       if (p.uses > 0) continue; // already used — not new
       if (tradeItemBusy(p.uid)) continue;
-      if (tradeWorkerCount(it.trade) >= tradeStations(it.trade).length) continue; // no room in this trade
       if (!best || p.uid > best.uid) best = p; // most recently built new station
     }
     return best;
