@@ -5043,12 +5043,23 @@
     // (his 11:34 screenshot). bmAutoOpened is set by begin('underground')
     // via __bmNoteAutoOpen and cleared by the first trusted touch inside
     // the menu, so "was open" now means "open AND the player used it".
+    // v98 (Chris, Dec 6): the v57 gate is SUPERSEDED for the restore
+    // decision — when you exit the Queen menu, the build menu MUST be
+    // displayed. In a new game, tapping the queen before building the nest
+    // opened the Queen menu, and closing it left the build menu missing
+    // (bmWasOpen was false because the menu was only auto-opened, never
+    // touched) — the player had no way to build until going upstairs and
+    // back downstairs. So restoreBuildMenu no longer reads bmWasOpen;
+    // bmWasOpen is still recorded here (harmless) but no longer gates.
     bmWasOpen = !!(bm && bm.classList.contains('open')) && !bmAutoOpened;
     if (bm) bm.classList.remove('open');
     if (typeof state !== 'undefined' && state === 'menu') { state = 'underground'; if (typeof pan !== 'undefined') pan = 0; if (typeof syncFloors === 'function') syncFloors(); }
   }
   function restoreBuildMenu() {
-    if (bmNoRestore || !bmWasOpen) return; // the hammer opens the build sheet itself — no double open
+    // v98 (Chris, Dec 6): when you exit the Queen menu, the build menu
+    // is ALWAYS displayed — no bmWasOpen gate. The hammer opens the build
+    // sheet itself, so bmNoRestore still skips the restore (no double open).
+    if (bmNoRestore) return;
     bmWasOpen = false;
     openBuildMenu();
   }
