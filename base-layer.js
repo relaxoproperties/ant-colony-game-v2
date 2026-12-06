@@ -61,10 +61,10 @@
   // (visible heights 20.63 and 18.57 world). Queen size NEVER changes.
   // Default spots are inside the entrance hex (fallbacks only; the player places them).
   var ITEMS = [
-    { id: 'leafbed',    name: 'Leaf bed',    src: 'assets/items/leaf-bed.png',    cx: 2790, floorY: 5050, w: 27.34 },
-    { id: 'eggbasket',  name: 'Egg basket',  src: 'assets/items/egg-basket.png',  cx: 2835, floorY: 5045, w: 9.69, thumb: 'background-size:78% auto;' },
-    { id: 'fridge',     name: 'Fridge',      src: 'assets/items/fridge.png?v=27', cx: 2770, floorY: 5060, w: 18.0, thumb: 'background-position:center 13px;' },
-    { id: 'watercooler',name: 'Water cooler',src: 'assets/items/water-cooler.png',cx: 2855, floorY: 5055, w: 19.5, thumb: 'background-position:center 19px;' }
+    { id: 'leafbed',    name: 'Leaf bed',    src: 'assets/items/leaf-bed.png',    cx: 2790, floorY: 5050, w: 27.34, desc: 'The queen\'s bed — she rests here to think up ideas' },
+    { id: 'eggbasket',  name: 'Egg basket',  src: 'assets/items/egg-basket.png',  cx: 2835, floorY: 5045, w: 9.69, thumb: 'background-size:78% auto;', desc: 'Where the queen lays her eggs — babies hatch here' },
+    { id: 'fridge',     name: 'Fridge',      src: 'assets/items/fridge.png?v=27', cx: 2770, floorY: 5060, w: 18.0, thumb: 'background-position:center 13px;', desc: 'Food for the colony — the queen eats here to fill the food meter' },
+    { id: 'watercooler',name: 'Water cooler',src: 'assets/items/water-cooler.png',cx: 2855, floorY: 5055, w: 19.5, thumb: 'background-position:center 19px;', desc: 'Water for the colony — the queen drinks here to fill the water meter' }
   ];
   // ---- CHECKPOINT 3: the park items (Chris, Nov 16) ----
   // The park tab's four items. Sizes are v1's playground-A /
@@ -81,45 +81,62 @@
   // 2 redesigned placement to the single entrance hexagon, and Chris's
   // checkpoint 3 words describe items on a tab, not a new area.
   var PARK_ITEMS = [
-    { id: 'slide',         name: 'Slide',          src: 'assets/items/slide.png',           cx: 2812, floorY: 5080, w: 21.5, first: 0 },
-    { id: 'swingset',      name: 'Swing set',      src: 'assets/items/swing-set.png',       cx: 2770, floorY: 5075, w: 26.0, first: 10 },
-    { id: 'teetertotter',  name: 'Teeter totter',  src: 'assets/items/teeter-totter.png',   cx: 2860, floorY: 5075, w: 34.6, first: 10 },
-    { id: 'spinningcircle',name: 'Spinning circle',src: 'assets/items/spinning-circle.png', cx: 2812, floorY: 5100, w: 27.7, first: 10 }
+    { id: 'slide',         name: 'Slide',          src: 'assets/items/slide.png',           cx: 2812, floorY: 5080, w: 21.5, first: 0, desc: 'Babies slide down for fun while they wait to grow up' },
+    { id: 'swingset',      name: 'Swing set',      src: 'assets/items/swing-set.png',       cx: 2770, floorY: 5075, w: 26.0, first: 10, desc: 'Babies swing for fun while they wait to grow up' },
+    { id: 'teetertotter',  name: 'Teeter totter',  src: 'assets/items/teeter-totter.png',   cx: 2860, floorY: 5075, w: 34.6, first: 10, desc: 'Babies ride the teeter totter for fun while they wait to grow up' },
+    { id: 'spinningcircle',name: 'Spinning circle',src: 'assets/items/spinning-circle.png', cx: 2812, floorY: 5100, w: 27.7, first: 10, desc: 'Babies spin around for fun while they wait to grow up' }
   ];
   // ---- CHECKPOINT 3: the school tab (Chris, Nov 16, v32) ----
   // The desk does NOT live on the park tab. It has its OWN school tab, which
   // appears only after the first slide pass (like the park tab appears only
   // after the first hatch). The school tab's picture is the desk.
   var SCHOOL_ITEMS = [
-    { id: 'desk',          name: 'Desk',           src: 'assets/items/desk.png',            cx: 2790, floorY: 5090, w: 12.5, first: 0 }
+    { id: 'desk',          name: 'Desk',           src: 'assets/items/desk.png',            cx: 2790, floorY: 5090, w: 12.5, first: 0, desc: 'Kids study at the desk until they grow up into adult ants' }
   ];
   // ---- CHECKPOINT 4: the trade school items (Chris, Nov 17) ----
   // Trade order: MINER -> SCOUT -> SOLDIER. The globe (miner) is FREE
   // first; the microscope (miner) is $10, shown but not buildable yet (the
-  // player starts with $0 seed money). The easels (scout): ONE is free,
-  // picked at random below; the other is $10. The dumbbell curls (soldier)
-  // are FREE; the treadmill and the bench press are $10. Widths follow the
-  // training loop's own scale (v1 SC 0.45296 x KW world/px x the frame
-  // width), so the static item matches the furniture in its training loop
-  // and there is no size jump when training starts. v48 (Chris, Nov 18):
-  // the two easels have DIFFERENT pictures now — each shows its own board
-  // (a dark chalkboard with chalk marks, a map with landmasses). Before,
-  // both used the same counting-board easel, so neither showed a chalkboard
-  // or a map. The easel itself is unchanged; only the board is different.
+  // player starts with $0 seed money). The scout trains on the MAP easel
+  // (FREE first). The dumbbell curls (soldier) are FREE; the treadmill and
+  // the bench press are $10. Widths follow the training loop's own scale
+  // (v1 SC 0.45296 x KW world/px x the frame width), so the static item
+  // matches the furniture in its training loop and there is no size jump
+  // when training starts. v48 (Chris, Nov 18): the two easels have
+  // DIFFERENT pictures now — each shows its own board (a dark chalkboard
+  // with chalk marks, a map with landmasses). Before, both used the same
+  // counting-board easel, so neither showed a chalkboard or a map. The
+  // easel itself is unchanged; only the board is different.
+  // v101 (Chris, Dec 6 — THE BIG REDESIGN): the CHALKBOARD is no longer a
+  // scout trainer — offering it as one in cp4 was a mistake. It is now the
+  // SUPPLY CHAIN ant trainer (trade: 'supply'): it appears in the hammer
+  // tab FREE the moment a storage room is built, and it trains an adult
+  // ant to ferry seeds from a wild seed to the storage room. The scout
+  // trains on the map easel ONLY (the map easel is the FREE scout item).
   var TRADE_ITEMS = [
-    { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner' },
-    { id: 'microscope', name: 'Microscope',         src: 'assets/items/microscope.png?v=44',                                            cx: 2770, floorY: 5085, w: 14,   first: 10, trade: 'miner' },
-    { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard.png?v=49', cx: 2812, floorY: 5085, w: 15, first: 10, trade: 'scout' },
-    { id: 'easelmap',   name: 'Easel (map)',        src: 'assets/items/easel-map.png?v=50', cx: 2860, floorY: 5085, w: 15, first: 10, trade: 'scout' },
-    { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
-    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 10, trade: 'soldier' },
-    { id: 'benchpress', name: 'Bench press',        src: 'assets/gym/bench_press/chris_ant_bench_press_empty_equipment.png?v=44',          cx: 2860, floorY: 5085, w: 36.8, first: 10, trade: 'soldier' }
+    { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
+    { id: 'microscope', name: 'Microscope',         src: 'assets/items/microscope.png?v=44',                                            cx: 2770, floorY: 5085, w: 14,   first: 10, trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
+    { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard.png?v=49', cx: 2812, floorY: 5085, w: 15, first: 0, trade: 'supply', desc: 'Trains a supply chain ant — he carries seeds to the storage room' },
+    { id: 'easelmap',   name: 'Easel (map)',        src: 'assets/items/easel-map.png?v=50', cx: 2860, floorY: 5085, w: 15, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
+    { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
+    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 10, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' },
+    { id: 'benchpress', name: 'Bench press',        src: 'assets/gym/bench_press/chris_ant_bench_press_empty_equipment.png?v=44',          cx: 2860, floorY: 5085, w: 36.8, first: 10, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' }
   ];
-  // CHECKPOINT 4: ONE easel is FREE — picked at random (Chris doesn't care
-  // which); the other is $10. Both start at $10 above; the free one is set here.
-  var FREE_EASEL = Math.random() < 0.5 ? 'easelchalk' : 'easelmap';
-  TRADE_ITEMS.forEach(function (it) { if (it.id === FREE_EASEL) it.first = 0; });
-  var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS);
+  // v101 (Chris, Dec 6): the scout's FREE item is the MAP easel — the
+  // chalkboard is no longer a scout trainer at all (it is the supply chain
+  // trainer, see above). No random pick any more.
+  // ---- v101: THE BIG REDESIGN — the room category (cube tab) ----
+  // The storage room lives on the CUBE tab and is built UNDERGROUND on a
+  // cleared hexagon, like any other item. Its picture (crates and barrels
+  // around the edges, NO walls, centre left clear for the seed pile) was
+  // created for v101 from the warehouse likeness (34-warehouse.webp) and
+  // shaped to fit the hexagon. One wild seed = 100 mini pieces; one
+  // storage room holds 100, so a fully-harvested seed fills exactly one
+  // room. The build option unlocks when the scout finds his first seed
+  // (the v1 precedent: first small seed unlocks the farm).
+  var ROOM_ITEMS = [
+    { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room.png?v=101', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — supply chain ants pile seed balls here' }
+  ];
+  var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS, ROOM_ITEMS);
   var IMGS = {};
   ALL_ITEMS.forEach(function (it) {
     var im = new Image();
@@ -132,17 +149,18 @@
   function placedByUid(uid) { for (var i = 0; i < placed.length; i++) if (placed[i].uid === uid) return placed[i]; return null; } // v39: find a placed item by uid (the ksDesk loop draws at its desk's position)
   function itemH(it) { var im = IMGS[it.id]; return (im && im.naturalWidth) ? it.w * im.naturalHeight / im.naturalWidth : it.w * 0.8; }
 
-  // ---- CHECKPOINT 2: the unlock rule (Chris, Nov 15, basket gated Nov 16) ----
+  // ---- CHECKPOINT 2: the unlock rule (Chris, Nov 15, basket gated Nov 16;
+  // UNLOCK ORDER REWRITTEN v101 — THE BIG REDESIGN, Chris Dec 6) ----
   // The bed is the first gate. At the start the menu shows ONLY the bed; the
   // fridge, water cooler, and egg basket are HIDDEN, not "Locked". Once she
-  // settles on the bed, the fridge and the water cooler appear and are
-  // buildable in EITHER order — there is no forced sequence between them.
-  // The egg basket is gated behind BOTH of them: it only appears once the
-  // fridge AND the water cooler are BUILT (cloud cleared, on the floor).
-  // Erasing the bed closes the gate again (all three hide until the bed is
-  // rebuilt); erasing the fridge or the cooler hides the basket again until
-  // both are rebuilt — but an already-built basket stays placed, only the
-  // menu availability is gated. Moving an item changes nothing.
+  // settles on the bed, the EGG BASKET appears first (it used to wait behind
+  // the fridge and cooler — Chris moved it up); the FRIDGE and WATER COOLER
+  // appear once the basket is BUILT, and are buildable in EITHER order —
+  // there is no forced sequence between them. Erasing the bed closes the
+  // gate again (all three hide until the bed is rebuilt); erasing the basket
+  // hides the fridge and cooler again until it is rebuilt — but an
+  // already-built fridge or cooler stays placed, only the menu availability
+  // is gated. Moving an item changes nothing.
   // An item is either visible and buildable, or hidden. No "Locked" cards.
   var bedGate = false; // opens when she settles on the bed
   // CHECKPOINT 3 gates (Chris, Nov 16): the park tab and its four items only
@@ -153,22 +171,38 @@
   var parkUnlocked = false; // opens when the first babies hatch
   var firstSlidePass = false; // set when a kid completes one full slide loop
   var tradeUnlocked = false; // CHECKPOINT 4: opens when the first kid grows up at the desk
+  // v101 (Chris, Dec 6): the storage room unlocks when the scout finds his
+  // first seed (the v1 precedent: first small seed unlocks the farm). The
+  // chalkboard (supply chain trainer) appears only once a storage room is
+  // built. storageUnlocked is set by recordSeedFound() below.
+  var storageUnlocked = false;
   function isVisible(id) {
     if (id === 'leafbed') return true;
-    if (id === 'eggbasket') return bedGate && isBuilt('fridge') && isBuilt('watercooler');
+    if (id === 'eggbasket') return bedGate;
+    if (id === 'fridge' || id === 'watercooler') return bedGate && isBuilt('eggbasket');
     if (id === 'desk') return parkUnlocked && firstSlidePass;
     if (id === 'slide' || id === 'swingset' || id === 'teetertotter' || id === 'spinningcircle') return parkUnlocked;
     // CHECKPOINT 4: the globe (and the $10 microscope beside it) are offered
-    // once trade school unlocks; the easels once the miner is BUILT; the gym
-    // items once a scout easel is BUILT. Hidden until offered, never "Locked".
+    // once trade school unlocks; the map easel once the miner is BUILT; the
+    // gym items once the map easel is BUILT. Hidden until offered, never
+    // "Locked". v101: the chalkboard is NOT a scout trainer any more — it
+    // is the supply chain trainer, offered FREE only once a storage room is
+    // built (and only then).
     if (id === 'globe' || id === 'microscope') return tradeUnlocked;
-    if (id === 'easelchalk' || id === 'easelmap') return tradeUnlocked && isBuilt('globe');
-    if (id === 'dumbbell' || id === 'treadmill' || id === 'benchpress') return tradeUnlocked && (isBuilt('easelchalk') || isBuilt('easelmap'));
+    if (id === 'easelmap') return tradeUnlocked && isBuilt('globe');
+    if (id === 'easelchalk') return isBuilt('storageroom');
+    if (id === 'dumbbell' || id === 'treadmill' || id === 'benchpress') return tradeUnlocked && isBuilt('easelmap');
+    if (id === 'storageroom') return storageUnlocked;
     return bedGate;
   }
   function openPark() {
     if (parkUnlocked) return;
     parkUnlocked = true;
+    renderMenu();
+  }
+  function openStorage() { // v101 (Chris, Dec 6): the first small seed unlocks the storage room (the v1 precedent: first small seed unlocks the farm)
+    if (storageUnlocked) return;
+    storageUnlocked = true;
     renderMenu();
   }
   function openBedGate() {
@@ -343,10 +377,19 @@
     // The queen only refills them by eating/drinking at the fridge/cooler,
     // so nothing auto-refills. QT and all game logic still use the capped
     // dt — only the drain uses real time.
+    // v101 (Chris, Dec 6 — THE BIG REDESIGN): the drain SCALES with the
+    // colony — every ant added makes food AND water drain 1% faster:
+    // rate = base x (1 + 0.01 x ant count). Base rates unchanged (food
+    // 1.0/min, water 1.2/min). Ant count = ANTS.length — every ant ever
+    // born is in ANTS from birth (newKid pushes to ANTS and to its gen's
+    // kids; nothing ever removes one), the queen is NOT in ANTS, so the
+    // count is exactly the colony size. A bigger colony eats more — that
+    // is the point: the player must keep the fridge and cooler fed.
     if (lastDrainNow && now > lastDrainNow) {
       var drainDt = (now - lastDrainNow) / 1000; // real seconds, uncapped
-      MV.food = Math.max(0, MV.food - METERS.food.drainPerMin * drainDt / 60);
-      MV.water = Math.max(0, MV.water - METERS.water.drainPerMin * drainDt / 60);
+      var drainF = 1 + 0.01 * ANTS.length; // v101: +1% per ant in the colony
+      MV.food = Math.max(0, MV.food - METERS.food.drainPerMin * drainF * drainDt / 60);
+      MV.water = Math.max(0, MV.water - METERS.water.drainPerMin * drainF * drainDt / 60);
     }
     lastDrainNow = now;
     stepQueen(dt);
@@ -532,6 +575,7 @@
 
   // ---- CHECKPOINT 2: the fridge / water room timers (v1 R3-5 / ROOM_STALL_S) ----
   // v1: the kitchen counts down 5:00 and the water room 7:00 (ROOM_STALL_S).
+  // v101 (Chris, Dec 6): BOTH are 5:00 now — the cooler goes 7:00 -> 5:00.
   // The countdown is drawn over the item; at 00:00 it stops and a leaf (fridge)
   // / water-drop (cooler) bubble pops over the item. Tap = she walks over and
   // eats / drinks (3s, the existing reaction) and the timer restarts. The 3s
@@ -540,7 +584,7 @@
   // cloud is gone), never while the cloud is still going. The meters exist
   // now (food/water at the top), but there is no drain, so the timer never
   // starves.
-  var ROOM_STALL_S = { fridge: 300, watercooler: 420 }; // v1 kitchen 300, water 420
+  var ROOM_STALL_S = { fridge: 300, watercooler: 300 }; // v101: both 5:00 (v1 kitchen 300, water was 420)
   var roomTimers = {}; // id -> {start, ready} in queen-clock (QT) seconds
   var ILEAF = new Image(); ILEAF.src = 'assets/icons/fi_leaf.webp';
   var IDROP = new Image(); IDROP.src = 'assets/icons/icon_water_droplet.png';
@@ -699,13 +743,21 @@
   // tap = she walks over, tends 2s, the next tend is due (or the hatch is set).
   // Spoil: a tend untapped for 120s spoils the basket; tap the fried-egg bubble
   // and she removes the spoiled eggs (2s) and the basket is empty again.
-  // Hatch: at +8 min (all tends done) the eggs hatch and the basket empties.
+  // Hatch: at +6 min (all tends done) the eggs hatch and the basket empties.
+  // v101 (Chris, Dec 6): the basket's timer NEVER exceeds 2 minutes. The
+  // visible countdown is the time to the next event: lay -> tend 1 = 2 min,
+  // tend 1 -> tend 2 = 2 min, tend 2 -> hatch was 4 min (480-240) — the one
+  // leg that broke the cap. HATCH_AT_S is now 360 (+6 min), so the last leg
+  // is 2 min too and the timer above the basket never shows more than 2:00.
+  // The tends themselves are UNCHANGED (+2/+4 min, 2 tends — Chris Dec 6:
+  // "The egg should not change. We had the eggs good"). The hatch is fixed,
+  // not escalating — like the fridge and the water cooler.
   // The hatch spawns 2 kid ants in v1 (GENS/newKid/walkAnt + kid sprites) —
   // checkpoint 3 ports that whole kid system (see "the kids" above).
   var EGG_CYCLE = {
     TEND_AT_S: [120, 240],
     TEND_COUNT: 2,
-    HATCH_AT_S: 480,
+    HATCH_AT_S: 360,
     SPOIL_WINDOW_S: 120,
     LAY_WAIT_S: 2, TEND_LOOK_S: 2, SPOIL_REMOVE_S: 2
   };
@@ -1687,7 +1739,7 @@
         if (QT - a.arrT >= PLAY_LOOP.slide.frames / PLAY_LOOP.slide.fps) {
           firstSlidePass = true;
           schoolUnlocked = true;
-          if (mode !== 'carrying') activeTab = 'school'; // show the school tab (with the desk) the moment it unlocks
+          if (mode !== 'carrying') activeTab = 'soother'; // v101: show the soother tab (with the desk in its Study category) the moment it unlocks
           renderMenu(); // the school tab appears, with the desk on it
           break;
         }
@@ -1925,7 +1977,7 @@
   // the eggs good") and the grow (1.2s) does not escalate either — it is a
   // 1.2s transition, not a step the ant "does".
   function escalatedDur(baseS, count) { return count === 0 ? baseS : 60 * count; }
-  var TRAIN_COUNT = { miner: 0, scout: 0, soldier: 0 }; // trainings so far, per trade
+  var TRAIN_COUNT = { miner: 0, scout: 0, soldier: 0, supply: 0 }; // trainings so far, per trade (v101: supply joins the trades)
   var RIDE_COUNT = {}; // rides so far, per park piece id (slide/swingset/spinningcircle/teetertotter)
   var STUDY_COUNT = { desk: 0 }; // school stages so far (one desk type; the kids study together)
   var MINER_SPEED = (40 * 69 * 0.175 / 26.1) / 3; // v1's live scoutSpeed (SCOUT_WALK) / 3 = ~6.17 world/s — slow, 3x slower than a scout
@@ -1974,7 +2026,7 @@
   var GUARD_GONE_S = 0.6, GUARD_FADE_S = 0.4; // v1 cp4 GUARD.GONE_S / FADE_S (emerge pause + fade-in)
   var GUARD_STEP_R = 8; // v1 cp4 GUARD.STEP_R (each extra soldier patrols one ring further out)
   var LOOP_S = 0.45296 * KW; // v1 SC (130/287): the training loops are drawn at this scale for a grown ant, as in v1
-  var TRADE_ORDER = ['miner', 'scout', 'soldier'];
+  var TRADE_ORDER = ['miner', 'scout', 'soldier', 'supply']; // v101: supply chain joins the trade order (trained on the chalkboard, after a storage room is built)
   // ---- the training loops (v1, copied unchanged — never rewritten) ----
   // ksGlobe / ksChalk / ksMap: port-b.js NP5 loops (anchor = the scene's
   // floor contact). Gym: cp3's loops (treadmill 16f @ 16 fps, curls and
@@ -2244,6 +2296,7 @@
     if (tr.trade === 'miner') startMining(a);
     else if (tr.trade === 'scout') startScouting(a);
     else if (tr.trade === 'soldier') startGuarding(a);
+    else if (tr.trade === 'supply') startSupply(a); // v101: the chalkboard graduate becomes a supply chain ant
   }
   // ---- the miner's job (Chris, Nov 17) ----
   // After training he mines the brown rock fog ONE hexagon at a time, SLOW.
@@ -2707,6 +2760,7 @@
     if (seed && seed.x != null) { S.x = seed.x; S.y = seed.y; }
     S.state = 'waiting'; S.path = []; S.target = null; S.found = seed && (seed.kind || seed.id || true); S.carry = true; S.alpha = 1;
     scoutFinderHeld = true;
+    if (seed) recordSeedFound(seed); // v101: the giant seed he parked on becomes a supply source (100 mini pieces) — a waiting supply ant is forced to it
   }
   function tapUpScout(w) { // v96 (Chris, Dec 6): the tap release v1 never had in the code read — a tap on/near a WAITING scout (parked on a giant seed) releases him to carry it home. Returns true when a scout was released, false otherwise (no waiting scout near the tap — the tap does nothing).
     if (!w || w.x == null || w.y == null) return false;
@@ -2783,7 +2837,7 @@
             scoutSeedsFound++; var sc = 2 + Math.floor(Math.random() * 2); scoutCoinsEarned += sc; BR.coins += sc; // v1: +1 seed, +2-3 coins to the wallet (v89: spendable via seedBalance; counted here for the later bank)
             floatCoin(S.x + seedsGot * 16, S.y - 14); // v97: green $ above the scout — he earned coins (offset per seed so two in one tile fan out instead of stacking)
             seedsGot++;
-            if (!scoutFirstSeed) scoutFirstSeed = true; // v1: first seed unlocks the farm — no farm in this build
+            if (!scoutFirstSeed) { scoutFirstSeed = true; openStorage(); } // v1: first seed unlocks the farm — v101: the first SMALL seed unlocks the STORAGE ROOM (cube tab); the cube tab auto-opens (renderMenu's v101 auto-open)
           }
           if (seedsGot) refreshMenuAfford(); // v97: the balance changed, refresh the BUILD buttons
           var giants = scoutGiantOnTile(cr[0], cr[1]);
@@ -2882,8 +2936,181 @@
         ctx.restore();
       }
     }
+    for (var sj = 0; sj < ANTS.length; sj++) { // v101: the supply chain ants, walking the surface between the mound hole and their seed (drawn like the scouts, grown-ant size)
+      var sa2 = ANTS[sj];
+      if (sa2.job !== 'supply' || !sa2.supply || !sa2.hidden) continue;
+      var SP = sa2.supply;
+      if (['toSeed', 'load', 'toHoleUp', 'down'].indexOf(SP.state) < 0) continue;
+      var moving = SP.state === 'toSeed' || SP.state === 'toHoleUp';
+      ctx.save(); ctx.globalAlpha *= (SP.alpha == null ? 1 : SP.alpha);
+      if (moving) drawKidWalk('side_' + pad2n(Math.floor(SP.wf) % 16) + '.png', SP.x, SP.y, Math.cos(SP.dir || 0) < 0, 1); // v53: walking size = queen walking size
+      else drawKidSprite('idle_00.png', SP.x, SP.y, Math.cos(SP.dir || 0) < 0, 1); // loading at the seed, or pausing at the hole: idle
+      ctx.restore();
+      if (SP.carrying) { ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.ellipse(SP.x, SP.y - 12, 2.2, 1.5, 0.4, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); } // the mini piece he carries, over his head like the scout's carried seed
+    }
     var fc = sfFogCanvas(now); // v1 drawUp: the fog over the map (NP5 fog of war)
     if (fc) { ctx.save(); ctx.globalAlpha = SCOUT_FOG_ALPHA; ctx.imageSmoothingEnabled = true; ctx.drawImage(fc, 0, 0, SF_FW * SCOUT_FC, SF_FH * SCOUT_FC); ctx.restore(); }
+  }
+  // ---- v101: THE BIG REDESIGN — the supply chain (Chris, Dec 6) ----
+  // When the scout finds a seed, the player builds a STORAGE ROOM (cube
+  // tab, underground) and the CHALKBOARD appears in the hammer tab, FREE.
+  // The chalkboard trains an adult ant into a SUPPLY CHAIN ant. His job:
+  // go back and forth from the seed to the storage room, carrying seed
+  // pieces, making a little pile of seed balls in the centre of the room,
+  // until the room reaches its limit (100 pieces). When a room is full the
+  // player must build another storage room. One wild seed = 100 mini
+  // pieces; one storage room holds 100 — a fully-harvested seed fills
+  // exactly one room.
+  // The seed he serves is his FOREVER job (a permanent route: that seed
+  // <-> the storage room). Assignment (Chris, Dec 6): each newly discovered
+  // seed gets ONE supply chain ant FORCED to it — a minimum of one forced
+  // action per seed. After every discovered seed has its ant, additional
+  // supply chain ants RANDOMLY pick which seed to serve. The same pattern
+  // as the v97 first-use showcase, applied to seeds.
+  // The supply sources are the GIANT seeds (SCOUT_GIANTS) — the big seeds
+  // lying in the wild that the scout stops on. A giant becomes a source
+  // the moment the scout parks on it (recordSeedFound, from
+  // parkScoutAtSeed). The storage room itself unlocks earlier, on the
+  // first SMALL seed collected (openStorage — the v1 precedent: first
+  // small seed unlocks the farm). The ant ferries one piece per round
+  // trip: out to the seed, back to the hole, down to a room with space,
+  // deposit, repeat. He reuses the scout's emerge path (SCOUT_HOLE_UP /
+  // SCOUT_EMERGE_UP) and the normal walkAnt underground legs, so the
+  // camera and the up/down mechanism are untouched (CAMERA LAW).
+  var SEED_PIECES = 100; // one wild seed = 100 mini pieces (Chris, Dec 6)
+  var ROOM_CAPACITY = 100; // one storage room holds 100 mini pieces
+  var SUPPLY_SEEDS = []; // {id, kind, x, y, piecesLeft, antId} — discovered giant seeds
+  var SUPPLY_LOAD_S = 1, SUPPLY_UNLOAD_S = 1; // pause to pick up / put down one piece
+  function supplySeedById(id) { for (var i = 0; i < SUPPLY_SEEDS.length; i++) if (SUPPLY_SEEDS[i].id === id) return SUPPLY_SEEDS[i]; return null; }
+  function seedsNeedingAnt() { return SUPPLY_SEEDS.filter(function (s) { return s.piecesLeft > 0 && !s.antId; }); }
+  function recordSeedFound(seed) { // the scout just parked on a giant seed — it becomes a supply source with 100 pieces
+    if (!seed || !seed.id) return null;
+    for (var i = 0; i < SUPPLY_SEEDS.length; i++) if (SUPPLY_SEEDS[i].id === seed.id) return SUPPLY_SEEDS[i]; // already known (a second scout parking on the same giant)
+    var rec = { id: seed.id, kind: seed.kind || 'seed', x: seed.x, y: seed.y, piecesLeft: SEED_PIECES, antId: null };
+    SUPPLY_SEEDS.push(rec);
+    // A seed with no supply ant gets one FORCED: any trained supply ant
+    // waiting for a seed takes it now (each waiting ant takes the next
+    // seed still waiting, so two seeds found at once get two ants).
+    for (var j = 0; j < ANTS.length; j++) {
+      var a = ANTS[j];
+      if (a.job === 'supply' && a.supply && !a.supply.seedId && a.supply.state === 'wait' && assignSupplySeed(a)) supplyToSeed(a);
+    }
+    return rec;
+  }
+  function assignSupplySeed(a) { // the v101 assignment rule (see the header): forced first, random after
+    if (!a.supply) return false;
+    var needy = seedsNeedingAnt();
+    var pick = null;
+    if (needy.length) pick = needy[0]; // FORCED: the first discovered seed still waiting for its ant
+    else {
+      var live = SUPPLY_SEEDS.filter(function (s) { return s.piecesLeft > 0; });
+      if (live.length) pick = live[Math.floor(Math.random() * live.length)]; // every seed has its ant — pick randomly
+    }
+    if (!pick) return false;
+    pick.antId = a.id;
+    a.supply.seedId = pick.id;
+    return true;
+  }
+  function supplyRoomWithSpace() { // the first built storage room with room left (placement order)
+    for (var i = 0; i < placed.length; i++) { var p = placed[i]; if (p.id === 'storageroom' && !p.building && (p.pieces || 0) < ROOM_CAPACITY) return p; }
+    return null;
+  }
+  function startSupply(a) { // a chalkboard graduate becomes a supply chain ant — his forever job
+    a.supply = { seedId: null, state: 'wait', x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y, path: [], wf: 0, dir: 0, alpha: 1, trail: [], carrying: false, waitUntil: 0, roomUid: null, ph: 0 };
+    if (!assignSupplySeed(a)) { a.state = 'idle'; return; } // no discovered seed yet — he waits (underground, where he trained) until the scout finds one; recordSeedFound assigns him then
+    supplyToSeed(a);
+  }
+  function supplyToSeed(a) { // walk underground to the hole, emerge, walk out to his seed
+    var S = a.supply; if (!S || !S.seedId) { a.state = 'idle'; return; }
+    var seed = supplySeedById(S.seedId); if (!seed || seed.piecesLeft <= 0) { a.state = 'idle'; return; }
+    S.state = 'toHoleDown';
+    walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
+      a.state = 'out'; a.hidden = true; // upstairs now — drawn by drawUpScout, never underground
+      S.x = SCOUT_HOLE_UP.x; S.y = SCOUT_HOLE_UP.y; S.alpha = 0;
+      S.path = [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }, { x: seed.x, y: seed.y }];
+      S.state = 'toSeed';
+    });
+  }
+  function supplyToRoom(a) { // walk back to the hole with his piece, then down to a room with space
+    var S = a.supply; if (!S) return;
+    S.state = 'toHoleUp';
+    S.path = [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }, { x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y }];
+  }
+  function stepSupplyAnt(a, dt) { // one supply ant's round trip, stepped from stepTrade
+    var S = a.supply; if (!S) return;
+    if (S.state === 'wait') { // no seed yet — recordSeedFound assigns him the moment one is discovered; the tick check is a backup
+      if (S.seedId) supplyToSeed(a);
+      return;
+    }
+    if (S.state === 'waitRoom') { // every room is full — he waits at the room until the player builds another storage room
+      if (supplyRoomWithSpace()) supplyToSeed(a);
+      return;
+    }
+    if (S.state === 'toSeed') {
+      scoutWalkSimple(S, dt, AD_SPEED, function () { S.state = 'load'; S.waitUntil = QT + SUPPLY_LOAD_S; });
+      S.alpha = clamp(S.alpha + dt / 0.4, 0, 1);
+      return;
+    }
+    if (S.state === 'load') { // picking up one mini piece at the seed
+      if (QT < S.waitUntil) return;
+      var seed = supplySeedById(S.seedId);
+      if (!seed || seed.piecesLeft <= 0) { S.seedId = null; S.carrying = false; a.state = 'idle'; S.state = 'wait'; return; } // the seed ran out while he walked here (another ant finished it) — he waits for a new assignment
+      seed.piecesLeft--;
+      S.carrying = true;
+      supplyToRoom(a);
+      return;
+    }
+    if (S.state === 'toHoleUp') {
+      scoutWalkSimple(S, dt, AD_SPEED, function () { S.state = 'down'; S.ph = 0; });
+      S.alpha = clamp(Math.hypot(S.x - SCOUT_HOLE_UP.x, S.y - SCOUT_HOLE_UP.y) / 12, 0, 1);
+      return;
+    }
+    if (S.state === 'down') { // the 0.6 s pause at the hole (the scout's goneDown), then downstairs
+      S.ph += dt;
+      if (S.ph < 0.6) return;
+      a.hidden = false; // drawn underground from here (drawKid, under pos)
+      a.x = BC.HOLE_W.x; a.y = BC.HOLE_W.y + 30;
+      var room = supplyRoomWithSpace();
+      S.state = 'toRoom';
+      if (!room) { a.state = 'idle'; S.state = 'waitRoom'; return; } // no room with space (the last one filled while he was out) — wait underground until the player builds another
+      S.roomUid = room.uid;
+      walkAnt(a, { x: room.cx, y: room.floorY }, function () { S.state = 'unload'; S.waitUntil = QT + SUPPLY_UNLOAD_S; });
+      return;
+    }
+    if (S.state === 'unload') { // putting his piece on the pile in the room
+      if (QT < S.waitUntil) return;
+      var rm = placedByUid(S.roomUid);
+      if (!rm || (rm.pieces || 0) >= ROOM_CAPACITY) rm = supplyRoomWithSpace(); // his room filled (or was erased) while he walked — use another with space
+      if (!rm) { S.carrying = false; a.state = 'idle'; S.state = 'waitRoom'; return; } // every room full — he waits here until the player builds another
+      rm.pieces = (rm.pieces || 0) + 1;
+      S.carrying = false;
+      S.roomUid = rm.uid;
+      var sd = supplySeedById(S.seedId);
+      if (!sd || sd.piecesLeft <= 0) { // his seed is exhausted — free it and take a new assignment (forced, then random, same rule)
+        if (sd) sd.antId = null;
+        S.seedId = null;
+        if (!assignSupplySeed(a)) { a.state = 'idle'; S.state = 'wait'; return; }
+      }
+      supplyToSeed(a); // back out for the next piece
+      return;
+    }
+    // 'toHoleDown' and 'toRoom' are driven by walkAnt callbacks, not here.
+  }
+  function drawSupplyPile(p) { // the little pile of seed balls growing in the centre of a storage room (drawn in drawUnderground, after the placed items)
+    var pieces = p.pieces || 0;
+    if (pieces <= 0 || p.building) return;
+    var im = IMGS[p.id];
+    if (!im || !im.naturalWidth) return;
+    var h = p.w * im.naturalHeight / im.naturalWidth;
+    var cx = p.cx, cy = p.floorY - h * 0.42; // the room's centre, left clear by the picture (crates and barrels sit around the edges)
+    var n = Math.min(pieces, 28); // the pile drawing caps at 28 balls — the room's counter is the truth, the pile is the picture
+    ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4;
+    for (var i = 0; i < n; i++) {
+      var ang = i * 2.399, rad = 4 + 9 * Math.sqrt(i / 28); // golden-angle mound, deterministic so the pile grows stably
+      var x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad * 0.7 - (1 - i / 28) * 4;
+      ctx.beginPath(); ctx.ellipse(x, y, 2.6, 1.8, 0.4, 0, 7); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
   }
   // ---- the soldier's job (Chris, Nov 17) ----
   // After training he GUARDS UPSTAIRS: he walks out through the hole to
@@ -2991,6 +3218,7 @@
       else if (a.job === 'scout' && a.scout) stepScoutAnt(a, dt); // v51: the v1 tile machine (lead or solo)
       else if (a.job === 'scout' && a.follow) stepFollower(a, dt); // v51: a follower walks with the lead (cp4)
       else if (a.job === 'soldier' && a.guard) stepSoldierUp(a, dt); // v92: the soldier patrols UPSTAIRS around the full home tile (v52 was the tight arc at the hole)
+      else if (a.job === 'supply' && a.supply) stepSupplyAnt(a, dt); // v101: the supply chain ant ferries seed pieces (seed <-> storage room)
     }
     tryAssignTrades();
   }
@@ -3174,6 +3402,18 @@
         });
         tryAssignTrades();
       });
+    } else if (id === 'storageroom') {
+      // v101: the queen has no reaction to the storage room — the SUPPLY
+      // CHAIN ants go there. She walks to the spot, then returns home.
+      // (Without a case here she would stay busy forever after the build:
+      // beginBuild leaves QN.busy true and only a runItemScript branch
+      // frees her.)
+      QN.busy = true;
+      queenTo(spot.x, spot.y, function () {
+        queenWait(0.5, function () {
+          queenHome(function () { QN.busy = false; runningScriptId = null; runPending(); });
+        });
+      });
     }
   }
   function runPending() {
@@ -3245,7 +3485,12 @@
         // must appear the MOMENT the globe is built, and the gym items the
         // moment an easel is built, so the player can build the next trade
         // right away (not when the ant finishes training or goes off to work).
-        if (job.id === 'fridge' || job.id === 'watercooler' || job.id === 'globe' || job.id === 'easelchalk' || job.id === 'easelmap') renderMenu();
+        // v101: the unlock order changed — the FRIDGE and COOLER appear the
+        // moment the EGG BASKET is built, and the CHALKBOARD (supply chain
+        // trainer) appears the moment the STORAGE ROOM is built. The menu
+        // re-renders for those too, so the new card appears (and the v101
+        // auto-open switches to its tab) the moment the build completes.
+        if (job.id === 'eggbasket' || job.id === 'fridge' || job.id === 'watercooler' || job.id === 'globe' || job.id === 'easelchalk' || job.id === 'easelmap' || job.id === 'storageroom') renderMenu();
         // The timer starts ONLY after the item is built (cloud gone), never
         // while the cloud is still going.
         if (job.id === 'fridge' || job.id === 'watercooler') startRoomTimer(job.id);
@@ -3929,6 +4174,7 @@
         ctx.save(); ctx.globalAlpha = alpha;
         ctx.drawImage(im, p.cx - p.w / 2, p.floorY - h, p.w, h);
         ctx.restore();
+        if (p.id === 'storageroom') drawSupplyPile(p); // v101: the pile of seed balls growing in the room's centre
       });
       // CHECKPOINT 3: the kids — drawn after the placed items (on top, like
       // the queen), y-sorted among themselves by foot y. A rider is drawn by
@@ -3973,7 +4219,7 @@
       // v1: the item is added with t0 = DIG_PEND (not dug yet — no cloud,
       // invisible). The queen walks to the spot first; the cloud starts only
       // when she arrives; the timer starts only after the item is built.
-      placed.push({ uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost, uses: 0 }); // v39: no `used` flag — a park piece / desk is occupied while a kid is on it (slotTaken / toSchool) and FREED when he leaves; a waiting kid takes a freed one (Chris's capacity rule). The v32 "used forever" rule is gone. v97: uses = times this ITEM INSTANCE has been used (the escalation and first-use showcase are per instance, not per type — a newly-built item starts fresh at the base time).
+      placed.push({ uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost, uses: 0, pieces: 0 }); // v39: no `used` flag — a park piece / desk is occupied while a kid is on it (slotTaken / toSchool) and FREED when he leaves; a waiting kid takes a freed one (Chris's capacity rule). The v32 "used forever" rule is gone. v97: uses = times this ITEM INSTANCE has been used (the escalation and first-use showcase are per instance, not per type — a newly-built item starts fresh at the base time). v101: pieces = seed pieces stored (storage room only, 0-100; 0 for every other item, never read).
       queenFree = true; // the QN system takes over from here; checkpoint 1 is done
       // v100: placing an item does NOT reset the brain timer — it pauses
       // while she walks to build and resumes when she settles back on the bed.
@@ -4027,15 +4273,35 @@
     },
     get trade() { // CHECKPOINT 4: trade school state (read-only, for the harness)
       return {
-        tradeUnlocked: tradeUnlocked, freeEasel: FREE_EASEL,
+        tradeUnlocked: tradeUnlocked,
         cleared: Object.keys(clearedCells).sort(),
         frontier: frontierCells().map(function (c) { return c.k; }),
         grid: HEX_GRID.map(function (c) { return { k: c.k, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100 }; }),
         tradePrices: (function () { var out = {}; TRADE_ITEMS.forEach(function (it) { out[it.id] = { count: placedCount(it.id), next: nextPrice(it.id), visible: isVisible(it.id) }; }); return out; })(),
-        ants: ANTS.map(function (a) { return { id: a.id, job: a.job || null, state: a.state, tradeItem: a.tradeItem || null, train: a.train ? { trade: a.train.trade, t0: +a.train.t0.toFixed(2), until: +a.train.until.toFixed(2) } : null, mine: a.mine ? a.mine.cell.k : null, mineDur: a.mine ? (a.mine.dur != null ? a.mine.dur : null) : null, hidden: !!a.hidden, guard: a.guard ? { x: +a.guard.x.toFixed(1), y: +a.guard.y.toFixed(1), alpha: +a.guard.alpha.toFixed(2), rev: !!a.guard.rev, wait: +(a.guard.wait || 0).toFixed(2), path: a.guard.path.length } : null, scout: a.scout ? { role: a.scout.role, state: a.scout.state, tile: a.scout.tile ? a.scout.tile.join(',') : null, x: +a.scout.x.toFixed(1), y: +a.scout.y.toFixed(1), carry: !!a.scout.carry } : (a.follow ? { role: 'follower', state: a.follow.state, tile: null, x: +a.follow.x.toFixed(1), y: +a.follow.x.toFixed(1), carry: false } : null) }; }),
-        minerSpeed: MINER_SPEED, trainS: TRAIN_S, trainCount: { miner: TRAIN_COUNT.miner, scout: TRAIN_COUNT.scout, soldier: TRAIN_COUNT.soldier }, rideCount: Object.assign({}, RIDE_COUNT), studyCount: STUDY_COUNT.desk, mineDiscoverS: MINE_DISCOVER_S, firstMineS: FIRST_MINE_S, minedCount: minedCount, guardSpeed: GUARD_SPEED, guardTile: scoutTileRect(0, 0), guardMargin: GUARD_TILE_MARGIN,
+        ants: ANTS.map(function (a) { return { id: a.id, job: a.job || null, state: a.state, tradeItem: a.tradeItem || null, train: a.train ? { trade: a.train.trade, t0: +a.train.t0.toFixed(2), until: +a.train.until.toFixed(2) } : null, mine: a.mine ? a.mine.cell.k : null, mineDur: a.mine ? (a.mine.dur != null ? a.mine.dur : null) : null, hidden: !!a.hidden, guard: a.guard ? { x: +a.guard.x.toFixed(1), y: +a.guard.y.toFixed(1), alpha: +a.guard.alpha.toFixed(2), rev: !!a.guard.rev, wait: +(a.guard.wait || 0).toFixed(2), path: a.guard.path.length } : null, supply: a.supply ? { seedId: a.supply.seedId, state: a.supply.state, carrying: !!a.supply.carrying, x: +a.supply.x.toFixed(1), y: +a.supply.y.toFixed(1) } : null, scout: a.scout ? { role: a.scout.role, state: a.scout.state, tile: a.scout.tile ? a.scout.tile.join(',') : null, x: +a.scout.x.toFixed(1), y: +a.scout.y.toFixed(1), carry: !!a.scout.carry } : (a.follow ? { role: 'follower', state: a.follow.state, tile: null, x: +a.follow.x.toFixed(1), y: +a.follow.x.toFixed(1), carry: false } : null) }; }),
+        minerSpeed: MINER_SPEED, trainS: TRAIN_S, trainCount: { miner: TRAIN_COUNT.miner, scout: TRAIN_COUNT.scout, soldier: TRAIN_COUNT.soldier, supply: TRAIN_COUNT.supply }, rideCount: Object.assign({}, RIDE_COUNT), studyCount: STUDY_COUNT.desk, mineDiscoverS: MINE_DISCOVER_S, firstMineS: FIRST_MINE_S, minedCount: minedCount, guardSpeed: GUARD_SPEED, guardTile: scoutTileRect(0, 0), guardMargin: GUARD_TILE_MARGIN,
         walkF: WALK_F, queenWalkBodyW: QUEEN_WALK_BODY_W, queenWalkBodyH: QUEEN_WALK_BODY_H, minerPwS: MINER_PW_S, minerBodyW: MINER_BODY_W_PX, minerBodyH: MINER_BODY_H_PX, minerFeetRow: MINER_FEET_ROW
       };
+    },
+    get supply() { // v101: the supply chain (read-only, for the harness)
+      return {
+        storageUnlocked: storageUnlocked,
+        seedPieces: SEED_PIECES, roomCapacity: ROOM_CAPACITY,
+        seeds: SUPPLY_SEEDS.map(function (s) { return { id: s.id, kind: s.kind, x: +s.x.toFixed(1), y: +s.y.toFixed(1), piecesLeft: s.piecesLeft, antId: s.antId }; }),
+        rooms: placed.filter(function (p) { return p.id === 'storageroom'; }).map(function (p) { return { uid: p.uid, cx: p.cx, floorY: p.floorY, building: !!p.building, pieces: p.pieces || 0 }; }),
+        ants: ANTS.filter(function (a) { return a.job === 'supply'; }).map(function (a) { return { id: a.id, state: a.state, hidden: !!a.hidden, supply: a.supply ? { seedId: a.supply.seedId, state: a.supply.state, carrying: !!a.supply.carrying } : null }; })
+      };
+    },
+    get menu101() { // v101: the reorganized build menu (read-only, for the harness)
+      return {
+        tabs: TABS.map(function (t) { return { id: t.id, items: tabItems(t).map(function (it) { return it.id; }), visibleItems: tabItems(t).filter(function (it) { return isVisible(it.id); }).map(function (it) { return it.id; }) }; }),
+        activeTab: activeTab,
+        clue: nextClue(),
+        descs: ALL_ITEMS.map(function (it) { return { id: it.id, desc: it.desc || null }; })
+      };
+    },
+    get drain101() { // v101: the drain scaling (read-only, for the harness) — factor = 1 + 0.01 x colony size
+      return { food: MV.food, water: MV.water, ants: ANTS.length, factor: 1 + 0.01 * ANTS.length, foodBase: METERS.food.drainPerMin, waterBase: METERS.water.drainPerMin };
     }
   };
   // Test handle for the timer bubbles (tap entry points, same as the canvas tap).
@@ -4054,7 +4320,22 @@
     get schoolUnlocked() { return schoolUnlocked; }, // v32: the school tab is open once the first slide pass is done
     // CHECKPOINT 4: trade school (read-only, for the harness).
     get tradeUnlocked() { return tradeUnlocked; },
-    get freeEasel() { return FREE_EASEL; },
+    // v101: the scout's FREE item is the MAP easel (the chalkboard is the supply chain trainer now — the old random FREE_EASEL pick is gone).
+    get freeEasel() { return 'easelmap'; },
+    // v101: the supply chain + reorganized menu (read-only, for the harness).
+    get storageUnlocked() { return storageUnlocked; },
+    get supplySeeds() { return SUPPLY_SEEDS.map(function (s) { return { id: s.id, kind: s.kind, x: s.x, y: s.y, piecesLeft: s.piecesLeft, antId: s.antId }; }); },
+    _recordSeedFound: recordSeedFound,
+    _assignSupplySeed: assignSupplySeed,
+    _setSupplyAnt: function (seedId, antId) { for (var i = 0; i < SUPPLY_SEEDS.length; i++) if (SUPPLY_SEEDS[i].id === seedId) { SUPPLY_SEEDS[i].antId = antId; return true; } return false; },
+    _startSupply: startSupply,
+    _supplyRoomWithSpace: supplyRoomWithSpace,
+    _openStorage: openStorage,
+    _nextClue: nextClue,
+    _showClue: showClue,
+    _hideClue: hideClue,
+    _tabForItem: tabForItem,
+    get clueEl() { return clueEl; },
     // v51: the v1 scout (read-only, for the harness).
     get scout() {
       return {
@@ -4103,6 +4384,14 @@
     '.bl-dozer{flex:none;border:2px solid #82562f;border-radius:12px;background:rgba(255,244,220,.14);color:#f3e6c8;font-size:22px;line-height:1;padding:6px 12px;cursor:pointer}' +
     '.bl-dozer.on{background:#a93226;border-color:#e74c3c}' +
     '.bl-dozer img{height:22px;width:auto;display:block}' + // v31: the bulldozer picture (cut from Chris's photo), same height as the old emoji so the button stays the same size
+    '.bl-info{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #f3e6c8;background:rgba(255,244,220,.14);color:#f3e6c8;font-size:20px;font-weight:800;line-height:1;padding:0 0 2px;cursor:pointer;margin:0 6px 2px 0}' + // v101: the info button ("i" in a circle) beside the bulldozer — taps show the next-step clue
+    '.bl-sec{margin-bottom:2px}' + // v101: a category inside the soother tab (Play / Study) — its own header + card row
+    '.bl-secname{color:#d8c49a;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:6px 8px 2px}' +
+    '.bl-clue{position:absolute;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}' + // v101: the next-step clue overlay — mid-screen, tap anywhere to dismiss
+    '.bl-cluebox{max-width:78%;background:linear-gradient(#2b1c11,#1e130d);border:2px solid #82562f;border-radius:16px;padding:16px 18px;box-shadow:0 6px 24px #000c;text-align:center}' +
+    '.bl-cluetitle{color:#f3e6c8;font-size:16px;font-weight:700;margin-bottom:8px}' +
+    '.bl-cluetext{color:#ffe9b8;font-size:15px;line-height:1.4}' +
+    '.bl-cluehint{color:#b39a6d;font-size:12px;margin-top:10px}' +
     '.bl-cards{display:flex;gap:10px;justify-content:flex-start;border-top:2px solid #82562f;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;-webkit-overflow-scrolling:touch;scrollbar-width:thin}' + // v51 fix 1: the cards scroll SIDEWAYS (one row, never wrapped) — 7 trade cards, 4 fit, so he swipes through the rest; the header above stays fixed (sticky) and the bulldozer stays top-right
     '.bl-cards-wrap{position:relative}' + // v52 fix 2: the scroll-hint sliver anchors to this wrap (the cards row's right edge)
     '.bl-scrollhint{position:absolute;right:0;top:50%;transform:translateY(-50%);width:20px;height:38px;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:3;border-radius:10px 0 0 10px;background:linear-gradient(90deg,rgba(43,28,17,0),rgba(43,28,17,.92) 45%);color:#f3e6c8;font-size:22px;font-weight:700;line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.6)}' + // v52 fix 2: a small sliver + › on the RIGHT edge of the cards row — a hint ONLY (pointer-events:none, mid-row so it never covers a card's top-right BUILD button, same dark brown as the menu). Shown only while more cards sit to the right; hidden at the far right end and whenever nothing scrolls.
@@ -4129,6 +4418,8 @@
     '.bl-tab.bl-tab-park img{clip-path:none;transform:translateX(-13px)}' + // v32 fix 1: centre the slide in the park tab — it sat too far right. Same kind of centring as the crown's -14px: the tab's asymmetric shape puts its visual centre at 34.2px (35.2% of 97px), not the geometric 48.5px, and the slide's own ink sits 1.48px left of its image centre at display scale, so the image needs -13px to read centred.
     '.bl-tab.bl-tab-school img{clip-path:none;transform:translateX(-14px)}' + // v32 fix 2: the school tab's picture is the desk (a plain item picture, no clip). Same tab asymmetry as the crown, and the desk's ink sits only 0.29px left of its image centre at display scale, so it needs the same -14px as the crown to read centred.
     '.bl-tab.bl-tab-trade img{clip-path:none;transform:translateX(-14px)}' + // CHECKPOINT 4: the trade tab's picture is the hammer (a tight crop of Chris's photo, no clip). Same tab asymmetry as the crown/desk, and the hammer's ink is centred in its crop, so it needs the same -14px to read centred.
+    '.bl-tab.bl-tab-soother img{clip-path:none;transform:translateX(-14px)}' + // v101: the soother tab's picture is the pacifier (a plain picture, no clip — same -14px centring as the desk/hammer)
+    '.bl-tab.bl-tab-rooms img{clip-path:none;transform:translateX(-14px)}' + // v101: the cube tab's picture is the 3-D cube (a plain picture, no clip — same -14px centring)
     '.bl-tab.on{background:linear-gradient(180deg,#5a4128,#38271c 55%,#2e1d12);box-shadow:inset 0 1px 0 rgba(255,220,170,.35),inset 0 -4px 0 rgba(0,0,0,.4);filter:drop-shadow(0 3px 3px rgba(0,0,0,.45))}' +
     '.bvFly{position:absolute;z-index:9461;width:28px;height:auto;margin:-14px 0 0 -14px;pointer-events:none}' +
     // v1's food/water meters (index.html #bvMeters / .bm3-meter): the little
@@ -4145,6 +4436,7 @@
     // CHECKPOINT 2: the item bubble (tap a placed item).
     '.bl-bubble{position:absolute;z-index:6;display:none;min-width:190px;max-width:260px;background:linear-gradient(#2b1c11,#1e130d);border:2px solid #82562f;border-radius:14px;padding:10px 12px;box-shadow:0 4px 18px #00000080;text-align:center}' +
     '.bl-bname{color:#f3e6c8;font-size:15px;font-weight:700;margin-bottom:8px}' +
+    '.bl-bdesc{color:#d8c49a;font-size:12px;line-height:1.35;margin:-4px 2px 8px}' + // v101: the item's one-line description under its name in the tap bubble
     '.bl-bq{color:#f3e6c8;font-size:14px;margin-bottom:10px}' +
     '.bl-brow{display:flex;gap:8px;justify-content:center}' +
     '.bl-brow button{border:0;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;cursor:pointer}' +
@@ -4159,18 +4451,86 @@
   // The menu holds the things to build, on tabs. The queen tab holds the four
   // queen items (leaf bed, egg basket, fridge, water cooler). Its icon is v1's
   // crown, assets/menu-ant/hat-crown-lowered.webp, copied unchanged (md5
-  // 46a84515). The park tab (checkpoint 3) holds the four park items; its
-  // icon is the slide. The school tab (checkpoint 3, v32) holds the desk; its
-  // icon is the desk. Each tab's picture is its key item.
+  // 46a84515).
+  // v101 (Chris, Dec 6 — THE BIG REDESIGN): the tabs are reorganized.
+  // Crown (queen items) -> Soother (the babies-and-kids tab, pacifier icon;
+  // it holds TWO categories: Play = the park items, Study = the kids school
+  // items) -> Hammer (adult ants, the training items, as now) -> Cube (the
+  // room category; its icon is a 3-D cube picture, because a room is
+  // basically a cube) -> the Info button ("i" in a circle, beside the
+  // bulldozer — NOT a tab: it shows a clue about what to do next, mid-screen)
+  // -> Bulldozer (as now). The old park tab (slide icon) and school tab
+  // (desk icon) MERGE into the soother tab as its Play and Study categories.
   var CROWN_SRC = 'assets/menu-ant/hat-crown-lowered.webp';
-  var SLIDE_SRC = 'assets/items/slide.png'; // CHECKPOINT 3: the park tab's picture is the slide
-  var DESK_SRC = 'assets/items/desk.png'; // CHECKPOINT 3, v32: the school tab's picture is the desk
+  var SLIDE_SRC = 'assets/items/slide.png'; // CHECKPOINT 3: the park tab's picture was the slide (v101: the park tab merged into the soother tab)
+  var DESK_SRC = 'assets/items/desk.png'; // CHECKPOINT 3, v32: the school tab's picture was the desk (v101: the school tab merged into the soother tab)
+  var SOOTHER_SRC = 'assets/job-icons/256/job-pacifier.png?v=41'; // v101: the soother tab's picture is the pacifier (already in the base layer — the lay bubble icon, md5 2db59444)
+  var CUBE_SRC = 'assets/items/cube-tab.png?v=101'; // v101: the cube tab's picture is a 3-D cube (created for v101 — a room is basically a cube)
   var HAMMER_SRC = 'assets/items/hammer-tab.png?v=44'; // CHECKPOINT 4: the trade school tab's picture is the HAMMER, cropped from Chris's photo (the blue "x3" cut out, background made transparent)
-  var schoolUnlocked = false; // v32: opens when a kid completes the first slide pass (the school tab appears, with the desk on it)
+  var schoolUnlocked = false; // v32: opens when a kid completes the first slide pass (the school tab appears, with the desk on it) — v101: the Study category inside the soother tab appears instead
   var BULLDOZER_SRC = 'assets/items/bulldozer.png?v=32'; // v32 fix 4: the CARTOON bulldozer from the other game Chris likes better (side view, facing left, big front blade) — cut from his reference screenshot, button background removed, edges decontaminated. Replaces the v31 photo cut-out. Never the tractor emoji.
-  var TABS = [{ id: 'queen', icon: CROWN_SRC, items: ITEMS }, { id: 'park', icon: SLIDE_SRC, items: PARK_ITEMS }, { id: 'school', icon: DESK_SRC, items: SCHOOL_ITEMS }, { id: 'trade', icon: HAMMER_SRC, items: TRADE_ITEMS }];
+  var TABS = [
+    { id: 'queen', icon: CROWN_SRC, items: ITEMS },
+    { id: 'soother', icon: SOOTHER_SRC, sections: [{ label: 'Play', items: PARK_ITEMS }, { label: 'Study', items: SCHOOL_ITEMS }] },
+    { id: 'trade', icon: HAMMER_SRC, items: TRADE_ITEMS },
+    { id: 'rooms', icon: CUBE_SRC, items: ROOM_ITEMS }
+  ];
   var activeTab = 'queen';
   function tabOf(id) { for (var i = 0; i < TABS.length; i++) if (TABS[i].id === id) return TABS[i]; return TABS[0]; }
+  function tabItems(t) { // all buildable items on a tab (sections flattened)
+    if (t.items) return t.items;
+    var out = [];
+    (t.sections || []).forEach(function (s) { out = out.concat(s.items); });
+    return out;
+  }
+  function tabForItem(id) { // which tab holds an item (for the v101 auto-open)
+    for (var i = 0; i < TABS.length; i++) {
+      var its = tabItems(TABS[i]);
+      for (var j = 0; j < its.length; j++) if (its[j].id === id) return TABS[i].id;
+    }
+    return null;
+  }
+  // v101: the INFO button ("i" in a circle, beside the bulldozer). Tapping
+  // it shows a clue about what the player should do next, in the middle of
+  // the screen; tapping the clue box dismisses it and returns to the game.
+  // The clue is context-aware — it follows the game's progression (bed ->
+  // basket -> fridge -> cooler -> lay eggs -> playground -> school -> trade
+  // school -> storage room -> chalkboard), so it always names the next step
+  // the player has not done yet.
+  function nextClue() {
+    if (!isBuilt('leafbed')) return 'First, build the queen\'s bed — tap BUILD on the Leaf bed card.';
+    if (!isBuilt('eggbasket')) return 'Now build the egg basket so the queen can lay her eggs.';
+    if (!isBuilt('fridge')) return 'Build the fridge so the queen can eat and fill the food meter.';
+    if (!isBuilt('watercooler')) return 'Build the water cooler so the queen can drink and fill the water meter.';
+    if (ANTS.length === 0) return 'Tap the egg basket so the queen lays her eggs — tap the heart when it appears to tend them.';
+    if (!isBuilt('slide') && !isBuilt('swingset') && !isBuilt('teetertotter') && !isBuilt('spinningcircle')) return 'Your babies need a playground — build a slide on the soother tab.';
+    if (!isBuilt('desk')) return 'Let a baby ride the slide once to unlock the school desk.';
+    var grown = ANTS.some(function (a) { return a.schooled; });
+    if (!grown) return 'Send a kid to the desk until he grows up into an adult ant.';
+    if (tradeWorkerCount('miner') === 0) return 'Train your grown ant at the globe to become a miner — he digs new hexagons to grow the colony.';
+    if (tradeWorkerCount('scout') === 0) return 'Train a grown ant at the map easel to become a scout — he explores the surface and finds seeds.';
+    if (storageUnlocked && !isBuilt('storageroom')) return 'The scout found a seed! Build a storage room on the cube tab to store it.';
+    if (isBuilt('storageroom') && !isBuilt('easelchalk')) return 'Build the chalkboard on the hammer tab to train a supply chain ant — he carries seeds to the storage room.';
+    if (tradeWorkerCount('soldier') === 0) return 'Train a grown ant at the dumbbells to become a soldier — he patrols the mound and protects the colony.';
+    return 'Your colony is growing — keep building, and watch the ants work. Tap any placed item to see what it does.';
+  }
+  var clueEl = null;
+  function ensureClue() {
+    if (clueEl) return clueEl;
+    var game = document.querySelector('#game');
+    clueEl = document.createElement('div');
+    clueEl.className = 'bl-clue';
+    clueEl.id = 'blClue';
+    clueEl.addEventListener('click', function () { hideClue(); }); // tap the clue box (or anywhere on the overlay) dismisses it and returns to the game
+    if (game) game.appendChild(clueEl);
+    return clueEl;
+  }
+  function showClue() {
+    var el = ensureClue();
+    el.innerHTML = '<div class="bl-cluebox"><div class="bl-cluetitle">What do I do next?</div><div class="bl-cluetext">' + nextClue() + '</div><div class="bl-cluehint">Tap to close</div></div>';
+    el.style.display = 'flex';
+  }
+  function hideClue() { if (clueEl) clueEl.style.display = 'none'; }
 
   // ---- CHECKPOINT 2: the food/water meters (v1 #bvMeters / .bm3-meter) ----
   // v1's little meters at the top of the screen (crown on top, food + water
@@ -4231,39 +4591,67 @@
   // v1, so this reuses checkpoint 2's own bubble erase flow instead.)
   var eraseMode = false;
 
-  function updateScrollHint() { // v52 fix 2: the sliver + › shows ONLY while the cards row can scroll further right (more cards off to the right). At the far right end, or when everything fits (4 or fewer cards), it hides. Hint only — pointer-events:none in CSS, so it can never block a BUILD button.
+  function updateScrollHint() { // v52 fix 2: the sliver + › shows ONLY while the cards row can scroll further right (more cards off to the right). At the far right end, or when everything fits (4 or fewer cards), it hides. Hint only — pointer-events:none in CSS, so it can never block a BUILD button. v101: the soother tab has TWO card rows (Play + Study), so check every row — the hint shows while ANY row can scroll further right.
     if (!tray) return;
     var hint = tray.querySelector('.bl-scrollhint');
-    var cardsEl = tray.querySelector('.bl-cards');
-    if (!hint || !cardsEl) return;
-    var canScroll = cardsEl.scrollWidth - cardsEl.clientWidth > 2;
-    var moreRight = canScroll && (cardsEl.scrollWidth - cardsEl.clientWidth - cardsEl.scrollLeft) > 2;
+    if (!hint) return;
+    var rows = tray.querySelectorAll('.bl-cards');
+    var moreRight = false;
+    for (var i = 0; i < rows.length; i++) {
+      var cardsEl = rows[i];
+      var canScroll = cardsEl.scrollWidth - cardsEl.clientWidth > 2;
+      if (canScroll && (cardsEl.scrollWidth - cardsEl.clientWidth - cardsEl.scrollLeft) > 2) { moreRight = true; break; }
+    }
     if (moreRight) hint.classList.add('on');
     else hint.classList.remove('on');
   }
 
+  // v101: which items are visible in the build menu RIGHT NOW (for the
+  // auto-open below). lastVisibleIds remembers the previous render's set.
+  var lastVisibleIds = [];
   function renderMenu() {
     if (!tray) return;
-    if (activeTab === 'park' && !parkUnlocked) activeTab = 'queen'; // the park tab cannot be active before the first hatch
-    if (activeTab === 'school' && !schoolUnlocked) activeTab = 'queen'; // v32: the school tab cannot be active before the first slide pass
+    if (activeTab === 'soother' && !parkUnlocked) activeTab = 'queen'; // the soother tab cannot be active before the first hatch
     if (activeTab === 'trade' && !tradeUnlocked) activeTab = 'queen'; // CHECKPOINT 4: the trade tab cannot be active before the first kid grows up
+    if (activeTab === 'rooms' && !storageUnlocked) activeTab = 'queen'; // v101: the cube tab cannot be active before the scout finds a seed
+    // v101 (Chris, Dec 6): when a NEW item appears in the build menu (an
+    // unlock), the tab holding it OPENS automatically so the player sees
+    // it. The visible set is diffed against the previous render; the first
+    // new item's tab wins. Not while the player is placing an item (the
+    // manual precedents — first slide pass, first grow-up — guard the same
+    // way), and the set is remembered either way so an item only ever
+    // auto-opens once.
+    var visNow = [];
+    TABS.forEach(function (t) { tabItems(t).forEach(function (it) { if (isVisible(it.id)) visNow.push(it.id); }); });
+    var fresh = visNow.filter(function (id) { return lastVisibleIds.indexOf(id) < 0; });
+    if (fresh.length && mode !== 'carrying') {
+      var nt = tabForItem(fresh[0]);
+      // v101: do NOT steal the tab while the Seed Money Bank card is on
+      // screen — the bank offer (cp6, idea accepted, bank unbuilt) lives
+      // in the HAMMER menu and showBankCard already opened that tab for
+      // it; a later unlock (e.g. the scout's first seed opening the cube
+      // tab) must not hide the bank card before the player sees it.
+      var bankOffered = false;
+      try { bankOffered = !!tray.querySelector('[data-cp6-build="bank"]'); } catch (e) { bankOffered = false; }
+      if (nt && !(bankOffered && activeTab === 'trade')) activeTab = nt;
+    }
+    lastVisibleIds = visNow;
     var html = '<div class="bl-head">' +
       '<div class="bl-tabs">' +
       TABS.map(function (t) {
-        if (t.id === 'park' && !parkUnlocked) return ''; // the park tab is hidden until the first hatch (no "Locked" tab)
-        if (t.id === 'school' && !schoolUnlocked) return ''; // v32: the school tab is hidden until the first slide pass (no "Locked" tab)
+        if (t.id === 'soother' && !parkUnlocked) return ''; // the soother tab is hidden until the first hatch (no "Locked" tab)
         if (t.id === 'trade' && !tradeUnlocked) return ''; // CHECKPOINT 4: the trade tab is hidden until the first kid grows up (no "Locked" tab)
-        return '<button type="button" class="bl-tab' + (t.id === 'park' ? ' bl-tab-park' : t.id === 'school' ? ' bl-tab-school' : t.id === 'trade' ? ' bl-tab-trade' : '') + (t.id === activeTab ? ' on' : '') + '" data-tab="' + t.id + '" aria-label="' + t.id + '"><img alt="" draggable="false" src="' + t.icon + '"></button>';
+        if (t.id === 'rooms' && !storageUnlocked) return ''; // v101: the cube tab is hidden until the scout finds a seed (no "Locked" tab)
+        return '<button type="button" class="bl-tab' + (t.id === 'soother' ? ' bl-tab-soother' : t.id === 'trade' ? ' bl-tab-trade' : t.id === 'rooms' ? ' bl-tab-rooms' : '') + (t.id === activeTab ? ' on' : '') + '" data-tab="' + t.id + '" aria-label="' + t.id + '"><img alt="" draggable="false" src="' + t.icon + '"></button>';
       }).join('') +
       '</div>' +
-      '<button type="button" class="bl-dozer' + (eraseMode ? ' on' : '') + '" id="blDozer" aria-label="Bulldozer: remove a placed item"><img alt="" draggable="false" src="' + BULLDOZER_SRC + '"></button></div>' +
-      '<div class="bl-cards-wrap"><div class="bl-cards">';
-    tabOf(activeTab).items.forEach(function (it) {
-      if (!isVisible(it.id)) return; // the bed gate: hidden items are not shown at all, never "Locked"
+      '<button type="button" class="bl-info" id="blInfo" aria-label="What do I do next?">i</button>' + // v101: the info button ("i" in a circle) — shows the next-step clue; beside the bulldozer, as Chris asked
+      '<button type="button" class="bl-dozer' + (eraseMode ? ' on' : '') + '" id="blDozer" aria-label="Bulldozer: remove a placed item"><img alt="" draggable="false" src="' + BULLDOZER_SRC + '"></button></div>';
+    function cardHtml(it) {
       var price = nextPrice(it.id); // the NEXT copy: firstPrice + 10 per copy already placed (per type)
       var afford = canAfford(price); // green when he can build, red only when he cannot afford it
       var active = (mode !== 'idle' && carryId === it.id);
-      html += '<div class="bl-card">' +
+      return '<div class="bl-card">' +
         '<div class="bl-thumb" style="background-image:url(' + it.src + ');' + (it.thumb || '') + '"></div>' +
         '<div class="bl-name">' + it.name + '</div>' +
         (price === 0 ? '' : '<div class="bl-price">$' + price + '</div>') +
@@ -4271,12 +4659,28 @@
           ? '<button type="button" class="bl-build bl-cancel" data-cancel="' + it.id + '">\u2715 Cancel</button>'
           : '<button type="button" class="bl-build' + (afford ? '' : ' bl-cant') + '" data-build="' + it.id + '">BUILD</button>') +
         '</div>';
-    });
-    html += '</div><div class="bl-scrollhint" aria-hidden="true">\u203a</div></div>'; // v52 fix 2: the scroll hint lives OUTSIDE the scrolling row (in the wrap), so it never scrolls away and never takes a card's place
+    }
+    var tab = tabOf(activeTab);
+    if (tab.sections) { // v101: the soother tab holds TWO categories — Play (park items) and Study (kids school items) — each its own header + card row; a category with no visible items yet shows nothing at all
+      html += '<div class="bl-cards-wrap">';
+      tab.sections.forEach(function (sec) {
+        var vis = sec.items.filter(function (it) { return isVisible(it.id); }); // the bed gate: hidden items are not shown at all, never "Locked"
+        if (!vis.length) return;
+        html += '<div class="bl-sec"><div class="bl-secname">' + sec.label + '</div><div class="bl-cards">' + vis.map(cardHtml).join('') + '</div></div>';
+      });
+      html += '<div class="bl-scrollhint" aria-hidden="true">\u203a</div></div>';
+    } else {
+      html += '<div class="bl-cards-wrap"><div class="bl-cards">';
+      tabItems(tab).forEach(function (it) {
+        if (!isVisible(it.id)) return; // the bed gate: hidden items are not shown at all, never "Locked"
+        html += cardHtml(it);
+      });
+      html += '</div><div class="bl-scrollhint" aria-hidden="true">\u203a</div></div>'; // v52 fix 2: the scroll hint lives OUTSIDE the scrolling row (in the wrap), so it never scrolls away and never takes a card's place
+    }
     tray.innerHTML = html;
     updateScrollHint(); // v52 fix 2: show the hint only while more cards sit to the right (tab change / unlock re-renders, so it re-checks then too)
-    var cardsEl = tray.querySelector('.bl-cards');
-    if (cardsEl) cardsEl.addEventListener('scroll', updateScrollHint);
+    var cardsEls = tray.querySelectorAll('.bl-cards');
+    for (var ci = 0; ci < cardsEls.length; ci++) cardsEls[ci].addEventListener('scroll', updateScrollHint);
     var dz = document.getElementById('blDozer');
     if (dz) dz.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -4287,6 +4691,8 @@
       if (eraseMode) hideBubble();
       renderMenu();
     });
+    var inf = document.getElementById('blInfo');
+    if (inf) inf.addEventListener('click', function (e) { e.stopPropagation(); showClue(); });
     tray.querySelectorAll('[data-build]').forEach(function (b) {
       b.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -4348,12 +4754,19 @@
     if (!bp) { hideBubble(); return; }
     var it = itemById(bp.id);
     var name = it ? it.name : 'Item';
+    // v101 (Chris, Dec 6): the bubble also explains what the item DOES —
+    // the one-line desc from the item table (globe = trains miner, map =
+    // trains scout, dumbbell = trains soldier, and one for every other
+    // item). The queen (brain) menu is NOT touched by this — it stays
+    // description-free, word + number only (his Dec 6, 08:39 rule).
+    var desc = it && it.desc ? it.desc : '';
     if (bubbleMode === 'confirm') {
       el.innerHTML = '<div class="bl-bq">Are you sure you want to destroy it?</div>' +
         '<div class="bl-brow"><button type="button" class="bl-byes" data-act="yes">Yes</button>' +
         '<button type="button" class="bl-bno" data-act="no">No</button></div>';
     } else {
       el.innerHTML = '<div class="bl-bname">' + name + '</div>' +
+        (desc ? '<div class="bl-bdesc">' + desc + '</div>' : '') +
         '<div class="bl-brow"><button type="button" class="bl-bmove" data-act="move">\u2194\uFE0F Move</button>' +
         '<button type="button" class="bl-berase" data-act="erase"><img alt="" draggable="false" src="' + BULLDOZER_SRC + '"> Destroy</button></div>';
     }
@@ -4613,6 +5026,11 @@
   //              and he said it should not be there. A desk-sitter or a
   //              trainee is not available workforce; a freed ant (trade
   //              item destroyed, no desk, no train, no job) still counts.
+  //              v101: a SUPPLY CHAIN ant (job 'supply') also counts on
+  //              Worker — he is a working ant, and the six S.W.A.R.M.S.
+  //              slots are fixed (there is no seventh card), so the supply
+  //              chain shows in the colony total here; the roster line says
+  //              exactly what he is doing. (Judgment call — see REPORT-v101.)
   //   Soldier  = ants carrying a giant seed home (a scout on the carry counts
   //              on Scout AND on Soldier — he is doing both at once)
   //   Rally    = 0, honestly: there is no rally system in checkpoints 1-5.
@@ -4633,6 +5051,7 @@
       if (a.job === 'miner') c.mine++;
       else if (a.job === 'scout') { c.scout++; if (a.scout && a.scout.carry) c.str++; }
       else if (a.job === 'soldier') c.atk++;
+      else if (a.job === 'supply') c.work++; // v101: a supply chain ant counts on Worker (see the header comment — the six slots are fixed)
       else if (a.m > KID_SCALE && a.schooled && !a.train && !a.schoolDesk) c.work++;
     }
     return c;
@@ -4640,10 +5059,20 @@
   var RIDE_NAMES = { slide: 'the slide', swingset: 'the swing set', spinningcircle: 'the spinning circle', teetertotter: 'the teeter totter' };
   function antActivity(a) { // one plain line for the roster: what this ant is doing
     if (!a) return '';
-    if (a.train) return a.train.trade === 'miner' ? 'Training to mine' : a.train.trade === 'scout' ? 'Training to scout' : 'Training to be a soldier';
+    if (a.train) return a.train.trade === 'miner' ? 'Training to mine' : a.train.trade === 'scout' ? 'Training to scout' : a.train.trade === 'supply' ? 'Training for the supply chain' : 'Training to be a soldier'; // v101: the chalkboard trainee is not a soldier
     if (a.job === 'miner') return a.mine ? 'Mining' : 'Going to mine';
     if (a.job === 'scout') return a.scout ? (a.scout.carry ? 'Carrying a giant seed home' : 'Scouting') : 'Going to scout';
     if (a.job === 'soldier') return a.guard ? 'Patrolling upstairs' : 'Going to guard';
+    if (a.job === 'supply') { // v101: the supply chain ant's round trip, in plain words
+      var S = a.supply;
+      if (!S) return 'Going to supply';
+      if (S.state === 'wait') return 'Waiting for a seed to be found';
+      if (S.state === 'waitRoom') return 'Waiting for a new storage room';
+      if (S.state === 'toSeed' || S.state === 'load') return 'Going to the seed';
+      if (S.state === 'toHoleUp' || S.state === 'down') return 'Carrying a seed piece home';
+      if (S.state === 'toRoom' || S.state === 'unload') return 'Storing seed pieces';
+      return 'Working the supply chain';
+    }
     if (a.state === 'grow') return 'Growing up';
     if (a.state === 'ride') return 'Playing on ' + (RIDE_NAMES[(a.slot && a.slot.piece)] || 'a park piece');
     if (a.toSchool) return a.state === 'idle' ? 'Studying at school' : 'Going to school';
