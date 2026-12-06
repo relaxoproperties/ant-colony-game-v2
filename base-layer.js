@@ -1081,7 +1081,17 @@
       // v41: the basket is EMPTY — v1 lay bubble (pacifier), the re-lay
       // trigger (v1 index.html:851). A spoiled basket still has p.egg, so it
       // shows the spoil bubble below, never this one.
-      out.push({ kind: 'lay', x: bx, y: by, r: r });
+      // v103 (Chris, Dec 6): the pacifier bubble must NOT show before the
+      // first egg hatches. The first lay is automatic (the build script
+      // lays the eggs when the basket is built), so during the first build
+      // the bubble just sits above the basket and the player never touches
+      // it. It only becomes the way to lay again AFTER a hatch empties the
+      // basket — and by then parkUnlocked is true (first hatch unlocks the
+      // park / soother tab). Edge case, noted in REPORT-v103: a basket
+      // bulldozed and spoiled before any hatch leaves an empty basket with
+      // no bubble — recover by bulldozing and rebuilding (the build script
+      // lays automatically).
+      if (parkUnlocked) out.push({ kind: 'lay', x: bx, y: by, r: r });
       return out;
     }
     var e = p.egg;
@@ -4386,7 +4396,7 @@
     '.bl-dozer.on{background:#a93226;border-color:#e74c3c}' +
     '.bl-dozer img{height:22px;width:auto;display:block}' + // v31: the bulldozer picture (cut from Chris's photo), same height as the old emoji so the button stays the same size
     '.bl-info{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #f3e6c8;background:rgba(255,244,220,.14);color:#f3e6c8;font-size:20px;font-weight:800;line-height:1;padding:0 0 2px;cursor:pointer;margin:0 6px 2px 0}' + // v101: the info button ("i" in a circle) beside the bulldozer — taps show the next-step clue
-    '.bl-sec{margin-bottom:2px}' + // v101: a category inside the soother tab (Play / Study) — its own header + card row
+    '.bl-sec{margin-bottom:2px;scroll-margin-top:44px}' + // v101: a category inside the soother tab (Play / Study) — its own header + card row. v103: scroll-margin-top so the v102 auto-scroll (scrollIntoView) leaves the section clear of the sticky .bl-head (~36px) instead of tucking its top — and its cards' BUILD buttons — underneath it
     '.bl-secname{color:#d8c49a;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:6px 8px 2px}' +
     '.bl-clue{position:absolute;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}' + // v101: the next-step clue overlay — mid-screen, tap anywhere to dismiss
     '.bl-cluebox{max-width:78%;background:linear-gradient(#2b1c11,#1e130d);border:2px solid #82562f;border-radius:16px;padding:16px 18px;box-shadow:0 6px 24px #000c;text-align:center}' +
@@ -4401,7 +4411,7 @@
     '.bl-thumb{width:100%;height:104px;background-size:contain;background-repeat:no-repeat;background-position:center bottom}' +
     '.bl-name{color:#f3e6c8;font-size:14px}' +
     '.bl-price{position:absolute;top:36px;right:6px;color:#fff;font-weight:700;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.85)}' +
-    '.bl-build{position:absolute;top:6px;right:6px;border:0;border-radius:9px;background:linear-gradient(180deg,#7fb069,#4c8a3f);color:#fff;font-size:13px;font-weight:700;padding:5px 9px;cursor:pointer}' +
+    '.bl-build{position:absolute;top:6px;right:6px;scroll-margin-top:44px;border:0;border-radius:9px;background:linear-gradient(180deg,#7fb069,#4c8a3f);color:#fff;font-size:13px;font-weight:700;padding:5px 9px;cursor:pointer}' + // v103: scroll-margin-top (same reason as .bl-sec — the v102 auto-scroll targets this button on single-row tabs, and it must clear the sticky header)
     '.bl-build.bl-cant{background:linear-gradient(180deg,#e74c3c,#c0392b);cursor:not-allowed}' +
     '.bl-build:disabled{background:#5a5148;cursor:default}' +
     '.bl-cancel{background:linear-gradient(180deg,#a93226,#7e241b)}' +
@@ -4613,6 +4623,7 @@
   // scrolled into view (exposed to the harness via menu101.autoShow).
   var lastVisibleIds = [];
   var lastAutoShowId = null;
+  var lastRenderedTab = null; // v103: the tab the menu last rendered — a tab switch resets the tray scroll (see renderMenu)
   function renderMenu() {
     if (!tray) return;
     if (activeTab === 'soother' && !parkUnlocked) activeTab = 'queen'; // the soother tab cannot be active before the first hatch
@@ -4688,6 +4699,32 @@
       html += '</div><div class="bl-scrollhint" aria-hidden="true">\u203a</div></div>'; // v52 fix 2: the scroll hint lives OUTSIDE the scrolling row (in the wrap), so it never scrolls away and never takes a card's place
     }
     tray.innerHTML = html;
+    // v103 (Chris, Dec 6 — the BUILD buttons are blocked): the tray's
+    // scroll position PERSISTS across tab switches (clamped to the new
+    // content's max). The v102 auto-scroll leaves #trayScroll scrolled
+    // down to show the Study section; switching back to the Crown tab
+    // kept that scroll, and on Chris's phone the Crown content is taller
+    // than the tray viewport (30%-of-a-Safari-reduced-viewport menu,
+    // minus top padding and the safe-area bottom padding), so the cards
+    // sat pushed up under the sticky .bl-head — and the BUILD buttons,
+    // which sit at the TOP of each card, ended up hidden behind the
+    // header. A tab switch resets the scroll to the top, so every tab
+    // starts with its cards fully below the header. The v102 auto-scroll
+    // below runs AFTER this reset, so it still positions the Study
+    // section as intended. Same-tab re-renders do NOT reset (the player's
+    // own scroll position is preserved). The scroll container is
+    // #trayScroll (tray = #emptyTray inside it); the harness has no
+    // #trayScroll, so it falls back to the tray itself.
+    if (activeTab !== lastRenderedTab) {
+      try {
+        var scroller = null;
+        try { scroller = document.getElementById('trayScroll'); } catch (e0) { scroller = null; }
+        if (!scroller && tray.parentNode) scroller = tray.parentNode;
+        if (!scroller) scroller = tray;
+        scroller.scrollTop = 0;
+      } catch (e) {}
+    }
+    lastRenderedTab = activeTab;
     updateScrollHint(); // v52 fix 2: show the hint only while more cards sit to the right (tab change / unlock re-renders, so it re-checks then too)
     var cardsEls = tray.querySelectorAll('.bl-cards');
     for (var ci = 0; ci < cardsEls.length; ci++) cardsEls[ci].addEventListener('scroll', updateScrollHint);
