@@ -302,7 +302,9 @@ function drawSurface(current,t,now){
  // then drawUp draws the surface fog, the small seeds and every scout who is OUT. Safe to
  // call alongside the underground draw in a transition frame (the step is
  // a no-op for a `now` it has already seen).
- if(current==='entered'&&window.BASE_QUEEN&&BASE_QUEEN.free){BASE_QUEEN.step(now);ctx.save();applyWorld();BASE_QUEEN.drawUp(now);ctx.restore()}
+ // v94 (Chris Dec 6): the game clock + food/water drain run on the surface in EVERY state, not just 'entered'. In a new game the queen sits in 'awaitClaim' (before the first placement, queenFree is false) and stepFrame was never called, so QT froze and the meters sat at 70/70 for 11 minutes on the live page even though the drain code was in the build. stepFrame is safe here: with nothing placed the queen/egg/kid/room steps are no-ops (QN idle, no home yet) and only QT, the drain and the HUD refresh run. drawUp stays 'entered'-only (the scout/soldier surface drawing).
+ if(window.BASE_QUEEN)BASE_QUEEN.step(now);
+ if(current==='entered'&&window.BASE_QUEEN&&BASE_QUEEN.free){ctx.save();applyWorld();BASE_QUEEN.drawUp(now);ctx.restore()}
 }
 function drawUnderground(current,t,now,roomPan=pan){
 ctx.fillStyle='#000';ctx.fillRect(-8000,-8000,20000,20000);if(current==='menu'){pan=panTarget()*ease(clamp(t/.45));roomPan=pan;positionTarget()}ctx.save();ctx.translate(0,-roomPan);applyWorld();
@@ -392,7 +394,7 @@ goUp.addEventListener('click',e=>{e.preventDefault();if((state==='underground'||
 // Read-only diagnostics for verification; no visible debug UI and no autoplay shortcuts.
 window.openingDemo={get openLog(){return OPEN_LOG.slice()},get land(){return {f0:LAND.f0,n:LAND.n,seen:LAND.seen.size,lag:landLag,trace:LAND.trace}},traceLanding(){LAND.trace=[]},get basementReady(){return basementReady},get stage(){return state},get videoWhy(){return videoWhy},downEnd:()=>downEnd(),get queen(){return {...queen}},get tile(){return TILE},get spp(){return spp},get lookX(){return lookX},get lookY(){return lookY},HEX,CEILING_HEX,FLOOR_HEX,HORIZON_Y,BUILT_CEILINGS,horizonPath,CHAMBER,ROOM_COMPOSE,COMPOSE_X,APPEAR,QUEEN_DOWN_W,QUEEN_DOWN_BOB,VIDEO_FADE_SECONDS,LANDING_FPS,LANDING_SECONDS,FLOOR_REVEAL_SECONDS,get revealProgress(){return floorRevealProgress()},get panProgress(){return floorRevealProgress()},get dip(){return {startLookY:floorLookYStart,world:floorDipWorld,phonePx:floorDipWorld*spp*view.s,lastDownWorld:lastDownDipWorld}},get menuPan(){return pan},BC,APPEAR,QUEEN_UNDER_W,get view(){return {...view}},get hexCss(){return HEX.w*spp*view.s},get spiralCss(){const c=worldToCanvas(BC.SPIRAL_W.x,BC.SPIRAL_W.y);return {x:view.x+c.x*view.s,y:view.y+(c.y-pan)*view.s}},get queenDrawn(){return {...queen,w:QUEEN_UNDER_W,emerge:emergeT0?clamp((performance.now()-emergeT0)/1000/BC.EMERGE_SECONDS):0}},INITIAL,MAP_RECT,MIN_SPP,MAX_SPP,worldToCanvas,plainToCanvas,setView(v){spp=v.spp??spp;lookX=v.lookX??lookX;lookY=v.lookY??lookY;cameraBounds();positionTarget()},jump(next){begin(next)},seek(seconds){started=performance.now()-seconds*1000}};
 </script>
-<script src="base-layer.js?v=93"></script>
+<script src="base-layer.js?v=94"></script>
 <script src="cp5/cp5-data.js?v=75"></script>
 <script src="cp5/cp5.js?v=75"></script>
 <script src="cp6/cp6.js?v=89"></script>
