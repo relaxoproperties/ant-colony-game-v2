@@ -398,6 +398,7 @@
     draw: queenFrame,
     step: stepFrame, // v49: advance the clock + step the logic without drawing (upstairs — the game keeps running while Chris is up there)
     drawUp: drawUpScout, // v49: draw the scout(s) on the surface while they are out (upstairs); v52: also the patrolling soldier(s)
+    tapUp: tapUpScout, // v96 (Chris, Dec 6): a surface tap on/near a WAITING scout (parked on a giant seed) releases him to carry it home — index.html's endPtr calls this in state 'entered'. tapUpScout is a hoisted function declaration (defined in the scout section below), so this reference resolves.
     queenHome: queenHome, // v84 (cp6): the bank build sends her back to the bed — the base layer's own queenHome, exposed so cp6 can call it (it lives inside this IIFE, so it was not reachable from cp6 before). One additive line; no behaviour change for checkpoints 1-5.
   };
 
@@ -1271,10 +1272,10 @@
         a.rode = true; // v39: rode = has had his turn on a park item (gates school). The item itself is NOT used up — it FREES when he gets off, and a waiting kid takes it (Chris's capacity rule). The v32 "used forever" rule is gone.
         // v93 (Chris, Dec 6): the ride time ESCALATES per park piece — the
         // 1st ride on a piece is the base 12s, the 2nd is 2 min, the 3rd
-        // 4 min, the 4th 6 min, +2 min each time. Each piece id has its own
-        // count, independent of the others. The duration is fixed the moment
-        // he starts riding (arrT), so the timer above the piece shows the
-        // right time for this ride.
+        // 3 min, the 4th 4 min, the 5th 5 min, +1 min each time (v96).
+        // Each piece id has its own count, independent of the others. The
+        // duration is fixed the moment he starts riding (arrT), so the
+        // timer above the piece shows the right time for this ride.
         var pc = RIDE_COUNT[a.slot.piece] || 0;
         a.rideDur = escalatedDur(CYCLE1.PLAY_S, pc);
         RIDE_COUNT[a.slot.piece] = pc + 1;
@@ -1625,14 +1626,14 @@
         if (arrived) {
           g.phase = 'stall';
           // v93 (Chris, Dec 6): the stage time ESCALATES per item — the 1st
-          // use is the base time, the 2nd is 2 min, the 3rd 4 min, the 4th
-          // 6 min, +2 min each time. Playground: the stall lasts until the
-          // LONGEST ride among the kids riding ends (each rider's rideDur
-          // was fixed when he started riding); a gen with no rider keeps
-          // the base 12s. School: one desk count for the whole stage (the
-          // kids study together) — the 1st school stage is 10s, the 2nd
-          // 2 min, the 3rd 4 min, and so on. The EGG does not escalate and
-          // the grow (1.2s) does not escalate.
+          // use is the base time, the 2nd is 2 min, the 3rd 3 min, the 4th
+          // 4 min, the 5th 5 min, +1 min each time (v96). Playground: the
+          // stall lasts until the LONGEST ride among the kids riding ends
+          // (each rider's rideDur was fixed when he started riding); a gen
+          // with no rider keeps the base 12s. School: one desk count for
+          // the whole stage (the kids study together) — the 1st school
+          // stage is 10s, the 2nd 2 min, the 3rd 3 min, and so on. The EGG
+          // does not escalate and the grow (1.2s) does not escalate.
           if (g.stage === 'playground') {
             var pu = QT + CYCLE1.PLAY_S;
             for (var ri = 0; ri < g.kids.length; ri++) {
@@ -1803,15 +1804,17 @@
   var TRAIN_S = 8; // v1 CYCLE1.TRAIN_S — the training stall at every trade item
   // v93 (Chris, Dec 6): the time an ant spends at a step ESCALATES — the
   // first use is a quick demo at the base time, the second use takes 2 min,
-  // the third 4 min, the fourth 6 min, and so on (+2 min each time). The
-  // escalation is INDEPENDENT per item: each trade (miner/scout/soldier),
+  // the third 3 min, the fourth 4 min, the fifth 5 min, and so on (+1 min
+  // each time — v96, Chris Dec 6: "I would rather go from two minutes to
+  // three minutes to four minutes to five minutes and so on", NOT +2 min).
+  // The escalation is INDEPENDENT per item: each trade (miner/scout/soldier),
   // each park piece (slide/swingset/spinningcircle/teetertotter) and the
   // school desk has its own count, so the first miner is 8s AND the first
   // scout is 8s, the second miner is 2 min AND the second scout is 2 min.
   // The EGG does NOT escalate (Chris: "The egg should not change. We had
   // the eggs good") and the grow (1.2s) does not escalate either — it is a
   // 1.2s transition, not a step the ant "does".
-  function escalatedDur(baseS, count) { return count === 0 ? baseS : count * 120; }
+  function escalatedDur(baseS, count) { return count === 0 ? baseS : 60 * (count + 1); }
   var TRAIN_COUNT = { miner: 0, scout: 0, soldier: 0 }; // trainings so far, per trade
   var RIDE_COUNT = {}; // rides so far, per park piece id (slide/swingset/spinningcircle/teetertotter)
   var STUDY_COUNT = { desk: 0 }; // school stages so far (one desk type; the kids study together)
@@ -2071,9 +2074,10 @@
     a.state = 'train'; a.arrT = QT;
     // v93 (Chris, Dec 6): the training time ESCALATES per trade — the 1st
     // training at a trade is the base 8s demo, the 2nd is 2 min, the 3rd
-    // 4 min, the 4th 6 min, +2 min each time. Each trade (miner/scout/
-    // soldier) has its own count, independent of the others. The timer
-    // above the item reads a.train.until, so it shows the escalated time.
+    // 3 min, the 4th 4 min, the 5th 5 min, +1 min each time (v96). Each
+    // trade (miner/scout/soldier) has its own count, independent of the
+    // others. The timer above the item reads a.train.until, so it shows
+    // the escalated time.
     var tc = TRAIN_COUNT[trade] || 0;
     a.train = { uid: p.uid, itemId: p.id, trade: trade, t0: QT, until: QT + escalatedDur(TRAIN_S, tc) };
     TRAIN_COUNT[trade] = tc + 1;
@@ -2304,12 +2308,17 @@
   //  * GIANT SEEDS: only after a tile is fully revealed, if a giant seed
   //    is on it (giantOnTile — the bird-feeder seed patches, coords copied
   //    verbatim from cp4's SEED_EXACT/SEED_XFORM; map-hd.jpg is exactly
-  //    5625x10000 = WORLD, so those coords are world coords): he carries
-  //    it home (toHole -> goneDown -> down to the classroom drop -> rest
-  //    3 s -> downOut -> emerge) and picks the next tile. That is v1's
-  //    carry-home path (index.html:758) — cp4's holdFinder (parking him
-  //    idle at the found seed, finderHeld, never released in the code
-  //    read) is NOT ported, per the task: no invented release.
+  //    5625x10000 = WORLD, so those coords are world coords): v96 (Chris,
+  //    Dec 6) he STOPS ON the seed and WAITS for the player to tap him —
+  //    v1 cp4's holdFinder/parkAtSeed, ported here as parkScoutAtSeed
+  //    (the v51 port sent him straight home instead, so he walked past
+  //    the seed and the player could never tap him). Tapping the waiting
+  //    scout (BASE_QUEEN.tapUp, wired to surface taps in index.html)
+  //    releases him to carry it home (toHole -> goneDown -> down to the
+  //    classroom drop -> rest 3 s -> downOut -> emerge) and pick the next
+  //    tile. v1 also paid 2-3 coins on the giant find (cp4 payFindCoins)
+  //    — the port does not; v96 does not add it (the v89 economy is
+  //    locked; delivery only counts the seed).
   //  * MAP DONE: when no selectable tile is left anywhere, he comes home
   //    and STAYS home (cp4 scoutsStep: waiting -> toHole, rest held).
   //  * FOLLOWERS / SOLO (cp4): a second scout graduate FOLLOWS the lead
@@ -2353,6 +2362,8 @@
   var scoutDiscovered = new Set(['0,0']);
   var scoutScoutsHome = false; // map fully explored: scouts come home and stay home
   var scoutSeedsFound = 0, scoutCoinsEarned = 0, scoutFirstSeed = false;
+  var scoutFinderHeld = false; // v96 (Chris, Dec 6): a scout is currently parked ON a giant seed, waiting for the player's tap (v1 cp4 C4.finderHeld — set by parkScoutAtSeed, cleared by tapUpScout). The parked scout himself is identified by state 'waiting' + found, not by this flag.
+  var SCOUT_TAP_R = 40; // v96: tap radius (world units) for the waiting scout — about two ant-widths, so a finger tap on/near him releases him.
   var SCOUT_SMALL = []; // {x,y,taken}
   var SCOUT_LEAD = null; // the ant running the lead scout machine
   function sfInitCanvas() {
@@ -2540,7 +2551,25 @@
     S.target = { x: t.cx, y: t.cy }; S.state = 'out';
   }
   function scoutLeadScouting(lead) { var S = lead && lead.scout; return !!(S && !scoutLeadFound(lead) && ['emerge', 'out', 'scouting'].indexOf(S.state) >= 0); } // cp4 albertScouting
-  function scoutLeadFound(lead) { var S = lead && lead.scout; return !!(S && (S.carry || ['toHole', 'goneDown', 'down', 'rest', 'downOut'].indexOf(S.state) >= 0)); } // cp4 albertFound (no finderHeld: v1's carry-home is the rule)
+  function scoutLeadFound(lead) { var S = lead && lead.scout; return !!(S && (S.carry || ['toHole', 'goneDown', 'down', 'rest', 'downOut'].indexOf(S.state) >= 0)); } // cp4 albertFound — a parked finder (carry=true, waiting) counts as found, so a second graduate goes solo while the lead waits for his tap
+  function parkScoutAtSeed(a, seed) { // v96 (Chris, Dec 6): v1 cp4 parkAtSeed, ported — the scout STOPS ON the giant seed and WAITS for the player's tap instead of walking straight home. Lead or solo, the same park: he stands on the seed (idle frames, drawn by drawUpScout), carry=true so scoutLeadFound treats him as found and a second graduate goes solo.
+    var S = a.scout; if (!S) return;
+    if (seed && seed.x != null) { S.x = seed.x; S.y = seed.y; }
+    S.state = 'waiting'; S.path = []; S.target = null; S.found = seed && (seed.kind || seed.id || true); S.carry = true; S.alpha = 1;
+    scoutFinderHeld = true;
+  }
+  function tapUpScout(w) { // v96 (Chris, Dec 6): the tap release v1 never had in the code read — a tap on/near a WAITING scout (parked on a giant seed) releases him to carry it home. Returns true when a scout was released, false otherwise (no waiting scout near the tap — the tap does nothing).
+    if (!w || w.x == null || w.y == null) return false;
+    for (var i = 0; i < ANTS.length; i++) {
+      var a = ANTS[i], S = a.scout;
+      if (!a || a.job !== 'scout' || !S || S.state !== 'waiting' || S.found == null) continue;
+      if (Math.hypot(S.x - w.x, S.y - w.y) > SCOUT_TAP_R) continue;
+      S.state = 'toHole'; S.path = [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }, { x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y }]; S.target = null;
+      scoutFinderHeld = false;
+      return true;
+    }
+    return false;
+  }
   function stepScoutAnt(a, dt) { // v1 stepScout, per ant (lead or solo)
     var S = a.scout;
     if (!S) return;
@@ -2588,7 +2617,7 @@
       }
       return;
     }
-    if (S.state === 'waiting') return; // unreachable: scoutPick sends map-done scouts home; kept for safety
+    if (S.state === 'waiting') return; // v96: parked ON a giant seed, waiting for the player's tap (parkScoutAtSeed) — he stays put here until tapUpScout releases him. (Map-done scouts never reach 'waiting': scoutPick sends them home via toHole.)
     // --- v1 NP5 search loop (unchanged): nearest fog in the tile, clear as he walks, tile done -> seeds -> giant or next tile ---
     var left = SCOUT_WALK * dt, guard;
     for (guard = 0; guard < 6 && left > 0 && S.state !== 'toHole'; guard++) {
@@ -2604,7 +2633,8 @@
             scoutSeedsFound++; var sc = 2 + Math.floor(Math.random() * 2); scoutCoinsEarned += sc; BR.coins += sc; // v1: +1 seed, +2-3 coins to the wallet (v89: spendable via seedBalance; counted here for the later bank)
             if (!scoutFirstSeed) scoutFirstSeed = true; // v1: first seed unlocks the farm — no farm in this build
           }
-          if (scoutGiantOnTile(cr[0], cr[1]).length) { S.carry = true; S.state = 'toHole'; S.path = [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }, { x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y }]; S.target = null; break; } // giant only after this tile is fully revealed
+          var giants = scoutGiantOnTile(cr[0], cr[1]);
+          if (giants.length) { parkScoutAtSeed(a, giants[0]); break; } // v96: STOP ON the giant seed and WAIT for the player's tap (v1 cp4 holdFinder/parkAtSeed) — he does NOT walk home yet; tapUpScout releases him to carry it home. Giant only after this tile is fully revealed.
           scoutPick(a);
           if (S.state === 'toHole') break;
           continue;
@@ -3881,6 +3911,7 @@
     },
     get scoutMask() { return SFM; }, // the live surface-fog mask (harness seeds/clears it, like BASE_FOG.mask)
     get scoutDiscovered() { return scoutDiscovered; }, // the live discovered-tile set (harness adds tiles for the map-done test)
+    finderHeld: function () { return scoutFinderHeld; }, // v96: the held-finder flag (v1 cp4 C4.finderHeld) — true while a scout is parked on a giant seed waiting for the player's tap
     _scoutTileRect: scoutTileRect,
     _scoutTileValid: scoutTileValid,
     _scoutStart: startScouting, // harness drives a second graduate into the scout machine (follower/solo test)
@@ -4333,14 +4364,16 @@
   //
   // The six S.W.A.R.M.S. cards stay EXACTLY as they were (Chris: "the cards
   // are supposed to stay the same. It's supposed to spell the word swarms.
-  // It's an acronym."): Soldier "Carries +5 items", Worker "Builds faster",
-  // Attack "Wins in fewer hits", Rally (no effect line — undecided, blank),
-  // Minor "Digs faster", Scout "Finds more items", same icons, same coloured
-  // bottom strips, same two-rows-of-three layout. (v62, Chris Nov 22:
-  // "Instead of strength, it will be called soldier", "Instead of mine, it
-  // will be called minor", "Scout will remain scout", "Work will be
-  // worker" — the initials still spell S.W.A.R.M.S., so the acronym
-  // survives.) What changed is the NUMBER
+  // It's an acronym."): Soldier, Worker, Attack, Rally, Minor, Scout, same
+  // icons, same coloured bottom strips, same two-rows-of-three layout.
+  // (v62, Chris Nov 22: "Instead of strength, it will be called soldier",
+  // "Instead of mine, it will be called minor", "Scout will remain scout",
+  // "Work will be worker" — the initials still spell S.W.A.R.M.S., so the
+  // acronym survives.) v96 (Chris, Dec 6): the DESCRIPTION lines under the
+  // job words are GONE ("I don't want any of those descriptions") — the
+  // cards show ONLY the job word and the number, no "Carries +5 items" /
+  // "Builds faster" / "Wins in fewer hits" / "Digs faster" / "Finds more
+  // items" underneath. What changed is the NUMBER
   // on each card: it is the count of ants on that task RIGHT NOW, live —
   // cards are NOT spendable, there are NO skill points any more (the old
   // "You have N skill points to add" line is gone: it has no source in this
@@ -4595,12 +4628,12 @@
       cardW: 114, cardH: 100,
       slots: [[10, 352], [138, 346], [266, 352], [10, 460], [138, 454], [266, 460]], // v62: up 18u — the brain meter below must clear the cards (Chris, Nov 22)
       stats: [
-        { key: 'str', label: 'Soldier', art: 'strength', strip: '#8f5c25', desc: 'Carries +5 items' },
-        { key: 'work', label: 'Worker', art: 'work', strip: '#467d39', desc: 'Builds faster' },
-        { key: 'atk', label: 'Attack', art: 'attack', strip: '#b9342b', desc: 'Wins in fewer hits' },
-        { key: 'rally', label: 'Rally', art: 'rally', strip: 'linear-gradient(90deg,#c99a3c,#edbe62 50%,#c99a3c)', desc: '' },
-        { key: 'mine', label: 'Minor', art: 'mine', strip: '#30609e', desc: 'Digs faster' },
-        { key: 'scout', label: 'Scout', art: 'scout', strip: '#60489e', desc: 'Finds more items' },
+        { key: 'str', label: 'Soldier', art: 'strength', strip: '#8f5c25' },
+        { key: 'work', label: 'Worker', art: 'work', strip: '#467d39' },
+        { key: 'atk', label: 'Attack', art: 'attack', strip: '#b9342b' },
+        { key: 'rally', label: 'Rally', art: 'rally', strip: 'linear-gradient(90deg,#c99a3c,#edbe62 50%,#c99a3c)' },
+        { key: 'mine', label: 'Minor', art: 'mine', strip: '#30609e' },
+        { key: 'scout', label: 'Scout', art: 'scout', strip: '#60489e' },
       ],
       levelText: (n) => `Level ${n}`, // v55: skillText is gone — no skill points in this design
       ideaText: (n) => `Idea ${n}`,
@@ -4622,7 +4655,7 @@
       <div class="bm3-lvl"></div>
       ${TEMPLATE.stats.map((s, i) => {
         const [l, t] = TEMPLATE.slots[i];
-        return `<button class="bm3-card" data-k="${s.key}" style="left:calc(${l}*var(--u));top:calc((${t} + var(--dy))*var(--u));--strip:${s.strip}"><span class="bm3-top"><i style="background-image:url('${assets[s.art]}')"></i><span class="bm3-num">0</span></span><b>${s.label}</b>${s.desc ? `<em>${s.desc}</em>` : ''}</button>`;
+        return `<button class="bm3-card" data-k="${s.key}" style="left:calc(${l}*var(--u));top:calc((${t} + var(--dy))*var(--u));--strip:${s.strip}"><span class="bm3-top"><i style="background-image:url('${assets[s.art]}')"></i><span class="bm3-num">0</span></span><b>${s.label}</b></button>`;
       }).join('')}
       <button class="bm3-idea"><img alt="" src="${assets.brain}"><span></span></button>
       <button class="bm3-hammer" aria-label="build" hidden style="background-image:url('${assets.hammer}')"></button>
