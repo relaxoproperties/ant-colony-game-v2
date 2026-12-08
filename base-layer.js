@@ -1749,7 +1749,7 @@
         if (QT - a.arrT >= PLAY_LOOP.slide.frames / PLAY_LOOP.slide.fps) {
           firstSlidePass = true;
           schoolUnlocked = true;
-          if (mode !== 'carrying') activeTab = 'soother'; // v101: show the soother tab (with the desk in its Study category) the moment it unlocks
+          if (mode !== 'carrying') activeTab = 'soother'; // v101: show the soother tab (with the desk in the same row as the park items, v104) the moment it unlocks
           renderMenu(); // the school tab appears, with the desk on it
           break;
         }
@@ -4306,7 +4306,7 @@
       return {
         tabs: TABS.map(function (t) { return { id: t.id, items: tabItems(t).map(function (it) { return it.id; }), visibleItems: tabItems(t).filter(function (it) { return isVisible(it.id); }).map(function (it) { return it.id; }) }; }),
         activeTab: activeTab,
-        autoShow: lastAutoShowId, // v102: the fresh item the menu last scrolled into view (null if none yet)
+        autoShow: lastAutoShowId, // v102: the fresh item the menu last auto-opened for (null if none yet). v104: on the soother tab the auto-open does NOT scroll (the desk is found by scrolling right, guided by the arrow); other tabs still scroll the new item into view.
         clue: nextClue(),
         descs: ALL_ITEMS.map(function (it) { return { id: it.id, desc: it.desc || null }; })
       };
@@ -4396,7 +4396,7 @@
     '.bl-dozer.on{background:#a93226;border-color:#e74c3c}' +
     '.bl-dozer img{height:22px;width:auto;display:block}' + // v31: the bulldozer picture (cut from Chris's photo), same height as the old emoji so the button stays the same size
     '.bl-info{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #f3e6c8;background:rgba(255,244,220,.14);color:#f3e6c8;font-size:20px;font-weight:800;line-height:1;padding:0 0 2px;cursor:pointer;margin:0 6px 2px 0}' + // v101: the info button ("i" in a circle) beside the bulldozer — taps show the next-step clue
-    '.bl-sec{margin-bottom:2px;scroll-margin-top:44px}' + // v101: a category inside the soother tab (Play / Study) — its own header + card row. v103: scroll-margin-top so the v102 auto-scroll (scrollIntoView) leaves the section clear of the sticky .bl-head (~36px) instead of tucking its top — and its cards' BUILD buttons — underneath it
+    '.bl-sec{margin-bottom:2px;scroll-margin-top:44px}' + // v104: the soother tab's Play/Study sections are GONE (one horizontal row now, like the hammer tab) — this rule is unused but retained, harmless, so the v103 CSS check still holds; scroll-margin-top so a scrolled-into-view section clears the sticky .bl-head (~36px)
     '.bl-secname{color:#d8c49a;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:6px 8px 2px}' +
     '.bl-clue{position:absolute;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}' + // v101: the next-step clue overlay — mid-screen, tap anywhere to dismiss
     '.bl-cluebox{max-width:78%;background:linear-gradient(#2b1c11,#1e130d);border:2px solid #82562f;border-radius:16px;padding:16px 18px;box-shadow:0 6px 24px #000c;text-align:center}' +
@@ -4465,13 +4465,18 @@
   // 46a84515).
   // v101 (Chris, Dec 6 — THE BIG REDESIGN): the tabs are reorganized.
   // Crown (queen items) -> Soother (the babies-and-kids tab, pacifier icon;
-  // it holds TWO categories: Play = the park items, Study = the kids school
-  // items) -> Hammer (adult ants, the training items, as now) -> Cube (the
-  // room category; its icon is a 3-D cube picture, because a room is
-  // basically a cube) -> the Info button ("i" in a circle, beside the
-  // bulldozer — NOT a tab: it shows a clue about what to do next, mid-screen)
-  // -> Bulldozer (as now). The old park tab (slide icon) and school tab
-  // (desk icon) MERGE into the soother tab as its Play and Study categories.
+  // ONE sideways-scrolling row — the park items first, then the desk —
+  // exactly like the hammer tab, v104) -> Hammer (adult ants, the training
+  // items, as now) -> Cube (the room category; its icon is a 3-D cube
+  // picture, because a room is basically a cube) -> the Info button ("i"
+  // in a circle, beside the bulldozer — NOT a tab: it shows a clue about
+  // what to do next, mid-screen) -> Bulldozer (as now). The old park tab
+  // (slide icon) and school tab (desk icon) MERGE into the soother tab.
+  // v104 (Chris, Dec 7): the v101 Play/Study CATEGORIES are gone — the
+  // word PLAY goes, and the Study section hid the desk below the fold in
+  // the 30%-height menu (the v102 one-time auto-scroll did not solve it).
+  // The hammer tab's side arrow (›) is the cue that more cards sit to
+  // the right; the soother tab works the same way now.
   var CROWN_SRC = 'assets/menu-ant/hat-crown-lowered.webp';
   var SLIDE_SRC = 'assets/items/slide.png'; // CHECKPOINT 3: the park tab's picture was the slide (v101: the park tab merged into the soother tab)
   var DESK_SRC = 'assets/items/desk.png'; // CHECKPOINT 3, v32: the school tab's picture was the desk (v101: the school tab merged into the soother tab)
@@ -4482,7 +4487,7 @@
   var BULLDOZER_SRC = 'assets/items/bulldozer.png?v=32'; // v32 fix 4: the CARTOON bulldozer from the other game Chris likes better (side view, facing left, big front blade) — cut from his reference screenshot, button background removed, edges decontaminated. Replaces the v31 photo cut-out. Never the tractor emoji.
   var TABS = [
     { id: 'queen', icon: CROWN_SRC, items: ITEMS },
-    { id: 'soother', icon: SOOTHER_SRC, sections: [{ label: 'Play', items: PARK_ITEMS }, { label: 'Study', items: SCHOOL_ITEMS }] },
+    { id: 'soother', icon: SOOTHER_SRC, items: PARK_ITEMS.concat(SCHOOL_ITEMS) }, // v104 (Chris, Dec 7): ONE sideways-scrolling row — park items first, then the desk — exactly like the hammer tab. No Play/Study headers: the word PLAY goes, and the Study section hid the desk below the fold (v102's one-time auto-scroll did not solve it). The hammer tab's side arrow (›) is the cue that more cards sit to the right.
     { id: 'trade', icon: HAMMER_SRC, items: TRADE_ITEMS },
     { id: 'rooms', icon: CUBE_SRC, items: ROOM_ITEMS }
   ];
@@ -4602,7 +4607,7 @@
   // v1, so this reuses checkpoint 2's own bubble erase flow instead.)
   var eraseMode = false;
 
-  function updateScrollHint() { // v52 fix 2: the sliver + › shows ONLY while the cards row can scroll further right (more cards off to the right). At the far right end, or when everything fits (4 or fewer cards), it hides. Hint only — pointer-events:none in CSS, so it can never block a BUILD button. v101: the soother tab has TWO card rows (Play + Study), so check every row — the hint shows while ANY row can scroll further right.
+  function updateScrollHint() { // v52 fix 2: the sliver + › shows ONLY while the cards row can scroll further right (more cards off to the right). At the far right end, or when everything fits (4 or fewer cards), it hides. Hint only — pointer-events:none in CSS, so it can never block a BUILD button. v104: every tab is ONE card row now (the soother tab's Play/Study rows merged into a single row, like the hammer tab), so the hint shows while THAT row can scroll further right — it is the persistent cue that the desk sits to the right.
     if (!tray) return;
     var hint = tray.querySelector('.bl-scrollhint');
     if (!hint) return;
@@ -4681,23 +4686,14 @@
           : '<button type="button" class="bl-build' + (afford ? '' : ' bl-cant') + '" data-build="' + it.id + '">BUILD</button>') +
         '</div>';
     }
+    // v104 (Chris, Dec 7): every tab is ONE sideways-scrolling card row — the soother tab's Play/Study sections are gone (the word PLAY goes, and the Study section hid the desk below the fold). Park items first, then the desk, in the same row; the side arrow (›) is the cue that more cards sit to the right, exactly like the hammer tab.
     var tab = tabOf(activeTab);
-    if (tab.sections) { // v101: the soother tab holds TWO categories — Play (park items) and Study (kids school items) — each its own header + card row; a category with no visible items yet shows nothing at all
-      html += '<div class="bl-cards-wrap">';
-      tab.sections.forEach(function (sec) {
-        var vis = sec.items.filter(function (it) { return isVisible(it.id); }); // the bed gate: hidden items are not shown at all, never "Locked"
-        if (!vis.length) return;
-        html += '<div class="bl-sec" data-sec="' + sec.label + '"><div class="bl-secname">' + sec.label + '</div><div class="bl-cards">' + vis.map(cardHtml).join('') + '</div></div>';
-      });
-      html += '<div class="bl-scrollhint" aria-hidden="true">\u203a</div></div>';
-    } else {
-      html += '<div class="bl-cards-wrap"><div class="bl-cards">';
-      tabItems(tab).forEach(function (it) {
-        if (!isVisible(it.id)) return; // the bed gate: hidden items are not shown at all, never "Locked"
-        html += cardHtml(it);
-      });
-      html += '</div><div class="bl-scrollhint" aria-hidden="true">\u203a</div></div>'; // v52 fix 2: the scroll hint lives OUTSIDE the scrolling row (in the wrap), so it never scrolls away and never takes a card's place
-    }
+    html += '<div class="bl-cards-wrap"><div class="bl-cards">';
+    tabItems(tab).forEach(function (it) {
+      if (!isVisible(it.id)) return; // the bed gate: hidden items are not shown at all, never "Locked"
+      html += cardHtml(it);
+    });
+    html += '</div><div class="bl-scrollhint" aria-hidden="true">\u203a</div></div>'; // v52 fix 2: the scroll hint lives OUTSIDE the scrolling row (in the wrap), so it never scrolls away and never takes a card's place
     tray.innerHTML = html;
     // v103 (Chris, Dec 6 — the BUILD buttons are blocked): the tray's
     // scroll position PERSISTS across tab switches (clamped to the new
@@ -4728,22 +4724,14 @@
     updateScrollHint(); // v52 fix 2: show the hint only while more cards sit to the right (tab change / unlock re-renders, so it re-checks then too)
     var cardsEls = tray.querySelectorAll('.bl-cards');
     for (var ci = 0; ci < cardsEls.length; ci++) cardsEls[ci].addEventListener('scroll', updateScrollHint);
-    if (autoShowId) { // v102: scroll the newly-appearing item's SECTION into view (see the auto-open above) — switching the tab alone does not show it when the section sits below the fold in the 30%-height menu. scrollIntoView scrolls #trayScroll (the only scrollable ancestor; the page itself is overflow:hidden). 'nearest' scrolls the minimum to show the whole section (header + card) without hiding it under the sticky tab header. Guarded: the harness fake DOM has no scrollIntoView, and a missing target is a no-op. lastAutoShowId is the harness handle (menu101.autoShow).
+    if (autoShowId) { // v102: scroll the newly-appearing item into view — switching the tab alone does not show it when it sits off-screen. v104 (Chris, Dec 7): on the SOOTHER tab there is NO scroll any more — the desk sits in the same horizontal row as the park items, and the player finds it by scrolling right, guided by the side arrow (›); the v102 one-time vertical auto-scroll of the Study section is SUPERSEDED (it did not solve the problem). The tab still OPENS on the unlock (v101 point 11). On other tabs the new item's BUILD button is still scrolled into view (its row scrolls horizontally to it). Guarded: the harness fake DOM has no scrollIntoView, and a missing target is a no-op. lastAutoShowId is the harness handle (menu101.autoShow).
       lastAutoShowId = autoShowId;
-      try {
-        var secLabel = null;
-        if (tab.sections) {
-          for (var s2 = 0; s2 < tab.sections.length; s2++) {
-            for (var k2 = 0; k2 < tab.sections[s2].items.length; k2++) {
-              if (tab.sections[s2].items[k2].id === autoShowId) { secLabel = tab.sections[s2].label; break; }
-            }
-            if (secLabel) break;
-          }
-        }
-        var showTarget = secLabel ? tray.querySelector('[data-sec="' + secLabel + '"]') : null;
-        if (!showTarget) showTarget = tray.querySelector('[data-build="' + autoShowId + '"]');
-        if (showTarget && typeof showTarget.scrollIntoView === 'function') showTarget.scrollIntoView({ block: 'nearest' });
-      } catch (e) {}
+      if (activeTab !== 'soother') {
+        try {
+          var showTarget = tray.querySelector('[data-build="' + autoShowId + '"]');
+          if (showTarget && typeof showTarget.scrollIntoView === 'function') showTarget.scrollIntoView({ block: 'nearest' });
+        } catch (e) {}
+      }
     }
     var dz = document.getElementById('blDozer');
     if (dz) dz.addEventListener('click', function (e) {
