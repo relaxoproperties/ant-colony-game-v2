@@ -32,7 +32,7 @@
 // sprites). A new PARK tab (slide picture) appears once the first babies
 // hatch. It offers the four park items (slide free, swing set / teeter totter /
 // spinning circle $10 first copy) and, once the ants complete their FIRST PASS
-// on the slide (one full 10.25s slide loop), the DESK (first free, next $10).
+// on the slide (one full 10.25s slide loop), the DESK (first free, next $5).
 // Kids ride the placed park pieces on v1's play loops, then stand at the desk
 // for school (10s, v1 CYCLE1.SCHOOL_S) and grow to adult size (1.2s).
 // ?checkpoint=2 skips the opening for testing: straight underground, menu open.
@@ -40,7 +40,7 @@
 // CHECKPOINT 4 (Nov 17): skill training / trade school, layered on checkpoint 3.
 // The trade school tab (hammer) opens when the first kid grows up at the desk.
 // Globe (miner, FREE) -> easel (scout, one free at random, the other $10) ->
-// dumbbell (soldier, FREE; treadmill + bench press $10). The miner mines the
+// dumbbell (soldier, FREE; treadmill + bench press $5). The miner mines the
 // rock fog one hexagon at a time (frontier rule); cleared hexagons become
 // buildable. ?checkpoint=4 skips to trade school with a grown-up ant at a desk,
 // so checkpoint 4 can be tested WITHOUT playing through checkpoints 1-3.
@@ -72,8 +72,9 @@
   // same scale as the queen items): slide 124px -> 21.5, swing 150px -> 26.0,
   // teeter 200px -> 34.6, spinning circle 160px -> 27.7, desk 72px -> 12.5.
   // `first` = the FIRST copy's price (Chris): the slide and the desk are FREE
-  // first; the swing set, teeter totter and spinning circle are $10 first.
-  // After the first copy the per-type price escalates by $10 (nextPrice).
+  // first; the swing set, teeter totter and spinning circle are $5 first
+  // (v106, Chris Dec 8: ALL items $5 instead of $10).
+  // After the first copy the per-type price escalates by $5 (nextPrice).
   // Default spots are inside the entrance hexagon (fallbacks only; the
   // player places them). The park items and the desk are placed in the SAME
   // entrance hexagon as the queen items (checkpoint 2's locked "only one
@@ -82,9 +83,9 @@
   // checkpoint 3 words describe items on a tab, not a new area.
   var PARK_ITEMS = [
     { id: 'slide',         name: 'Slide',          src: 'assets/items/slide.png',           cx: 2812, floorY: 5080, w: 21.5, first: 0, desc: 'Babies slide down for fun while they wait to grow up' },
-    { id: 'swingset',      name: 'Swing set',      src: 'assets/items/swing-set.png',       cx: 2770, floorY: 5075, w: 26.0, first: 10, desc: 'Babies swing for fun while they wait to grow up' },
-    { id: 'teetertotter',  name: 'Teeter totter',  src: 'assets/items/teeter-totter.png',   cx: 2860, floorY: 5075, w: 34.6, first: 10, desc: 'Babies ride the teeter totter for fun while they wait to grow up' },
-    { id: 'spinningcircle',name: 'Spinning circle',src: 'assets/items/spinning-circle.png', cx: 2812, floorY: 5100, w: 27.7, first: 10, desc: 'Babies spin around for fun while they wait to grow up' }
+    { id: 'swingset',      name: 'Swing set',      src: 'assets/items/swing-set.png',       cx: 2770, floorY: 5075, w: 26.0, first: 5, desc: 'Babies swing for fun while they wait to grow up' },
+    { id: 'teetertotter',  name: 'Teeter totter',  src: 'assets/items/teeter-totter.png',   cx: 2860, floorY: 5075, w: 34.6, first: 5, desc: 'Babies ride the teeter totter for fun while they wait to grow up' },
+    { id: 'spinningcircle',name: 'Spinning circle',src: 'assets/items/spinning-circle.png', cx: 2812, floorY: 5100, w: 27.7, first: 5, desc: 'Babies spin around for fun while they wait to grow up' }
   ];
   // ---- CHECKPOINT 3: the school tab (Chris, Nov 16, v32) ----
   // The desk does NOT live on the park tab. It has its OWN school tab, which
@@ -95,7 +96,7 @@
   ];
   // ---- CHECKPOINT 4: the trade school items (Chris, Nov 17) ----
   // Trade order: MINER -> SCOUT -> SOLDIER. The globe (miner) is FREE
-  // first; the microscope (miner) is $10, shown but not buildable yet (the
+  // first; the microscope (miner) is $5, shown but not buildable yet (the
   // player starts with $0 seed money). The scout trains on the MAP easel
   // (FREE first). The dumbbell curls (soldier) are FREE; the treadmill and
   // the bench press are $10. Widths follow the training loop's own scale
@@ -112,14 +113,17 @@
   // tab FREE the moment a storage room is built, and it trains an adult
   // ant to ferry seeds from a wild seed to the storage room. The scout
   // trains on the map easel ONLY (the map easel is the FREE scout item).
+  // (v106, Chris Dec 8: ALL items $5 instead of $10 — microscope,
+  // treadmill and bench press drop from $10 to $5; first copies that are
+  // free stay free.)
   var TRADE_ITEMS = [
     { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
-    { id: 'microscope', name: 'Microscope',         src: 'assets/items/microscope.png?v=44',                                            cx: 2770, floorY: 5085, w: 14,   first: 10, trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
+    { id: 'microscope', name: 'Microscope',         src: 'assets/items/microscope.png?v=44',                                            cx: 2770, floorY: 5085, w: 14,   first: 5, trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
     { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard.png?v=49', cx: 2812, floorY: 5085, w: 15, first: 0, trade: 'supply', desc: 'Trains a supply chain ant — he carries seeds to the storage room' },
     { id: 'easelmap',   name: 'Easel (map)',        src: 'assets/items/easel-map.png?v=50', cx: 2860, floorY: 5085, w: 15, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
     { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
-    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 10, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' },
-    { id: 'benchpress', name: 'Bench press',        src: 'assets/gym/bench_press/chris_ant_bench_press_empty_equipment.png?v=44',          cx: 2860, floorY: 5085, w: 36.8, first: 10, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' }
+    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 5, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' },
+    { id: 'benchpress', name: 'Bench press',        src: 'assets/gym/bench_press/chris_ant_bench_press_empty_equipment.png?v=44',          cx: 2860, floorY: 5085, w: 36.8, first: 5, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' }
   ];
   // v101 (Chris, Dec 6): the scout's FREE item is the MAP easel — the
   // chalkboard is no longer a scout trainer at all (it is the supply chain
@@ -131,8 +135,10 @@
   // created for v101 from the warehouse likeness (34-warehouse.webp) and
   // shaped to fit the hexagon. One wild seed = 100 mini pieces; one
   // storage room holds 100, so a fully-harvested seed fills exactly one
-  // room. The build option unlocks when the scout finds his first seed
-  // (the v1 precedent: first small seed unlocks the farm).
+  // room. The build option unlocks after the queen earns her FIFTH brain
+  // (v106, Chris Dec 8): the three-brain idea minigame, prize = the
+  // storage room. (v101 unlocked it when the scout found his first seed —
+  // SUPERSEDED.)
   var ROOM_ITEMS = [
     { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room.png?v=101', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — supply chain ants pile seed balls here' }
   ];
@@ -171,18 +177,29 @@
   var parkUnlocked = false; // opens when the first babies hatch
   var firstSlidePass = false; // set when a kid completes one full slide loop
   var tradeUnlocked = false; // CHECKPOINT 4: opens when the first kid grows up at the desk
-  // v101 (Chris, Dec 6): the storage room unlocks when the scout finds his
-  // first seed (the v1 precedent: first small seed unlocks the farm). The
+  // v106 (Chris, Dec 8): the storage room unlocks after the queen earns her
+  // FIFTH brain — the three-brain idea minigame (same shape as the
+  // checkpoint-6 bank game at 10 brains), prize = the storage room. The
   // chalkboard (supply chain trainer) appears only once a storage room is
-  // built. storageUnlocked is set by recordSeedFound() below.
+  // built. storageUnlocked is set by acceptStorageIdea() below (v101 set it
+  // from the first small seed — SUPERSEDED; a seed found before 5 brains
+  // just waits as a supply source until the room is built).
   var storageUnlocked = false;
+  // v106: the 5-brain storage idea game — mirrors cp6's bank game (C6.game /
+  // C6.sched). The game starts 500 ms after the 5th-brain tap (see
+  // tapBrainBubble); storageIdeaSched is the pending flag, storageIdeaGame
+  // the running controller. It fires only on the exact 5th-brain tap, so
+  // test shortcuts that start at 8/9 brains never trigger it.
+  var storageIdeaGame = null;
+  var storageIdeaSched = false;
+  var STORAGE_PIC = 'assets/items/storage-room.png?v=101'; // the reveal picture — the picked brain grows into the storage room at the centre (same src as the ROOM_ITEMS card, so the browser reuses it)
   function isVisible(id) {
     if (id === 'leafbed') return true;
     if (id === 'eggbasket') return bedGate;
     if (id === 'fridge' || id === 'watercooler') return bedGate && isBuilt('eggbasket');
     if (id === 'desk') return parkUnlocked && firstSlidePass;
     if (id === 'slide' || id === 'swingset' || id === 'teetertotter' || id === 'spinningcircle') return parkUnlocked;
-    // CHECKPOINT 4: the globe (and the $10 microscope beside it) are offered
+    // CHECKPOINT 4: the globe (and the $5 microscope beside it) are offered
     // once trade school unlocks; the map easel once the miner is BUILT; the
     // gym items once the map easel is BUILT. Hidden until offered, never
     // "Locked". v101: the chalkboard is NOT a scout trainer any more — it
@@ -200,10 +217,29 @@
     parkUnlocked = true;
     renderMenu();
   }
-  function openStorage() { // v101 (Chris, Dec 6): the first small seed unlocks the storage room (the v1 precedent: first small seed unlocks the farm)
+  function openStorage() { // v106 (Chris, Dec 8): called by acceptStorageIdea when the 5-brain idea game is won — the storage room unlocks (cube tab auto-opens via renderMenu). (v101 called it from the first small seed — SUPERSEDED.)
     if (storageUnlocked) return;
     storageUnlocked = true;
     renderMenu();
+  }
+  // v106 (Chris, Dec 8): the STORAGE ROOM idea game — the queen's 5th brain.
+  // Same shape as cp6's 10th-brain bank game (startArrowGame, three brains,
+  // every brain reveals the SAME prize): the picked brain goes to the
+  // centre and grows, fades into the storage room picture, then the room
+  // grows bigger at the centre (arrow-game.js does the three beats — the
+  // brain pop, the cross-fade, the bigger pop — for any popImg). The build
+  // menu closes for the game (cp6 does the same) and re-opens on the cube
+  // tab when the idea lands (acceptStorageIdea, mirroring showBankCard).
+  function startStorageIdeaGame() {
+    if (storageUnlocked || storageIdeaGame || typeof startArrowGame !== 'function') return null;
+    try { var m = document.querySelector('#buildMenu'); if (m) m.classList.remove('open'); if (typeof state === 'string' && state === 'menu') { state = 'underground'; if (typeof syncFloors === 'function') syncFloors(); } } catch (e) {}
+    storageIdeaGame = startArrowGame('Queen', function (r) { var id = r && r.id; storageIdeaGame = null; if (id === 'storageroom') acceptStorageIdea(); }, { container: (typeof game !== 'undefined' && game) || document.querySelector('#game'), brains: 3, ids: ['storageroom', 'storageroom', 'storageroom'], popImg: STORAGE_PIC }); // v78: the SPOTS are 3 brains (illusion of choice); the REVEAL — the pop at the centre — is the storage room picture
+    return storageIdeaGame;
+  }
+  function acceptStorageIdea() {
+    if (storageUnlocked) return;
+    openStorage(); // sets storageUnlocked + renderMenu (the v101 auto-open switches to the cube tab)
+    try { var q = document.querySelector('#queenTarget'); if (q) q.click(); var tab = document.querySelector('#emptyTray [data-tab="rooms"]'); if (tab) tab.click(); } catch (e) {} // re-open the build menu on the cube tab (it was closed for the game) — mirrors cp6's showBankCard
   }
   function openBedGate() {
     if (bedGate) return;
@@ -225,16 +261,20 @@
   // or digging does not count yet — the basket only unlocks once the fridge
   // and the cooler are both actually built.
   function isBuilt(id) { for (var i = 0; i < placed.length; i++) if (placed[i].id === id && !placed[i].building) return true; return false; }
-  // Seed-money price of the NEXT copy of a type (Chris, Nov 15 + Nov 16):
+  // Seed-money price of the NEXT copy of a type (Chris, Nov 15 + Nov 16;
+  // v106, Chris Dec 8: ALL items $5 instead of $10):
   // the FIRST copy costs `first` (0 = FREE for the queen items, the slide
-  // and the desk; 10 for the swing set, teeter totter and spinning circle),
-  // then each next copy costs 10 more than the last, counted PER TYPE
-  // (slide 0/10/20..., swing 10/20/30..., desk 0/10/20...). The player
+  // and the desk; 5 for the swing set, teeter totter and spinning circle),
+  // then each next copy costs 5 more than the last, counted PER TYPE
+  // (slide 0/5/10..., swing 5/10/15..., desk 0/5/10...). The player
   // starts with ZERO seed money (Chris, Nov 16), so a priced copy is
   // unaffordable until he explains how seed money is earned. No earning
   // method or wallet exists yet.
+  // EXCEPTION (Chris Dec 8, confirmed): the STORAGE ROOM's escalation stays
+  // $10 per copy — first FREE, second $10 (0/10/20...), even though every
+  // other item dropped to $5.
   function firstPrice(id) { var it = itemById(id); return (it && it.first) ? it.first : 0; }
-  function nextPrice(id) { return firstPrice(id) + placedCount(id) * 10; }
+  function nextPrice(id) { var step = (id === 'storageroom') ? 10 : 5; return firstPrice(id) + placedCount(id) * step; }
   // Seed-money balance: the player starts with ZERO (Chris, Nov 16).
   // v89 (full-game playtest): the spendable balance is the total the game
   // already displays everywhere (brain-menu "seed money" pill, seed HUD):
@@ -565,6 +605,13 @@
   }
   function tapBrainBubble(b) {
     BR.ready = false; BR.t = 0; BR.brains = Math.min(BRAIN_CAP, BR.brains + 1); // checkpoint 6 stops at 10 brains
+    // v106 (Chris, Dec 8): the 5th brain gives the STORAGE ROOM idea — the
+    // three-brain minigame, 500 ms later (mirrors cp6's 10th-brain bank
+    // game). Only on the exact 5th tap (BR.brains === 5): a shortcut that
+    // starts at 8/9 brains never passes through 5, so it never triggers.
+    // Brain earning CONTINUES past 5 toward 10 — nothing is capped here;
+    // the 10th-brain bank game is untouched (cp6's own poll).
+    if (BR.brains === 5 && !storageUnlocked && !storageIdeaGame && !storageIdeaSched) { storageIdeaSched = true; setTimeout(function () { storageIdeaSched = false; startStorageIdeaGame(); }, 500); }
     var n = BRAIN_COINS[0] + Math.floor(Math.random() * (BRAIN_COINS[1] - BRAIN_COINS[0] + 1));
     BR.coins += n;
     floatTxt('+1', b.x, b.y);
@@ -2860,7 +2907,7 @@
             scoutSeedsFound++; var sc = 2 + Math.floor(Math.random() * 2); scoutCoinsEarned += sc; BR.coins += sc; // v1: +1 seed, +2-3 coins to the wallet (v89: spendable via seedBalance; counted here for the later bank)
             floatCoin(S.x + seedsGot * 16, S.y - 14); // v97: green $ above the scout — he earned coins (offset per seed so two in one tile fan out instead of stacking)
             seedsGot++;
-            if (!scoutFirstSeed) { scoutFirstSeed = true; openStorage(); } // v1: first seed unlocks the farm — v101: the first SMALL seed unlocks the STORAGE ROOM (cube tab); the cube tab auto-opens (renderMenu's v101 auto-open)
+            if (!scoutFirstSeed) { scoutFirstSeed = true; } // v106 (Chris, Dec 8): the first SMALL seed NO LONGER unlocks the storage room (v101 did — SUPERSEDED). It still pays its 2-3 coins, as before; the room now comes from the 5-brain idea game, and the supply chain starts from GIANT seeds (recordSeedFound) once the room is built.
           }
           if (seedsGot) refreshMenuAfford(); // v97: the balance changed, refresh the BUILD buttons
           var giants = scoutGiantOnTile(cr[0], cr[1]);
@@ -2993,9 +3040,9 @@
   // The supply sources are the GIANT seeds (SCOUT_GIANTS) — the big seeds
   // lying in the wild that the scout stops on. A giant becomes a source
   // the moment the scout parks on it (recordSeedFound, from
-  // parkScoutAtSeed). The storage room itself unlocks earlier, on the
-  // first SMALL seed collected (openStorage — the v1 precedent: first
-  // small seed unlocks the farm). The ant ferries one piece per round
+  // parkScoutAtSeed). The storage room itself unlocks earlier, from the
+  // 5-brain idea game (v106 — v101 unlocked it on the first SMALL seed
+  // collected, SUPERSEDED). The ant ferries one piece per round
   // trip: out to the seed, back to the hole, down to a room with space,
   // deposit, repeat. He reuses the scout's emerge path (SCOUT_HOLE_UP /
   // SCOUT_EMERGE_UP) and the normal walkAnt underground legs, so the
@@ -4355,6 +4402,12 @@
     _startSupply: startSupply,
     _supplyRoomWithSpace: supplyRoomWithSpace,
     _openStorage: openStorage,
+    _nextPrice: nextPrice, // v106: the next-copy price of any item (read-only, for the harness)
+    _storageIdea: function () { return { unlocked: storageUnlocked, game: !!storageIdeaGame, sched: storageIdeaSched }; }, // v106: the 5-brain storage idea game (read-only, for the harness)
+    _storageIdeaGame: function () { return storageIdeaGame; }, // v106: the running idea-game controller (null when none) — the harness plays a spot on it
+    _startStorageIdeaGame: startStorageIdeaGame, // v106: harness scaffolding (re-runs the game for the other two spots, like cp6's startIdeaGame)
+    _acceptStorageIdea: acceptStorageIdea, // v106: harness scaffolding
+    _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
     _nextClue: nextClue,
     _showClue: showClue,
     _hideClue: hideClue,
@@ -4538,7 +4591,7 @@
     if (!grown) return 'Send a kid to the desk until he grows up into an adult ant.';
     if (tradeWorkerCount('miner') === 0) return 'Train your grown ant at the globe to become a miner — he digs new hexagons to grow the colony.';
     if (tradeWorkerCount('scout') === 0) return 'Train a grown ant at the map easel to become a scout — he explores the surface and finds seeds.';
-    if (storageUnlocked && !isBuilt('storageroom')) return 'The scout found a seed! Build a storage room on the cube tab to store it.';
+    if (storageUnlocked && !isBuilt('storageroom')) return 'You had an idea! Build a storage room on the cube tab to store seeds.'; // v106: the room comes from the 5-brain idea, not from the scout finding a seed
     if (isBuilt('storageroom') && !isBuilt('easelchalk')) return 'Build the chalkboard on the hammer tab to train a supply chain ant — he carries seeds to the storage room.';
     if (tradeWorkerCount('soldier') === 0) return 'Train a grown ant at the dumbbells to become a soldier — he patrols the mound and protects the colony.';
     return 'Your colony is growing — keep building, and watch the ants work. Tap any placed item to see what it does.';
@@ -4646,7 +4699,7 @@
     if (!tray) return;
     if (activeTab === 'soother' && !parkUnlocked) activeTab = 'queen'; // the soother tab cannot be active before the first hatch
     if (activeTab === 'trade' && !tradeUnlocked) activeTab = 'queen'; // CHECKPOINT 4: the trade tab cannot be active before the first kid grows up
-    if (activeTab === 'rooms' && !storageUnlocked) activeTab = 'queen'; // v101: the cube tab cannot be active before the scout finds a seed
+    if (activeTab === 'rooms' && !storageUnlocked) activeTab = 'queen'; // v106: the cube tab cannot be active before the 5-brain idea (v101: before the scout finds a seed — SUPERSEDED)
     // v101 (Chris, Dec 6): when a NEW item appears in the build menu (an
     // unlock), the tab holding it OPENS automatically so the player sees
     // it. The visible set is diffed against the previous render; the first
@@ -4680,14 +4733,14 @@
       TABS.map(function (t) {
         if (t.id === 'soother' && !parkUnlocked) return ''; // the soother tab is hidden until the first hatch (no "Locked" tab)
         if (t.id === 'trade' && !tradeUnlocked) return ''; // CHECKPOINT 4: the trade tab is hidden until the first kid grows up (no "Locked" tab)
-        if (t.id === 'rooms' && !storageUnlocked) return ''; // v101: the cube tab is hidden until the scout finds a seed (no "Locked" tab)
+        if (t.id === 'rooms' && !storageUnlocked) return ''; // v106: the cube tab is hidden until the 5-brain idea (no "Locked" tab)
         return '<button type="button" class="bl-tab' + (t.id === 'soother' ? ' bl-tab-soother' : t.id === 'trade' ? ' bl-tab-trade' : t.id === 'rooms' ? ' bl-tab-rooms' : '') + (t.id === activeTab ? ' on' : '') + '" data-tab="' + t.id + '" aria-label="' + t.id + '"><img alt="" draggable="false" src="' + t.icon + '"></button>';
       }).join('') +
       '</div>' +
       '<button type="button" class="bl-info" id="blInfo" aria-label="What do I do next?">i</button>' + // v101: the info button ("i" in a circle) — shows the next-step clue; beside the bulldozer, as Chris asked
       '<button type="button" class="bl-dozer' + (eraseMode ? ' on' : '') + '" id="blDozer" aria-label="Bulldozer: remove a placed item"><img alt="" draggable="false" src="' + BULLDOZER_SRC + '"></button></div>';
     function cardHtml(it) {
-      var price = nextPrice(it.id); // the NEXT copy: firstPrice + 10 per copy already placed (per type)
+      var price = nextPrice(it.id); // the NEXT copy: firstPrice + 5 per copy already placed (per type; the storage room keeps +10 — v106)
       var afford = canAfford(price); // green when he can build, red only when he cannot afford it
       var active = (mode !== 'idle' && carryId === it.id);
       return '<div class="bl-card">' +
@@ -5482,9 +5535,16 @@
   }
   function openRoster() { openRosterWin(); }
   function openIdeas() {
-    // v55: the colony has NO ideas yet in cp5 — the idea game (10th brain)
-    // is checkpoint 6. Show that honestly; do NOT start a mini-game.
-    bmPanel('Ideas', [{ n: 'Idea 0', v: 'None yet — the queen has her next idea at 10 brains (checkpoint 6)' }], '');
+    // v106 (Chris, Dec 8): the FIRST idea is now the STORAGE ROOM at 5
+    // brains (was: the bank at 10 brains, checkpoint 6 — the bank is still
+    // the idea at 10). Show that honestly; do NOT start a mini-game. If
+    // brains are already past 5 with no storage idea (test shortcuts that
+    // jump to 8/9 brains — the idea only fires on the real 5th-brain tap),
+    // the next idea is the bank at 10, as before.
+    if (!storageUnlocked && BR.brains < 5) bmPanel('Ideas', [{ n: 'Idea 0', v: 'None yet — the queen has her next idea at 5 brains (storage room)' }], '');
+    else if (!storageUnlocked) bmPanel('Ideas', [{ n: 'Idea 0', v: 'None yet — the queen has her next idea at 10 brains (checkpoint 6)' }], '');
+    else if (!window.cp6 || !window.cp6.idea || !window.cp6.idea.bank) bmPanel('Ideas', [{ n: 'Storage room', v: 'Idea accepted — build it from the cube tab' }, { n: 'Idea 1', v: 'Next idea at 10 brains (seed money bank)' }], '');
+    else bmPanel('Ideas', [{ n: 'Storage room', v: 'Idea accepted — build it from the cube tab' }, { n: 'Seed Money Bank', v: 'Idea accepted — build it from the hammer tab' }], '');
   }
   // ---- v59: the DESIGNED roster button (NP5 #rosterBtn) — INSIDE the
   // brain menu only (Chris, Nov 21: "I only want that to be in the
@@ -5732,7 +5792,9 @@
       a.m = 1; a.state = 'idle'; a.schooled = true; a.rode = true; a.toSchool = false; a.schoolDesk = desk.uid;
     }
     activeTab = 'trade';
-    renderMenu();
+    renderMenu(); // first render: the v101 auto-open fires (everything is "fresh" on the first render) and flips the tab to the queen's, fresh[0] being the leaf bed
+    activeTab = 'trade'; // v106: the shortcut starts on the trade tab — set it AFTER that first render
+    renderMenu(); // second render: nothing is fresh any more, so the tab stays. Real play is untouched (this shortcut only runs with ?checkpoint=4).
   }
   function setupCp5Test() {
     // CHECKPOINT 5 test shortcut: the whole checkpoint 4 test setup (bed,
