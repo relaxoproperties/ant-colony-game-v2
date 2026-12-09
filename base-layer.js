@@ -1624,21 +1624,26 @@
     // lets a waiting kid take the freed piece the moment its rider leaves.)
     var spots = deskSpots();
     if (!spots.length) return; // no desk to go to — the gen stays where it is
-    var schoolKids0 = g.kids.filter(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled; });
-    if (!schoolKids0.length) return; // nobody has ridden yet — the gen stays where it is
-    // v93 (Chris, Dec 6): a rider is NOT moved to school until his ride is
-    // DONE (QT >= arrT + rideDur) — the escalated ride time is real time
-    // the ant spends on the piece, not just a display. A kid still riding
-    // a 1-min second ride stays on the slide until the 1 min is up, even
-    // if a desk is already free. NOBODY is moved (no partial batch) — the
-    // gen stays in the playground and tryAssignSchool retries once the
-    // rides finish, so no rider is ever stranded mid-ride. (The stall-end
-    // caller already waits for the longest ride via g.until, so this gate
-    // only bites on the tryAssignSchool / desk-built paths.)
-    for (var ri = 0; ri < schoolKids0.length; ri++) {
-      var rk = schoolKids0[ri];
-      if (rk.state === 'ride' && rk.arrT != null && QT < rk.arrT + (rk.rideDur != null ? rk.rideDur : CYCLE1.PLAY_S)) return;
+    // v105 (Chris, Dec 8): a rider goes to school when HIS ride is DONE —
+    // he is NOT held hostage to a still-riding sibling in the same gen.
+    // (v93's all-or-nothing gate did that: the swing baby sat at 00:00
+    // while a desk was free because his brother was still on the slide;
+    // then, when the brother's ride finally ended, the brother took the
+    // desk and the done baby was left idle at the basket.) The v93 rule
+    // stands for the rider himself — a rider still riding is NEVER pulled
+    // off early — but only DONE riders are moved: a rider is done when he
+    // is not riding, or his ride time has elapsed. Still-riding siblings
+    // keep their slots and keep riding; the gen goes to 'kidschool' with
+    // them, and they go to school on their own trip when their ride ends
+    // (the grow-end sends the gen back to 'playground'/'wait' while a
+    // kid is left unschooled, and tryAssignSchool retries then).
+    function rideDone(a) {
+      if (a.state !== 'ride') return true;
+      if (a.arrT == null) return true;
+      return QT >= a.arrT + (a.rideDur != null ? a.rideDur : CYCLE1.PLAY_S);
     }
+    var schoolKids0 = g.kids.filter(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled && rideDone(a); });
+    if (!schoolKids0.length) return; // nobody has finished riding yet — the gen stays where it is
     schoolKids0.forEach(function (a) { if (a.slot) a.slot = null; if (a.state === 'ride') a.state = 'idle'; });
     g.stage = 'kidschool'; g.phase = 'move';
     // v43 (drawer rule): only reset the school assignment for kids who
@@ -1647,7 +1652,7 @@
     // would wrongly free that desk for another kid. Schooled kids never
     // go to school again, so skipping them changes nothing for this trip.
     g.kids.forEach(function (a) { if (!a.schooled) { a.toSchool = false; a.schoolDesk = null; } });
-    var schoolKids = g.kids.filter(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled; });
+    var schoolKids = g.kids.filter(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled && rideDone(a); });
     var assignedUids = {};
     schoolKids.forEach(function (a) {
       var sp = pickDesk(assignedUids); // v97: first-use-directly, else random (was: the desks in placed order, first-fit)
@@ -1703,11 +1708,19 @@
   function tryAssignSchool(g) {
     // v30 fix 4 (Chris): a kid who RODE but never got a desk (too few desks)
     // gets his school trip when a desk FREES (its ant left for the next
-    // thing) or a new desk is built. Never interrupts an active playground
-    // stage (move/stall). (v39: deskFree returns a built desk no kid is at
-    // school on — a freed desk counts, not only a newly built one. v43: a
-    // desk does NOT free when its kid grows — the grown ant stays at it.)
-    if (!g || g.stage === 'kidschool' || g.phase === 'move' || g.phase === 'stall') return;
+    // thing) or a new desk is built. (v39: deskFree returns a built desk
+    // no kid is at school on — a freed desk counts, not only a newly
+    // built one. v43: a desk does NOT free when its kid grows — the grown
+    // ant stays at it.)
+    // v105 (Chris, Dec 8): this runs during the playground 'stall' too,
+    // not only 'wait'. A gen 'stalls' while it waits for its longest ride
+    // to end — but a rider whose own ride is DONE must not sit through a
+    // sibling's longer ride while a desk is free (that is the stall Chris
+    // reported: swing baby at 00:00, desk free, brother still on the
+    // slide). goToSchool moves only done riders (v105), so running here
+    // during the stall is safe — the still-riding sibling is never pulled
+    // off early. 'move' still blocks (kids are walking to their spots).
+    if (!g || g.stage === 'kidschool' || g.phase === 'move') return;
     var left = g.kids.some(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled; });
     if (!left) return;
     if (!deskFree()) return;
@@ -4724,9 +4737,9 @@
     updateScrollHint(); // v52 fix 2: show the hint only while more cards sit to the right (tab change / unlock re-renders, so it re-checks then too)
     var cardsEls = tray.querySelectorAll('.bl-cards');
     for (var ci = 0; ci < cardsEls.length; ci++) cardsEls[ci].addEventListener('scroll', updateScrollHint);
-    if (autoShowId) { // v102: scroll the newly-appearing item into view — switching the tab alone does not show it when it sits off-screen. v104 (Chris, Dec 7): on the SOOTHER tab there is NO scroll any more — the desk sits in the same horizontal row as the park items, and the player finds it by scrolling right, guided by the side arrow (›); the v102 one-time vertical auto-scroll of the Study section is SUPERSEDED (it did not solve the problem). The tab still OPENS on the unlock (v101 point 11). On other tabs the new item's BUILD button is still scrolled into view (its row scrolls horizontally to it). Guarded: the harness fake DOM has no scrollIntoView, and a missing target is a no-op. lastAutoShowId is the harness handle (menu101.autoShow).
+    if (autoShowId) { // v102: scroll the newly-appearing item into view — switching the tab alone does not show it when it sits off-screen. v104 (Chris, Dec 7): on the SOOTHER tab there is NO scroll any more — the desk sits in the same horizontal row as the park items, and the player finds it by scrolling right, guided by the side arrow (›); the v102 one-time vertical auto-scroll of the Study section is SUPERSEDED (it did not solve the problem). The tab still OPENS on the unlock (v101 point 11). On other tabs the new item's BUILD button is still scrolled into view (its row scrolls horizontally to it). v105 (Chris, Dec 8): the desk is the ONE exception on the soother tab — "the only reason I clicked on the arrow is because I knew it was there. A new player may not know." When the desk first appears (first slide pass unlocks it), the soother row scrolls horizontally so the desk card is shown on screen. Only the first time it appears — fresh-item diffing guarantees autoShowId is set once, so later tab opens do not re-scroll. Guarded: the harness fake DOM has no scrollIntoView, and a missing target is a no-op. lastAutoShowId is the harness handle (menu101.autoShow).
       lastAutoShowId = autoShowId;
-      if (activeTab !== 'soother') {
+      if (activeTab !== 'soother' || autoShowId === 'desk') {
         try {
           var showTarget = tray.querySelector('[data-build="' + autoShowId + '"]');
           if (showTarget && typeof showTarget.scrollIntoView === 'function') showTarget.scrollIntoView({ block: 'nearest' });
