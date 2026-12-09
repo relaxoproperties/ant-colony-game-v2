@@ -4150,6 +4150,140 @@
     // or any hexagon the miner has cleared (more cleared hexagons = more room).
     return rectTouchesClearedHex(ghost.cx, ghost.floorY, it.w, h) && !overlapsPlaced(ghost.cx, ghost.floorY, it.w, h);
   }
+
+  // ---- v107 (Chris, Dec 8 — Kristina's playtest): DRAG-TO-PLACE ----
+  // Her first instinct was to keep her finger on the item card and drag it
+  // onto the screen; tap-to-place (BUILD, then tap a spot) stays exactly
+  // as it is. A drag starts on a menu card (vertical movement wins over
+  // the row's horizontal scroll — the card's touch-action is pan-x), the
+  // ghost follows the finger, and the release places the item exactly like
+  // a tap would: same placement rules, same price. A release over an
+  // invalid spot (or back over the menu) cancels: nothing placed, nothing
+  // charged. ROOMS are different (Chris, Dec 8): dragging a room zooms the
+  // camera out to show the available (cleared) hexagons, and the room
+  // snaps to a WHOLE hexagon on drop; the camera returns to its previous
+  // framing after the drop (or the cancel). The camera mechanism itself is
+  // untouched — this is only the room-placement view he asked for.
+  var menuDrag = null; // {id, pointerId, startX, startY, dragging, roomView} while a menu-card drag is in progress
+  var suppressBuildClick = false; // a drag that ends over its card must not also fire the card's click -> startSelect (cleared on the next pointerdown)
+  function nearestClearedCell(x, y) {
+    var best = null, bd = Infinity;
+    for (var i = 0; i < HEX_GRID.length; i++) {
+      var cell = HEX_GRID[i];
+      if (!clearedCells[cell.k]) continue;
+      var d = (cell.x - x) * (cell.x - x) + (cell.y - y) * (cell.y - y);
+      if (d < bd) { bd = d; best = cell; }
+    }
+    return best;
+  }
+  function positionGhostFor(id, e) {
+    if (!ghost) return;
+    var w = toWorld(e);
+    if (id === 'storageroom') {
+      // Snap to the nearest CLEARED hexagon — but only when the finger is
+      // near one (1.5 hex widths); far away, over fog, the ghost follows
+      // the finger raw (red, invalid) instead of jumping to a distant hex.
+      var cell = nearestClearedCell(w.x, w.y);
+      if (cell && Math.hypot(cell.x - w.x, cell.y - w.y) <= HEXW * 1.5) {
+        var it = itemById(id), h = it ? itemH(it) : 0;
+        ghost.cx = cell.x;
+        ghost.floorY = cell.y + h / 2; // the room box is CENTRED on the whole hexagon (its picture is shaped to fit it; the pile draws at the centre)
+        return;
+      }
+    }
+    ghost.cx = w.x; ghost.floorY = w.y;
+  }
+  function readView() {
+    try { return { spp: spp, lookX: lookX, lookY: lookY }; } catch (e) { return null; }
+  }
+  function applyView(v) {
+    if (!v) return;
+    try {
+      if (typeof window !== 'undefined' && window.openingDemo && typeof window.openingDemo.setView === 'function') { window.openingDemo.setView(v); return; }
+    } catch (e) {}
+    try {
+      if (v.spp != null) spp = v.spp;
+      if (v.lookX != null) lookX = v.lookX;
+      if (v.lookY != null) lookY = v.lookY;
+      if (typeof cameraBounds === 'function') cameraBounds();
+      if (typeof positionTarget === 'function') positionTarget();
+    } catch (e2) {}
+  }
+  function fitClearedHexes() {
+    // The camera framing that shows EVERY cleared hexagon (the available
+    // build spots) inside the visible band — the full 720-wide canvas and
+    // the top 70% of the 1280-high canvas (the build menu covers the
+    // bottom ~30%). Zoom OUT only, never in.
+    var hw = HEXW / 2, hh = hw * Math.sqrt(3) / 2; // flat-top hex half-width / half-height
+    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, n = 0;
+    HEX_GRID.forEach(function (cell) {
+      if (!clearedCells[cell.k]) return;
+      n++;
+      if (cell.x - hw < x0) x0 = cell.x - hw;
+      if (cell.x + hw > x1) x1 = cell.x + hw;
+      if (cell.y - hh < y0) y0 = cell.y - hh;
+      if (cell.y + hh > y1) y1 = cell.y + hh;
+    });
+    if (!n) return null;
+    var cur = readView();
+    if (!cur) return null;
+    var vw = 720 - 24, vh = 1280 * 0.7 - 24;
+    var need = Math.min(vw / (x1 - x0), vh / (y1 - y0));
+    var spp2 = Math.min(cur.spp, need);
+    try { if (typeof MIN_SPP !== 'undefined' && spp2 < MIN_SPP) spp2 = MIN_SPP; } catch (e) {}
+    var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    var panY = 0;
+    try { panY = (typeof pan !== 'undefined' ? pan : 0); } catch (e2) {}
+    // Centre the box in the visible band (canvas y 448 = middle of the top
+    // 70%). Underground, a world point draws at canvas y 640 + (y - lookY)*spp - pan.
+    return { spp: spp2, lookX: cx, lookY: cy + (640 - 448 - panY) / spp2 };
+  }
+  function zoomOutForRoom() {
+    var cur = readView();
+    if (!cur || !menuDrag) return;
+    menuDrag.roomView = cur; // saved BEFORE the zoom-out, restored on drop/cancel
+    var fit = fitClearedHexes();
+    if (fit) applyView(fit);
+  }
+  function restoreRoomView(saved) {
+    if (!saved) return;
+    applyView(saved);
+  }
+  function dropOverMenu(e) {
+    try {
+      var m = document.querySelector('#buildMenu');
+      if (m && m.classList && m.classList.contains('open')) {
+        var r = m.getBoundingClientRect();
+        if (r && r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return true;
+      }
+    } catch (err) {}
+    return false;
+  }
+  function endMenuDrag(e, isCancel) {
+    if (!menuDrag) return;
+    var d = menuDrag; menuDrag = null;
+    if (!d.dragging) return; // a tap: the click handler does startSelect as before
+    suppressBuildClick = true; // the release may also fire a click on the rebuilt card — swallow it once (cleared on the next pointerdown, or by the 0 ms timer below, so a later real tap is never eaten)
+    try { setTimeout(function () { suppressBuildClick = false; }, 0); } catch (e) {}
+    if (isCancel || dropOverMenu(e)) {
+      restoreRoomView(d.roomView);
+      cancelPlacing();
+      return;
+    }
+    if (mode === 'carrying' && ghost) {
+      positionGhostFor(d.id, e); // the release point itself (no move since the last move event)
+      if (ghostOK()) {
+        var id = carryId, g = { cx: ghost.cx, floorY: ghost.floorY };
+        var moved = moveFrom; moveFrom = null; // the copy being moved (null for a fresh build — it keeps its uid and cost)
+        window.BASE_ITEMS.place(id, g.cx, g.floorY, moved);
+        restoreRoomView(d.roomView);
+        cancelPlacing();
+        return;
+      }
+    }
+    restoreRoomView(d.roomView);
+    cancelPlacing(); // red ghost / invalid drop: nothing placed, nothing charged
+  }
   function setPlacingUI() {
     // While carrying, taps on the queen and the floor arrows must reach the room, not the buttons.
     var q = document.querySelector('#queenTarget'), f = document.querySelector('#floors');
@@ -4403,6 +4537,10 @@
     _supplyRoomWithSpace: supplyRoomWithSpace,
     _openStorage: openStorage,
     _nextPrice: nextPrice, // v106: the next-copy price of any item (read-only, for the harness)
+    _menuDrag: function () { return menuDrag ? { id: menuDrag.id, dragging: menuDrag.dragging, roomView: !!menuDrag.roomView } : null; }, // v107: the menu-card drag state (read-only, for the harness)
+    _nearestClearedCell: nearestClearedCell, // v107: the whole-hexagon snap target for a room drag (read-only, for the harness)
+    _fitClearedHexes: fitClearedHexes, // v107: the room-drag zoom-out framing (read-only, for the harness)
+    _dragGhost: function () { return ghost ? { cx: ghost.cx, floorY: ghost.floorY } : null; }, // v107: the carried ghost (read-only, for the harness)
     _storageIdea: function () { return { unlocked: storageUnlocked, game: !!storageIdeaGame, sched: storageIdeaSched }; }, // v106: the 5-brain storage idea game (read-only, for the harness)
     _storageIdeaGame: function () { return storageIdeaGame; }, // v106: the running idea-game controller (null when none) — the harness plays a spot on it
     _startStorageIdeaGame: startStorageIdeaGame, // v106: harness scaffolding (re-runs the game for the other two spots, like cp6's startIdeaGame)
@@ -4444,6 +4582,11 @@
     pickFrontierCell: pickFrontierCell,
     _hexNeighbours: hexNeighbours,
     _hexCell: hexCellByKey,
+    // v107: clear one hexagon the way a finished miner dig does (finishDig)
+    // — the harness uses it to set up an empty cleared hexagon for the
+    // room-drag snap test (the drag must drop the room on a WHOLE hexagon).
+    // Same state a real dig produces: clearedCells + the fog layer cleared.
+    _clearHex: function (k) { var c = hexCellByKey(k); if (!c) return false; if (clearedCells[k]) return true; clearedCells[k] = true; minedCount++; if (window.BASE_FOG) BASE_FOG.clearHex(c.x, c.y, HEXW); return true; },
     get kids() { return ANTS.slice(); },
     get gens() { return GENS.slice(); },
     get tabs() { return TABS.map(function (t) { return t.id; }); },
@@ -4473,7 +4616,7 @@
     '.bl-cards-wrap{position:relative}' + // v52 fix 2: the scroll-hint sliver anchors to this wrap (the cards row's right edge)
     '.bl-scrollhint{position:absolute;right:0;top:50%;transform:translateY(-50%);width:20px;height:38px;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:3;border-radius:10px 0 0 10px;background:linear-gradient(90deg,rgba(43,28,17,0),rgba(43,28,17,.92) 45%);color:#f3e6c8;font-size:22px;font-weight:700;line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.6)}' + // v52 fix 2: a small sliver + › on the RIGHT edge of the cards row — a hint ONLY (pointer-events:none, mid-row so it never covers a card's top-right BUILD button, same dark brown as the menu). Shown only while more cards sit to the right; hidden at the far right end and whenever nothing scrolls.
     '.bl-scrollhint.on{display:flex}' +
-    '.bl-card{flex:0 0 calc((100% - 30px)/4);position:relative;background:linear-gradient(#2b1c11,#1e130d);border:1px solid #1d100a;border-radius:14px;padding:8px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;box-shadow:inset 0 3px 12px #08040299}' +
+    '.bl-card{flex:0 0 calc((100% - 30px)/4);position:relative;touch-action:pan-x;-webkit-user-select:none;user-select:none;background:linear-gradient(#2b1c11,#1e130d);border:1px solid #1d100a;border-radius:14px;padding:8px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;box-shadow:inset 0 3px 12px #08040299}' + // v107 (Chris, Dec 8 — Kristina's playtest): the card is the drag handle — touch-action pan-x so a vertical drag off the card comes through as pointer events (a horizontal swipe still scrolls the row), and no text selection mid-drag
     '.bl-thumb{width:100%;height:104px;background-size:contain;background-repeat:no-repeat;background-position:center bottom}' +
     '.bl-name{color:#f3e6c8;font-size:14px}' +
     '.bl-price{position:absolute;top:36px;right:6px;color:#fff;font-weight:700;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.85)}' +
@@ -4814,10 +4957,41 @@
     tray.querySelectorAll('[data-build]').forEach(function (b) {
       b.addEventListener('click', function (e) {
         e.stopPropagation();
+        if (suppressBuildClick) { suppressBuildClick = false; return; } // v107: a drag that ended over the card must not also tap-build it
         var id = b.getAttribute('data-build');
         if (!canAfford(nextPrice(id))) return; // red button: not enough seed money, cannot build
         window.BASE_ITEMS.startSelect(id);
       });
+    });
+    // v107 (Chris, Dec 8 — Kristina's playtest): DRAG-TO-PLACE. A drag
+    // starts on the card itself (the BUILD button's click still does the
+    // tap flow). Vertical movement wins over the row's horizontal scroll
+    // (the card's touch-action is pan-x); a horizontal swipe scrolls the
+    // row instead and the drag candidate is abandoned (pointercancel).
+    tray.querySelectorAll('.bl-card').forEach(function (card) {
+      var b = card.querySelector('[data-build]');
+      if (!b) return; // the carried item's card shows Cancel, not BUILD — it cannot start a drag
+      card.addEventListener('pointerdown', function (e) {
+        suppressBuildClick = false; // a stale swallow from an earlier drag must not eat a real tap (the click it guarded already fired before this pointerdown)
+        if (menuDrag) return; // a drag is already in progress
+        if (mode !== 'idle') return; // already carrying — a drag cannot start
+        var id = b.getAttribute('data-build');
+        if (!id || !canAfford(nextPrice(id))) return; // red button: same gate as the click
+        menuDrag = { id: id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, dragging: false, roomView: null };
+      });
+      card.addEventListener('pointermove', function (e) {
+        if (!menuDrag || menuDrag.pointerId !== e.pointerId) return;
+        if (menuDrag.dragging) { positionGhostFor(menuDrag.id, e); return; } // capture failed (or the test drives the card): the ghost still follows
+        var dx = e.clientX - menuDrag.startX, dy = e.clientY - menuDrag.startY;
+        if (Math.abs(dy) < 10 || Math.abs(dy) < Math.abs(dx)) return; // not a vertical drag yet (a horizontal swipe scrolls the row)
+        menuDrag.dragging = true;
+        try { if (cv) cv.setPointerCapture(e.pointerId); } catch (err) {} // the drag survives renderMenu() rebuilding the tray (startSelect re-renders) — the canvas takes the drag over from here
+        startSelect(menuDrag.id); // enters carrying mode, ghost at the entrance
+        if (menuDrag.id === 'storageroom') zoomOutForRoom(); // rooms show the available hexagons
+        positionGhostFor(menuDrag.id, e);
+      });
+      card.addEventListener('pointerup', function (e) { endMenuDrag(e, false); });
+      card.addEventListener('pointercancel', function (e) { endMenuDrag(e, true); });
     });
     tray.querySelectorAll('[data-cancel]').forEach(function (b) {
       b.addEventListener('click', function (e) {
@@ -4995,6 +5169,7 @@
       }
     });
     cv.addEventListener('pointermove', function (e) {
+      if (menuDrag && menuDrag.dragging && e.pointerId === menuDrag.pointerId) { positionGhostFor(menuDrag.id, e); return; } // v107: a menu-card drag — the ghost follows the finger (the canvas never saw the pointerdown; the drag started on the card)
       if (!pd || pd.id !== e.pointerId) return;
       var p = eventCanvas(e);
       if (Math.hypot(p.x - pd.x, p.y - pd.y) > 8) pd.moved = true;
@@ -5004,6 +5179,7 @@
       }
     });
     var endPlacePtr = function (e) {
+      if (menuDrag && menuDrag.dragging && e.pointerId === menuDrag.pointerId) { endMenuDrag(e, e.type === 'pointercancel'); return; } // v107: a menu-card drag ends here (the pointer was captured to the canvas at drag start) — drop or cancel, same as the card's own release
       if (!pd || pd.id !== e.pointerId) return;
       var wasTap = !pd.moved; pd = null;
       if (e.type === 'pointercancel') return;
