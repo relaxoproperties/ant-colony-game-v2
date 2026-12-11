@@ -140,7 +140,7 @@
   // storage room. (v101 unlocked it when the scout found his first seed —
   // SUPERSEDED.)
   var ROOM_ITEMS = [
-    { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room.png?v=101', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — supply chain ants pile seed balls here' }
+    { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room.png?v=108', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — supply chain ants pile seed balls here' }
   ];
   var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS, ROOM_ITEMS);
   var IMGS = {};
@@ -192,7 +192,7 @@
   // test shortcuts that start at 8/9 brains never trigger it.
   var storageIdeaGame = null;
   var storageIdeaSched = false;
-  var STORAGE_PIC = 'assets/items/storage-room.png?v=101'; // the reveal picture — the picked brain grows into the storage room at the centre (same src as the ROOM_ITEMS card, so the browser reuses it)
+  var STORAGE_PIC = 'assets/items/storage-room.png?v=108'; // the reveal picture — the picked brain grows into the storage room at the centre (same src as the ROOM_ITEMS card, so the browser reuses it)
   function isVisible(id) {
     if (id === 'leafbed') return true;
     if (id === 'eggbasket') return bedGate;
@@ -319,6 +319,14 @@
       var ph = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
       return rectsOverlap(r, rectOf(p.cx, p.floorY, p.w, ph));
     });
+  }
+  function hexOccupied(cell) { // v108 (Chris, Dec 9): a cleared hexagon is OCCUPIED when a placed item's box touches it — a room needs a whole EMPTY hexagon, so an occupied one is not available
+    for (var i = 0; i < placed.length; i++) {
+      var p = placed[i], im = IMGS[p.id];
+      var ph = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
+      if (rectTouchesHex(p.cx, p.floorY, p.w, ph, cell.x, cell.y)) return true;
+    }
+    return false;
   }
   function placedItemAt(wx, wy) {
     for (var i = placed.length - 1; i >= 0; i--) {
@@ -2763,7 +2771,7 @@
     { id: 's05', kind: 'corn', x: 2302, y: 2559 },
     { id: 's08', kind: 'corn', x: 4121, y: 3341 }
   ];
-  function scoutGiantOnTile(c, r) { var t = scoutTileRect(c, r); return SCOUT_GIANTS.filter(function (s) { return s.x >= t.x0 && s.x <= t.x1 && s.y >= t.y0 && s.y <= t.y1; }); }
+  function scoutGiantOnTile(c, r) { var t = scoutTileRect(c, r); return SCOUT_GIANTS.filter(function (s) { return !s.gone && s.x >= t.x0 && s.x <= t.x1 && s.y >= t.y0 && s.y <= t.y1; }); } // v108: a depleted giant (gone) is no longer on the map — the scout never parks on it again
   function scoutPlaceSmallSeeds() {
     var c, r, ring, t, tries, x, y, ok, b;
     for (c = -3; c <= 3; c++) for (r = -3; r <= 3; r++) {
@@ -2984,6 +2992,7 @@
       ctx.beginPath(); ctx.ellipse(sm.x, sm.y, 2.2, 1.5, 0.4, 0, 7); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
+    drawGoneGiants(); // v108: a depleted giant seed is GONE — bare ground where it lay
     for (j = 0; j < ANTS.length; j++) { // v1 drawUpScouts + cp4 followers/solo, grown-ant size
       a = ANTS[j];
       if (a.job !== 'scout') continue;
@@ -3010,8 +3019,8 @@
       var sa2 = ANTS[sj];
       if (sa2.job !== 'supply' || !sa2.supply || !sa2.hidden) continue;
       var SP = sa2.supply;
-      if (['toSeed', 'load', 'toHoleUp', 'down'].indexOf(SP.state) < 0) continue;
-      var moving = SP.state === 'toSeed' || SP.state === 'toHoleUp';
+      if (['toSeed', 'load', 'toHoleUp', 'down', 'wander'].indexOf(SP.state) < 0) continue; // v108: a wandering ant (no chain) walks his tile outside too
+      var moving = SP.state === 'toSeed' || SP.state === 'toHoleUp' || SP.state === 'wander';
       ctx.save(); ctx.globalAlpha *= (SP.alpha == null ? 1 : SP.alpha);
       if (moving) drawKidWalk('side_' + pad2n(Math.floor(SP.wf) % 16) + '.png', SP.x, SP.y, Math.cos(SP.dir || 0) < 0, 1); // v53: walking size = queen walking size
       else drawKidSprite('idle_00.png', SP.x, SP.y, Math.cos(SP.dir || 0) < 0, 1); // loading at the seed, or pausing at the hole: idle
@@ -3031,8 +3040,12 @@
   // player must build another storage room. One wild seed = 100 mini
   // pieces; one storage room holds 100 — a fully-harvested seed fills
   // exactly one room.
-  // The seed he serves is his FOREVER job (a permanent route: that seed
-  // <-> the storage room). Assignment (Chris, Dec 6): each newly discovered
+  // The seed he serves is his job (a route: that seed <-> the storage
+  // room). v108 (Chris, Dec 11) refines the v101 "forever job": when his
+  // seed is depleted (100 pieces taken — it disappears from the map), he
+  // moves on to a different supply chain; if none exists he walks about
+  // his tile outside with no purpose until a new seed is discovered, then
+  // resumes the new chain. Assignment (Chris, Dec 6): each newly discovered
   // seed gets ONE supply chain ant FORCED to it — a minimum of one forced
   // action per seed. After every discovered seed has its ant, additional
   // supply chain ants RANDOMLY pick which seed to serve. The same pattern
@@ -3052,6 +3065,27 @@
   var SUPPLY_SEEDS = []; // {id, kind, x, y, piecesLeft, antId} — discovered giant seeds
   var SUPPLY_LOAD_S = 1, SUPPLY_UNLOAD_S = 1; // pause to pick up / put down one piece
   function supplySeedById(id) { for (var i = 0; i < SUPPLY_SEEDS.length; i++) if (SUPPLY_SEEDS[i].id === id) return SUPPLY_SEEDS[i]; return null; }
+  function depleteSupplySeed(rec) { // v108 (Chris, Dec 11): 100 pieces taken — the wild seed is GONE, it disappears from the map and is no longer a supply source
+    if (!rec) return;
+    for (var i = 0; i < SCOUT_GIANTS.length; i++) {
+      if (SCOUT_GIANTS[i].id === rec.id) { SCOUT_GIANTS[i].gone = true; break; }
+    }
+    rec.antId = null; // no ant serves a gone seed (the carrier keeps his piece and reassigns after unloading)
+  }
+  function drawGoneGiants() { // v108: a depleted giant seed is GONE — bare ground where it lay (the seed is baked into the map image, so cover it with a soft earth patch)
+    for (var i = 0; i < SCOUT_GIANTS.length; i++) {
+      var g = SCOUT_GIANTS[i]; if (!g.gone) continue;
+      if (scoutFogAt(g.x, g.y) > 128) continue; // still fogged — the map hides it anyway
+      var R = 110;
+      var gr = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, R);
+      gr.addColorStop(0, 'rgba(124,112,76,0.9)');
+      gr.addColorStop(0.7, 'rgba(124,112,76,0.55)');
+      gr.addColorStop(1, 'rgba(124,112,76,0)');
+      ctx.save(); ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.ellipse(g.x, g.y, R, R * 0.72, 0, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+  }
   function seedsNeedingAnt() { return SUPPLY_SEEDS.filter(function (s) { return s.piecesLeft > 0 && !s.antId; }); }
   function recordSeedFound(seed) { // the scout just parked on a giant seed — it becomes a supply source with 100 pieces
     if (!seed || !seed.id) return null;
@@ -3061,9 +3095,11 @@
     // A seed with no supply ant gets one FORCED: any trained supply ant
     // waiting for a seed takes it now (each waiting ant takes the next
     // seed still waiting, so two seeds found at once get two ants).
+    // v108: a WANDERING ant (no chain — walking his tile outside) is
+    // assigned too, and resumes the supply on the new seed.
     for (var j = 0; j < ANTS.length; j++) {
       var a = ANTS[j];
-      if (a.job === 'supply' && a.supply && !a.supply.seedId && a.supply.state === 'wait' && assignSupplySeed(a)) supplyToSeed(a);
+      if (a.job === 'supply' && a.supply && !a.supply.seedId && (a.supply.state === 'wait' || a.supply.state === 'wander') && assignSupplySeed(a)) supplyToSeed(a);
     }
     return rec;
   }
@@ -3085,14 +3121,45 @@
     for (var i = 0; i < placed.length; i++) { var p = placed[i]; if (p.id === 'storageroom' && !p.building && (p.pieces || 0) < ROOM_CAPACITY) return p; }
     return null;
   }
-  function startSupply(a) { // a chalkboard graduate becomes a supply chain ant — his forever job
+  function startSupply(a) { // a chalkboard graduate becomes a supply chain ant — his chain is his job (v108: not forever — he moves on when that seed is depleted)
     a.supply = { seedId: null, state: 'wait', x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y, path: [], wf: 0, dir: 0, alpha: 1, trail: [], carrying: false, waitUntil: 0, roomUid: null, ph: 0 };
-    if (!assignSupplySeed(a)) { a.state = 'idle'; return; } // no discovered seed yet — he waits (underground, where he trained) until the scout finds one; recordSeedFound assigns him then
+    if (!assignSupplySeed(a)) { supplyToWander(a); return; } // no discovered seed yet — he walks his tile outside with no purpose until the scout finds one; recordSeedFound assigns him then
     supplyToSeed(a);
   }
+  function supplyWanderPoint() { // v108: a random point on the home surface tile (the mound's tile — the supply route's tile), where a chainless ant walks about with no purpose
+    var t = scoutTileRect(0, 0), m = 60;
+    return {
+      x: t.x0 + m + Math.random() * Math.max(1, (t.x1 - t.x0) - 2 * m),
+      y: t.y0 + m + Math.random() * Math.max(1, (t.y1 - t.y0) - 2 * m)
+    };
+  }
+  function supplyToWander(a) { // v108 (Chris, Dec 11): no supply chain — walk about his tile outside with no purpose until a new seed is discovered, then resume the new chain
+    var S = a.supply; if (!S) return;
+    S.seedId = null; S.carrying = false;
+    if (a.hidden) { // already upstairs (his seed ran out while he stood on it) — wander from here
+      S.state = 'wander';
+      S.path = [supplyWanderPoint()];
+      return;
+    }
+    S.state = 'toWanderHole';
+    walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
+      a.state = 'out'; a.hidden = true; // upstairs now — drawn by drawUpScout, never underground
+      S.x = SCOUT_HOLE_UP.x; S.y = SCOUT_HOLE_UP.y; S.alpha = 0;
+      S.path = [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }, supplyWanderPoint()];
+      S.state = 'wander';
+    });
+  }
   function supplyToSeed(a) { // walk underground to the hole, emerge, walk out to his seed
-    var S = a.supply; if (!S || !S.seedId) { a.state = 'idle'; return; }
-    var seed = supplySeedById(S.seedId); if (!seed || seed.piecesLeft <= 0) { a.state = 'idle'; return; }
+    var S = a.supply; if (!S) return;
+    if (!S.seedId) { supplyToWander(a); return; } // no seed assigned — walk his tile outside with no purpose
+    var seed = supplySeedById(S.seedId);
+    if (!seed || seed.piecesLeft <= 0) { S.seedId = null; supplyToWander(a); return; } // his seed is gone — walk outside until a new one is found
+    if (a.hidden) { // already upstairs (wandering, or standing on a depleted seed) — walk straight to the new seed, no underground leg
+      S.state = 'toSeed';
+      S.path = [{ x: seed.x, y: seed.y }];
+      S.alpha = 1;
+      return;
+    }
     S.state = 'toHoleDown';
     walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
       a.state = 'out'; a.hidden = true; // upstairs now — drawn by drawUpScout, never underground
@@ -3116,6 +3183,12 @@
       if (supplyRoomWithSpace()) supplyToSeed(a);
       return;
     }
+    if (S.state === 'wander') { // v108: no supply chain — walking his tile outside with no purpose; a new seed pulls him back (recordSeedFound -> supplyToSeed)
+      if (S.seedId) { supplyToSeed(a); return; } // assigned while wandering (backup — recordSeedFound calls supplyToSeed directly)
+      scoutWalkSimple(S, dt, AD_SPEED, function () { S.path = [supplyWanderPoint()]; });
+      S.alpha = clamp(S.alpha + dt / 0.4, 0, 1);
+      return;
+    }
     if (S.state === 'toSeed') {
       scoutWalkSimple(S, dt, AD_SPEED, function () { S.state = 'load'; S.waitUntil = QT + SUPPLY_LOAD_S; });
       S.alpha = clamp(S.alpha + dt / 0.4, 0, 1);
@@ -3124,8 +3197,9 @@
     if (S.state === 'load') { // picking up one mini piece at the seed
       if (QT < S.waitUntil) return;
       var seed = supplySeedById(S.seedId);
-      if (!seed || seed.piecesLeft <= 0) { S.seedId = null; S.carrying = false; a.state = 'idle'; S.state = 'wait'; return; } // the seed ran out while he walked here (another ant finished it) — he waits for a new assignment
+      if (!seed || seed.piecesLeft <= 0) { supplyToWander(a); return; } // v108: the seed ran out while he walked here (another ant finished it) — he walks his tile outside with no purpose until a new seed is found
       seed.piecesLeft--;
+      if (seed.piecesLeft <= 0) depleteSupplySeed(seed); // v108: the 100th piece is taken — the seed is GONE from the map
       S.carrying = true;
       supplyToRoom(a);
       return;
@@ -3159,12 +3233,18 @@
       if (!sd || sd.piecesLeft <= 0) { // his seed is exhausted — free it and take a new assignment (forced, then random, same rule)
         if (sd) sd.antId = null;
         S.seedId = null;
-        if (!assignSupplySeed(a)) { a.state = 'idle'; S.state = 'wait'; return; }
+        if (!assignSupplySeed(a)) { supplyToWander(a); return; } // v108: no other chain — he walks his tile outside with no purpose until a new seed is found
       }
       supplyToSeed(a); // back out for the next piece
       return;
     }
     // 'toHoleDown' and 'toRoom' are driven by walkAnt callbacks, not here.
+  }
+  function supplyPileSpec(pieces) { // v108 (Chris, Dec 11): the pile VISIBLY grows — a tiny speck at 1 piece, a full pile at 100 (one wild seed = one full room)
+    var f = Math.max(0, Math.min(1, (pieces || 0) / ROOM_CAPACITY));
+    var n = pieces > 0 ? Math.max(1, Math.round(28 * f)) : 0; // ball count grows with the pieces
+    var s = 0.35 + 0.65 * f; // the pile's scale — a speck at 1 piece, full size at 100
+    return { n: n, s: s, f: f };
   }
   function drawSupplyPile(p) { // the little pile of seed balls growing in the centre of a storage room (drawn in drawUnderground, after the placed items)
     var pieces = p.pieces || 0;
@@ -3173,12 +3253,12 @@
     if (!im || !im.naturalWidth) return;
     var h = p.w * im.naturalHeight / im.naturalWidth;
     var cx = p.cx, cy = p.floorY - h * 0.42; // the room's centre, left clear by the picture (crates and barrels sit around the edges)
-    var n = Math.min(pieces, 28); // the pile drawing caps at 28 balls — the room's counter is the truth, the pile is the picture
+    var spec = supplyPileSpec(pieces), n = spec.n, s = spec.s; // v108: the pile grows with the pieces — no fixed 28-ball cap
     ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4;
     for (var i = 0; i < n; i++) {
-      var ang = i * 2.399, rad = 4 + 9 * Math.sqrt(i / 28); // golden-angle mound, deterministic so the pile grows stably
-      var x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad * 0.7 - (1 - i / 28) * 4;
-      ctx.beginPath(); ctx.ellipse(x, y, 2.6, 1.8, 0.4, 0, 7); ctx.fill(); ctx.stroke();
+      var ang = i * 2.399, rad = (4 + 9 * Math.sqrt(i / Math.max(n, 1))) * s; // golden-angle mound, deterministic so the pile grows stably
+      var x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad * 0.7 - (1 - i / Math.max(n, 1)) * 4 * s;
+      ctx.beginPath(); ctx.ellipse(x, y, 2.6 * s, 1.8 * s, 0.4, 0, 7); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
   }
@@ -4176,14 +4256,26 @@
     }
     return best;
   }
+  function nearestAvailableCell(x, y) { // v108 (Chris, Dec 9): the nearest CLEARED hexagon with nothing built on it — a room builds into a GREEN (available) hexagon only, so the snap skips occupied ones
+    var best = null, bd = Infinity;
+    for (var i = 0; i < HEX_GRID.length; i++) {
+      var cell = HEX_GRID[i];
+      if (!clearedCells[cell.k] || hexOccupied(cell)) continue;
+      var d = (cell.x - x) * (cell.x - x) + (cell.y - y) * (cell.y - y);
+      if (d < bd) { bd = d; best = cell; }
+    }
+    return best;
+  }
   function positionGhostFor(id, e) {
     if (!ghost) return;
     var w = toWorld(e);
     if (id === 'storageroom') {
-      // Snap to the nearest CLEARED hexagon — but only when the finger is
-      // near one (1.5 hex widths); far away, over fog, the ghost follows
-      // the finger raw (red, invalid) instead of jumping to a distant hex.
-      var cell = nearestClearedCell(w.x, w.y);
+      // Snap to the nearest AVAILABLE hexagon — cleared AND empty (v108:
+      // a room builds into a GREEN hexagon only, so the snap skips occupied
+      // ones) — but only when the finger is near one (1.5 hex widths); far
+      // away, over fog, the ghost follows the finger raw (red, invalid)
+      // instead of jumping to a distant hex.
+      var cell = nearestAvailableCell(w.x, w.y);
       if (cell && Math.hypot(cell.x - w.x, cell.y - w.y) <= HEXW * 1.5) {
         var it = itemById(id), h = it ? itemH(it) : 0;
         ghost.cx = cell.x;
@@ -4343,11 +4435,17 @@
         // CHECKPOINT 4: the outline follows the CLEARED hexagons — the
         // entrance, plus every hexagon the miner has cleared (more cleared
         // hexagons = more room to build). Green OUTLINE only, never a fill.
+        // v108 (Chris, Dec 9): while carrying a ROOM, an occupied hexagon
+        // (items already built on it) is RED — not available — and only an
+        // EMPTY cleared hexagon is GREEN. A room builds into a green hexagon
+        // only. Regular items keep the all-green outline (they only need to
+        // touch a cleared hexagon).
         ctx.save();
         HEX_GRID.forEach(function (cell) {
           if (!clearedCells[cell.k]) return;
+          var occupied = (carryId === 'storageroom') && hexOccupied(cell);
           ctx.beginPath(); hexPath(cell.x, cell.y, HEXW); ctx.closePath();
-          ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(150,255,140,.75)'; ctx.stroke();
+          ctx.lineWidth = 2; ctx.strokeStyle = occupied ? 'rgba(255,70,50,.9)' : 'rgba(150,255,140,.75)'; ctx.stroke();
         });
         ctx.restore();
       }
@@ -4394,10 +4492,19 @@
           ctx.globalAlpha = 0.85;
           ctx.drawImage(im, ghost.cx - it.w / 2, ghost.floorY - h, it.w, h);
           ctx.globalAlpha = 1;
-          ctx.fillStyle = ok ? 'rgba(255,255,255,.38)' : 'rgba(255,60,40,.42)';
-          ctx.fillRect(ghost.cx - it.w / 2, ghost.floorY - h, it.w, h);
-          ctx.lineWidth = 2.5; ctx.strokeStyle = ok ? 'rgba(255,255,255,.9)' : 'rgba(255,60,40,.95)';
-          ctx.strokeRect(ghost.cx - it.w / 2, ghost.floorY - h, it.w, h);
+          if (carryId === 'storageroom') {
+            // v108 (Chris, Dec 9): the room preview is HEXAGON-shaped, not
+            // a red square — the hexagon the room will fill, green when it
+            // can go there, red when it cannot. The hex centre is the ghost
+            // box centre (the room snaps so floorY = hex centre + h/2).
+            ctx.beginPath(); hexPath(ghost.cx, ghost.floorY - h / 2, HEXW); ctx.closePath();
+            ctx.lineWidth = 3; ctx.strokeStyle = ok ? 'rgba(150,255,140,.95)' : 'rgba(255,70,50,.95)'; ctx.stroke();
+          } else {
+            ctx.fillStyle = ok ? 'rgba(255,255,255,.38)' : 'rgba(255,60,40,.42)';
+            ctx.fillRect(ghost.cx - it.w / 2, ghost.floorY - h, it.w, h);
+            ctx.lineWidth = 2.5; ctx.strokeStyle = ok ? 'rgba(255,255,255,.9)' : 'rgba(255,60,40,.95)';
+            ctx.strokeRect(ghost.cx - it.w / 2, ghost.floorY - h, it.w, h);
+          }
           ctx.restore();
         }
       }
@@ -4539,8 +4646,16 @@
     _nextPrice: nextPrice, // v106: the next-copy price of any item (read-only, for the harness)
     _menuDrag: function () { return menuDrag ? { id: menuDrag.id, dragging: menuDrag.dragging, roomView: !!menuDrag.roomView } : null; }, // v107: the menu-card drag state (read-only, for the harness)
     _nearestClearedCell: nearestClearedCell, // v107: the whole-hexagon snap target for a room drag (read-only, for the harness)
+    _nearestAvailableCell: nearestAvailableCell, // v108: the room snap target — the nearest cleared hexagon with nothing built on it (a room builds into a GREEN hexagon only)
+    _hexOccupied: function (k) { var c = hexCellByKey(k); return c ? hexOccupied(c) : false; }, // v108: a cleared hexagon is occupied when a placed item's box touches it (read-only, for the harness)
+    _hexAvailable: function (k) { var c = hexCellByKey(k); return !!c && !!clearedCells[k] && !hexOccupied(c); }, // v108: a cleared hexagon is available (GREEN) when nothing is built on it (read-only, for the harness)
+    _ghostShape: function () { if (!ghost || !carryId) return null; return carryId === 'storageroom' ? 'hex' : 'rect'; }, // v108: the carried ghost's shape — a room previews as a HEXAGON, other items as a rectangle (read-only, for the harness)
     _fitClearedHexes: fitClearedHexes, // v107: the room-drag zoom-out framing (read-only, for the harness)
     _dragGhost: function () { return ghost ? { cx: ghost.cx, floorY: ghost.floorY } : null; }, // v107: the carried ghost (read-only, for the harness)
+    _pileSpec: supplyPileSpec, // v108: the seed pile's growth spec for a piece count {n, s, f} (read-only, for the harness)
+    _setSeedPieces: function (id, n) { var s = supplySeedById(id); if (!s) return false; s.piecesLeft = n; return true; }, // v108: set a supply seed's pieces left (for the harness depletion test)
+    _depleteSupplySeed: function (id) { var s = supplySeedById(id); if (!s) return false; depleteSupplySeed(s); return true; }, // v108: deplete a supply seed (its giant disappears from the map)
+    _supplyToWander: supplyToWander, // v108: send a supply ant to walk his tile outside with no purpose (for the harness)
     _storageIdea: function () { return { unlocked: storageUnlocked, game: !!storageIdeaGame, sched: storageIdeaSched }; }, // v106: the 5-brain storage idea game (read-only, for the harness)
     _storageIdeaGame: function () { return storageIdeaGame; }, // v106: the running idea-game controller (null when none) — the harness plays a spot on it
     _startStorageIdeaGame: startStorageIdeaGame, // v106: harness scaffolding (re-runs the game for the other two spots, like cp6's startIdeaGame)
@@ -4557,7 +4672,7 @@
         on: sfOn, discovered: Array.from(scoutDiscovered).sort(), scoutsHome: scoutScoutsHome,
         seedsFound: scoutSeedsFound, coinsEarned: scoutCoinsEarned, firstSeed: scoutFirstSeed,
         small: SCOUT_SMALL.map(function (s) { return { x: +s.x.toFixed(1), y: +s.y.toFixed(1), taken: s.taken }; }),
-        giants: SCOUT_GIANTS.map(function (g) { return { id: g.id, kind: g.kind, x: g.x, y: g.y }; }),
+        giants: SCOUT_GIANTS.map(function (g) { return { id: g.id, kind: g.kind, x: g.x, y: g.y, gone: !!g.gone }; }), // v108: gone = depleted (100 pieces taken — it disappeared from the map)
         lead: SCOUT_LEAD ? SCOUT_LEAD.id : null
       };
     },
