@@ -87,25 +87,62 @@ const onSurface=()=>SURFACE.includes(state);
 // failed basement load (phone memory / network) left the game on the last video frame with no fly-in. The basement now
 // loads on its own AFTER the opening gate, never blocks it, and a failure is logged instead of freezing the opening.
 const BASE_NAMES={under:'underground-map-hd.jpg?v=37',underFog:'underground-fog-map.jpg?v=36'},BASE_LOG=[];let basementReady=false;
-// v122 (Chris, Dec 12): LOADING GATE — "ensure that the game is fully
-// loaded before it begins to avoid any glitches in the opening video."
-// The opening does not begin until everything it and the first arrival
-// downstairs need is loaded AND decoded: the opening video fully
-// buffered, the 8 opening images, landing-path.json, and the basement +
-// fog pictures. A plain loading screen with progress covers the wait.
-// Safety fallback: a failed asset settles as before (retry, then a blank
-// stand-in / the video stall fallback), and a 30 s cap opens the gate
-// with whatever has loaded, so nothing can hang the game forever.
-// ?checkpoint=/?start= test shortcuts skip the opening, so they do not
-// wait for the video (images + basement still load first).
+// v122/v123 (Chris, Dec 12): LOADING GATE — "ensure that the game is
+// fully loaded before it begins to avoid any glitches in the opening
+// video", then, when the v122 wait proved long: shorten it. The opening
+// does not begin until the 8 opening images and landing-path.json are
+// loaded AND decoded and the opening video has a healthy buffer ahead
+// (v123: NOT fully buffered — see videoBufferNeed below; the rest of
+// the video keeps loading during playback). The basement + fog pictures
+// are NOT in the gate (v123): they are not needed until the descent,
+// minutes in, and load after the landing as before (begin/loadBasement,
+// descent waits for them) — waiting for their ~13 MB up front was a
+// third of the v122 wait, and starting them during playback would
+// compete with the video download. A plain loading screen with
+// progress covers the wait. Safety fallback: a failed asset settles as
+// before (retry, then a blank stand-in / the video stall fallback),
+// and a 30 s cap opens the gate with whatever has loaded, so nothing
+// can hang the game forever. ?checkpoint=/?start= test shortcuts skip
+// the opening, so they do not wait for the video (images still first).
 const SKIP_OPENING=/[?&](checkpoint|start)=/.test(location.search);
 const GATE_CAP_MS=30000;
-let gateSettled=0,gateOpened=false,videoStarted=false;
-const gateTotal=Object.keys(names).length+1+Object.keys(BASE_NAMES).length+(SKIP_OPENING?0:1);
-function gateTick(){gateSettled++;const pct=Math.min(100,Math.round(gateSettled/gateTotal*100));const f=document.querySelector('#loadingFill'),t=document.querySelector('#loadingPct');if(f)f.style.width=pct+'%';if(t)t.textContent=pct+'%'}
+let gateSettled=0,gateOpened=false,videoStarted=false,gateVideoFrac=0;
+const gateTotal=Object.keys(names).length+1+(SKIP_OPENING?0:1);
+function gateRender(){const pct=Math.min(100,Math.round((gateSettled+gateVideoFrac)/gateTotal*100));const f=document.querySelector('#loadingFill'),t=document.querySelector('#loadingPct');if(f)f.style.width=pct+'%';if(t)t.textContent=pct+'%'}
+function gateTick(){gateSettled++;gateRender()}
 function videoBufferedEnd(){try{const b=video.buffered;return b&&b.length?b.end(b.length-1):0}catch(e){return 0}}
-function videoPreload(){if(SKIP_OPENING)return Promise.resolve();return new Promise(res=>{let done=false;const fin=why=>{if(done)return;done=true;clearInterval(iv);olog('video preload '+why+' buffered '+videoBufferedEnd().toFixed(1)+'/'+(video.duration||0).toFixed(1)+' s');gateTick();res()};
- const check=()=>{const d=video.duration;if(d&&isFinite(d)&&videoBufferedEnd()>=d-0.25)fin('full');else if(video.error)fin('error')};
+// v123 buffer rule: start once the buffered-ahead seconds cover what
+// playback will consume before the download finishes. Playback eats
+// 1 s/s; if the download adds `rate` buffered-seconds per real second
+// (measured, then discounted by VIDEO_RATE_SAFETY), the buffer at the
+// end of the video is B + rate*duration - duration, so no stall needs
+// B >= duration*(1-rate) + margin. A fast connection (rate >= ~1.2)
+// therefore starts at the 4 s minimum buffer (~2.4 MB of the 15 MB
+// video); a slow one waits for proportionally more — correctness over
+// speed. Rate is the worse of the overall and last-3 s measurements,
+// so a connection slowing down (or still sharing bandwidth with the
+// opening images) is judged conservatively.
+const VIDEO_MIN_BUFFER_S=4,VIDEO_BUFFER_MARGIN_S=2,VIDEO_RATE_SAFETY=0.85,VIDEO_MIN_OBSERVE_S=1.2;
+function videoBufferNeed(duration,rate){if(!duration||!isFinite(duration))return Infinity;const r=Math.max(0,(rate||0)*VIDEO_RATE_SAFETY);return Math.max(VIDEO_MIN_BUFFER_S,duration*(1-r)+VIDEO_BUFFER_MARGIN_S)}
+function videoBufferReady(buffered,duration,rate,observed){if(duration&&isFinite(duration)&&buffered>=duration-0.25)return true;return observed>=VIDEO_MIN_OBSERVE_S&&buffered>=videoBufferNeed(duration,rate)}
+function videoPreload(){if(SKIP_OPENING)return Promise.resolve();return new Promise(res=>{let done=false;const fin=why=>{if(done)return;done=true;clearInterval(iv);gateVideoFrac=0;olog('video preload '+why+' buffered '+videoBufferedEnd().toFixed(1)+'/'+(video.duration||0).toFixed(1)+' s');gateTick();res()};
+ const samples=[];let lastGrowAt=performance.now(),lastB=0;
+ const check=()=>{const d=video.duration,B=videoBufferedEnd(),now=performance.now();
+  if(B>lastB+0.01){lastB=B;lastGrowAt=now}
+  if(B>0){samples.push([now,B]);while(samples.length>2&&samples[0][0]<now-10000)samples.shift()}
+  let rate=0,observed=0;
+  if(samples.length){const t0=samples[0][0],b0=samples[0][1];observed=(now-t0)/1000;
+   if(observed>0.2)rate=(B-b0)/observed;
+   const recent=samples.find(x=>x[0]>=now-3000);
+   if(recent&&now-recent[0]>=800)rate=Math.min(rate,(B-recent[1])/((now-recent[0])/1000))}
+  const need=videoBufferNeed(d,rate);
+  if(isFinite(need))gateVideoFrac=Math.max(gateVideoFrac,Math.min(0.99,B/Math.max(VIDEO_MIN_BUFFER_S,need)));
+  gateRender();
+  if(video.error)fin('error');
+  else if(videoBufferReady(B,d,rate,observed))fin(B>=d-0.25?'full':'buffered rate '+rate.toFixed(2)+' need '+need.toFixed(1)+' s');
+  // Browser paused buffering with a deep cushion (or a dead network):
+  // playback resumes the download, and the 30 s cap is the backstop.
+  else if(B>=8&&now-lastGrowAt>=4000&&video.readyState>=3)fin('buffer-paused')};
  const iv=setInterval(check,250);video.addEventListener('progress',check);video.addEventListener('canplaythrough',check);video.addEventListener('loadedmetadata',check);video.addEventListener('error',()=>fin('error'));check()})}
 function startVideo(){if(videoStarted||videoDone)return;videoStarted=true;vLastAt=performance.now();vLastT=-1;video.play().catch(()=>videoEnd('play-rejected'))}
 // HOTFIX-FLYIN (1): the 29 MP basement JPEG + grid used to start loading/decoding in the gate's .then, i.e. at the same
@@ -113,7 +150,7 @@ function startVideo(){if(videoStarted||videoDone)return;videoStarted=true;vLastA
 // is decoded before use, and the descent waits for it (up to BASE_WAIT_S, then the old 'entered' fallback).
 const OPEN_LOG=[],olog=m=>OPEN_LOG.push(Math.round(performance.now())+' ms '+m);let basementStarted=false,basementSettled=false;const BASE_WAIT_S=8;
 let basementPromise=null;
-function loadBasement(){if(basementStarted)return basementPromise;basementStarted=true;olog('basement load start (stage '+state+')');const ps=Object.entries(BASE_NAMES).map(([key,name])=>new Promise(ok=>{const im=new Image;im.onload=()=>{const fin=()=>{art[key]=im;olog('basement decoded '+name);gateTick();ok(true)};(im.decode?im.decode():Promise.resolve()).then(fin,fin)};im.onerror=()=>{BASE_LOG.push('failed '+name);olog('basement failed '+name);gateTick();ok(false)};im.src='assets/'+name}));
+function loadBasement(){if(basementStarted)return basementPromise;basementStarted=true;olog('basement load start (stage '+state+')');const ps=Object.entries(BASE_NAMES).map(([key,name])=>new Promise(ok=>{const im=new Image;im.onload=()=>{const fin=()=>{art[key]=im;olog('basement decoded '+name);ok(true)};(im.decode?im.decode():Promise.resolve()).then(fin,fin)};im.onerror=()=>{BASE_LOG.push('failed '+name);olog('basement failed '+name);ok(false)};im.src='assets/'+name}));
  basementPromise=Promise.all(ps).then(()=>{basementSettled=true;basementReady=!!art.under;syncFloors()});return basementPromise}
 // HOTFIX-FLYIN (2): a failed opening file is logged (one retry), then replaced by an empty stand-in so the game carries on;
 // the gate has a .catch, so ready always becomes true.
@@ -155,10 +192,11 @@ function warmUpstairs(){
   }catch(e){ctx=mainCtx;olog('upstairs warm failed '+e.message)}
 }
 const gateOpen=()=>{if(ready||gateWarm)return;gateWarm=true;gateOpened=true;const lg=document.querySelector('#loadingGate');if(lg)lg.style.display='none';olog('loading gate open ('+gateSettled+'/'+gateTotal+' settled)');warmMap();if(!SKIP_OPENING&&state==='intro')startVideo();requestAnimationFrame(()=>{ready=true;olog('opening gate ready');if(video.ended)videoDone=true;if(videoDone&&state==='intro')begin('landing')})};
-// v122: preload EVERYTHING the opening + first arrival need before the
-// opening begins (basement included — it used to load during the landing,
-// which is exactly the late-load glitch Chris asked to remove).
-Promise.all([...loads,loadBasement(),videoPreload()]).then(gateOpen).catch(e=>{olog('opening gate error '+(e&&e.message));gateOpen()});
+// v123: preload what the opening itself needs before it begins —
+// opening images + landing path decoded, video buffered ahead per the
+// rule above. The basement loads after the landing (begin/loadBasement)
+// and the descent waits for it, as before v122.
+Promise.all([...loads,videoPreload()]).then(gateOpen).catch(e=>{olog('opening gate error '+(e&&e.message));gateOpen()});
 setTimeout(()=>{if(!gateOpened){olog('loading gate 30 s cap — opening with what has loaded');gateOpen()}},GATE_CAP_MS);
 function syncFloors(){
   // No floor arrows until the hole exists and control is back (after she walks in).
@@ -463,7 +501,7 @@ goUp.addEventListener('click',e=>{e.preventDefault();if((state==='underground'||
 // Read-only diagnostics for verification; no visible debug UI and no autoplay shortcuts.
 window.openingDemo={get openLog(){return OPEN_LOG.slice()},get land(){return {f0:LAND.f0,n:LAND.n,seen:LAND.seen.size,lag:landLag,trace:LAND.trace}},traceLanding(){LAND.trace=[]},get basementReady(){return basementReady},get loadingGate(){return {opened:gateOpened,settled:gateSettled,total:gateTotal,capMs:GATE_CAP_MS,skipOpening:SKIP_OPENING,videoStarted}},get stage(){return state},get videoWhy(){return videoWhy},get queen(){return {...queen}},get tile(){return TILE},get spp(){return spp},get lookX(){return lookX},get lookY(){return lookY},HEX,CEILING_HEX,FLOOR_HEX,HORIZON_Y,BUILT_CEILINGS,horizonPath,CHAMBER,ROOM_COMPOSE,COMPOSE_X,APPEAR,QUEEN_DOWN_W,QUEEN_DOWN_BOB,VIDEO_FADE_SECONDS,LANDING_FPS,LANDING_SECONDS,FLOOR_REVEAL_SECONDS,get revealProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get panProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get floorT(){return floorT},get dip(){return {startLookY:floorLookYStart,world:floorDipWorld,phonePx:floorDipWorld*spp*view.s}},get menuPan(){return pan},BC,APPEAR,QUEEN_UNDER_W,get view(){return {...view}},get hexCss(){return HEX.w*spp*view.s},get spiralCss(){const c=worldToCanvas(BC.SPIRAL_W.x,BC.SPIRAL_W.y);return {x:view.x+c.x*view.s,y:view.y+(c.y-pan)*view.s}},get queenDrawn(){return {...queen,w:QUEEN_UNDER_W,emerge:emergeT0?clamp((performance.now()-emergeT0)/1000/BC.EMERGE_SECONDS):0}},INITIAL,MAP_RECT,MIN_SPP,MAX_SPP,worldToCanvas,plainToCanvas,setView(v){spp=v.spp??spp;lookX=v.lookX??lookX;lookY=v.lookY??lookY;cameraBounds();positionTarget()},jump(next){begin(next)},seek(seconds){started=performance.now()-seconds*1000;floorT=seconds*1000;floorLast=performance.now()}};
 </script>
-<script src="base-layer.js?v=122"></script>
+<script src="base-layer.js?v=123"></script>
 <script src="cp5/cp5-data.js?v=75"></script>
 <script src="cp5/cp5.js?v=75"></script>
 <script src="cp6/cp6.js?v=95"></script>
