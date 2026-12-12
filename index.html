@@ -103,7 +103,7 @@ const BASE_NAMES={under:'underground-map-hd.jpg?v=37',underFog:'underground-fog-
 // still wait for the pictures before first render, as before.
 const SKIP_OPENING=/[?&](checkpoint|start)=/.test(location.search);
 let videoStarted=false,artSettled=false;
-function startVideo(){if(videoStarted||videoDone)return;videoStarted=true;vLastAt=performance.now();vLastT=-1;video.play().catch(()=>videoEnd('play-rejected'))}
+function startVideo(){if(videoStarted||videoDone)return;videoStarted=true;vLastAt=performance.now();vLastT=-1;video.play().catch(()=>{videoStarted=false;olog('video play rejected; bee waits for the bird (tap/retry can still start it)')})}   // v133 (Chris, Dec 12): a refused play() must not skip the bird film and fly the queen in early; the tap/retry paths can still start it, and the no-start cap below bounds the wait.
 // HOTFIX-FLYIN (1): the 29 MP basement JPEG + grid used to start loading/decoding in the gate's .then, i.e. at the same
 // moment the landing could begin. It now starts only once the landing has finished (awaitClaim; dig start as a backup),
 // is decoded before use, and the descent waits for it (up to BASE_WAIT_S, then the old 'entered' fallback).
@@ -197,21 +197,34 @@ function begin(next){
   if(next==='entered'){/* v120: pan stays 0 upstairs too — the ascent pan stops at the upstairs framing, no return leg */queenTarget.style.display='none';menu.classList.remove('open')}
   syncFloors();
 }
-// BV3 (Tester I7): stall fallback. If the bird film stops advancing for ~3 s (or errors / is aborted / play() is refused),
-// the opening goes on to the landing exactly as if the film had ended. videoDone guards it so it runs only once.
-let videoDone=false,videoWhy='',vLastT=-1,vLastAt=performance.now();const VIDEO_STALL_MS=3000,VIDEO_NODATA_MS=8000,T0V=performance.now();
-function videoEnd(why){if(videoDone||!videoStarted)return; /* v124: a stall/error before playback starts must not skip the film */ videoDone=true;videoWhy=why;clearInterval(vWatch);if(why!=='ended')try{video.pause()}catch(e){}if(state==='intro'&&artSettled)begin('landing') /* else the pictures-settled handler above begins the landing */}
+// v133 (Chris, Dec 12): the queen ("bee") flew in before the bird was
+// done eating — the two opening videos overlapped. The landing was
+// triggered not only by the film ending, but also instantly by
+// transient 'stalled'/'abort'/'error' events, by a refused play(),
+// and by a stall watcher anchored to page load (8 s no-data from load,
+// 3 s without advancing). Since v124 the bird waits for its first
+// frames before starting, so a later-starting or briefly buffering
+// bird tripped those triggers mid-film and the queen flew over the
+// still-eating bird. Sequencing fix ONLY: the landing now begins when
+// the bird film actually ends ('ended', or currentTime reaching
+// duration if that event is missed). Transient events and a refused
+// play() no longer skip the film. Fallback caps so the game can never
+// hang: 10 s with no frame advancing after playback was called, or
+// 15 s from page load if playback never started at all. Reveal,
+// retries, and every other startup behaviour are unchanged v124.
+let videoDone=false,videoWhy='',vLastT=-1,vLastAt=performance.now();const VIDEO_STALL_MS=10000,VIDEO_NOSTART_MS=15000,T0V=performance.now();
+function videoEnd(why){if(videoDone)return;videoDone=true;videoWhy=why;clearInterval(vWatch);if(why!=='ended')try{video.pause()}catch(e){}if(state==='intro'&&artSettled)begin('landing') /* else the pictures-settled handler above begins the landing */}
 video.addEventListener('ended',()=>videoEnd('ended'));
 ['stalled','abort','waiting','playing','pause','loadeddata','canplaythrough','error'].forEach(t=>video.addEventListener(t,()=>olog('video '+t+' t='+(+video.currentTime||0).toFixed(2))));   // debug log only
 // ?debug=1: hidden state / event timeline for a real phone (nothing is added without the flag).
 const DBG=/[?&]debug=1\b/.test(location.search);let dbgEl=null,dbgAt=0;
 function dbgTick(now){if(now-dbgAt<250)return;dbgAt=now;if(!dbgEl){dbgEl=document.createElement('pre');dbgEl.id='openDebug';dbgEl.style.cssText='position:fixed;left:4px;right:4px;bottom:4px;max-height:46%;overflow:auto;margin:0;padding:6px;font:10px/1.25 ui-monospace,Menlo,monospace;color:#cfe;background:rgba(0,0,0,.72);z-index:99;pointer-events:auto;white-space:pre-wrap;border-radius:6px';document.body.appendChild(dbgEl)}
  const v=video;dbgEl.textContent='stage '+state+'  ready '+ready+'  videoWhy '+(videoWhy||'-')+'\nvideo t '+(+v.currentTime||0).toFixed(2)+'/'+(+v.duration||0).toFixed(2)+'  rs '+v.readyState+'  ns '+v.networkState+'  paused '+v.paused+'  opacity '+getComputedStyle(v).opacity+'\nflight frames '+LAND.seen.size+'/126 in '+LAND.n+' paints  stalls absorbed '+Math.round(landLag)+' ms  dpr '+devicePixelRatio+'  css '+innerWidth+'x'+innerHeight+'  canvas '+canvas.width+'x'+canvas.height+'  fly '+queenFly.width+'x'+queenFly.height+'\nbasement '+basementReady+(BASE_LOG.length?' '+BASE_LOG.join(', '):'')+'\n'+OPEN_LOG.slice().reverse().join('\n')}
-['error','stalled','abort'].forEach(t=>video.addEventListener(t,()=>{if(!video.ended)videoEnd(t)}));
-const vWatch=setInterval(()=>{if(!videoStarted)return;if(videoDone||state!=='intro')return clearInterval(vWatch);const now=performance.now(),ct=video.currentTime;
+const vWatch=setInterval(()=>{if(SKIP_OPENING||videoDone||state!=='intro')return clearInterval(vWatch);const now=performance.now(),ct=video.currentTime;
+ if(video.ended||(video.duration>0&&ct>=video.duration-0.05))return videoEnd('ended');   // v133: bee only after the bird film actually ends
+ if(!videoStarted){if(now-T0V>=VIDEO_NOSTART_MS)videoEnd('no-start');return}   // playback never started (refused/no data): bounded wait, tap can still start it before this
  if(ct!==vLastT){vLastT=ct;vLastAt=now;return}
- if(video.ended)return videoEnd('ended');
- if(video.readyState>=2?now-vLastAt>=VIDEO_STALL_MS:now-T0V>=VIDEO_NODATA_MS)videoEnd(video.readyState>=2?'stall':'nodata')},250);   // no frame data at all: 8 s grace for a slow first load (FLAGGED)
+ if(now-vLastAt>=VIDEO_STALL_MS)videoEnd(video.readyState>=2?'stall':'nodata')},250);   // v133: 10 s with no frame advancing (brief buffering stalls wait for the bird); measured from the last advance / play call, not page load
 // Muted inline autoplay on iPhone; if its power policy blocks autoplay, a touch resumes
 // the same opening, without adding text, a tutorial, or an alternate route.
 video.addEventListener('pointerdown',()=>{startVideo()}); // v124: a tap resumes the film if autoplay was refused, as before v122
@@ -480,7 +493,7 @@ goUp.addEventListener('click',e=>{e.preventDefault();if((state==='underground'||
 // Read-only diagnostics for verification; no visible debug UI and no autoplay shortcuts.
 window.openingDemo={get openLog(){return OPEN_LOG.slice()},get land(){return {f0:LAND.f0,n:LAND.n,seen:LAND.seen.size,lag:landLag,trace:LAND.trace}},traceLanding(){LAND.trace=[]},get basementReady(){return basementReady},get loadingGate(){return {opened:ready,settled:artSettled?1:0,total:1,capMs:2500,skipOpening:SKIP_OPENING,videoStarted}},get stage(){return state},get videoWhy(){return videoWhy},get queen(){return {...queen}},get tile(){return TILE},get spp(){return spp},get lookX(){return lookX},get lookY(){return lookY},HEX,CEILING_HEX,FLOOR_HEX,HORIZON_Y,BUILT_CEILINGS,horizonPath,CHAMBER,ROOM_COMPOSE,COMPOSE_X,APPEAR,QUEEN_DOWN_W,QUEEN_DOWN_BOB,VIDEO_FADE_SECONDS,LANDING_FPS,LANDING_SECONDS,FLOOR_REVEAL_SECONDS,get revealProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get panProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get floorT(){return floorT},get dip(){return {startLookY:floorLookYStart,world:floorDipWorld,phonePx:floorDipWorld*spp*view.s}},get menuPan(){return pan},BC,APPEAR,QUEEN_UNDER_W,get view(){return {...view}},get hexCss(){return HEX.w*spp*view.s},get spiralCss(){const c=worldToCanvas(BC.SPIRAL_W.x,BC.SPIRAL_W.y);return {x:view.x+c.x*view.s,y:view.y+(c.y-pan)*view.s}},get queenDrawn(){return {...queen,w:QUEEN_UNDER_W,emerge:emergeT0?clamp((performance.now()-emergeT0)/1000/BC.EMERGE_SECONDS):0}},INITIAL,MAP_RECT,MIN_SPP,MAX_SPP,worldToCanvas,plainToCanvas,setView(v){spp=v.spp??spp;lookX=v.lookX??lookX;lookY=v.lookY??lookY;cameraBounds();positionTarget()},jump(next){begin(next)},seek(seconds){started=performance.now()-seconds*1000;floorT=seconds*1000;floorLast=performance.now()}};
 </script>
-<script src="base-layer.js?v=132"></script>
+<script src="base-layer.js?v=133"></script>
 <script src="cp5/cp5-data.js?v=75"></script>
 <script src="cp5/cp5.js?v=75"></script>
 <script src="cp6/cp6.js?v=95"></script>
