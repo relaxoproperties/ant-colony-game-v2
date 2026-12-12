@@ -378,19 +378,19 @@ function bulldozeBank(){if(!BANK.built)return false;if(QB.step||C6.picking||C6.g
 // 'walk' with a path + cb, and fires the cb on arrival. cp6 only sets those
 // fields (and the drawer-rule desk free, like goToTrade).
 function freeAntCandidates(){return kids().filter(function(a){return a&&a.m>0.5&&a.schooled&&a.state==='idle'&&!a.job&&!a.train&&!a.slot&&!a.bank})}
-function waitingAccountants(){return kids().filter(function(a){return a&&a.job==='accountant'&&!a.bank&&a.state==='idle'&&!(a.accountant&&a.accountant.hold)})}
+function waitingAccountants(){return kids().filter(function(a){return a&&a.job==='accountant'&&!a.bank&&(a.state==='idle'||(a.state==='walk'&&a.accountant&&a.accountant.state==='wander'))&&!(a.accountant&&a.accountant.hold)})} // v112: a wandering accountant (walking the dug-out hexagons) is pulled in the moment the bank can take him
 function startBankJourney(a){
  if(!a||C6.inside.indexOf(a)>=0||C6.transit.indexOf(a)>=0)return false;
  a.schoolDesk=null;a.toSchool=false;a.hidden=false;
  a.bank={state:'toPipe',t:0};C6.transit.push(a);
  if(a.job==='accountant'){a.accountant=a.accountant||{state:'wait',hold:false};a.accountant.state='toBank';a.accountant.hold=false}
- const ap=appearPt();a.state='walk';a.path=[{x:ap.x,y:ap.y}];a.cb=function(){antAtPipe(a)};
+ const ap=appearPt();a.state='walk';a.path=(typeof window!=='undefined'&&window.BASE_ROUTE)?window.BASE_ROUTE(a.x,a.y,ap.x,ap.y):[{x:ap.x,y:ap.y}];a.routeDest={x:ap.x,y:ap.y};a.cb=function(){antAtPipe(a)}; // v112: walk around items to the pipe
  plog('ant '+a.id+' ('+(a.job||'bank')+') heading to bank');return true}
 function acceptAccountant(a){ // v110: chalkboard graduate; waits sensibly if bank unbuilt/full
  if(!a||a.job!=='accountant')return false;
  a.accountant=a.accountant||{state:'wait',hold:false};
  if(a.bank||C6.inside.indexOf(a)>=0||C6.transit.indexOf(a)>=0)return true;
- if(!BANK.built||C6.inside.length+C6.transit.length>=CAP_BANK){a.accountant.state='wait';a.state='idle';a.path=[];a.cb=null;return false}
+ if(!BANK.built||C6.inside.length+C6.transit.length>=CAP_BANK){if(a.state!=='walk')a.accountant.state='wait';return false} // v112: do not freeze him — the base layer walks him around the dug-out hexagons until the bank is built / has room
  return startBankJourney(a)}
 function pullWaitingAccountants(){if(!BANK.built)return;const waiting=waitingAccountants();for(let i=0;i<waiting.length&&C6.inside.length+C6.transit.length<CAP_BANK;i++)acceptAccountant(waiting[i])}
 function assignAnt(){if(!BANK.built||C6.inside.length+C6.transit.length>=CAP_BANK)return null;
