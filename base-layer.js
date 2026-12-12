@@ -304,10 +304,14 @@
   // room still free from the 5-brain idea; every later storage room $10,
   // every Garden $10 — no escalation). The queen items keep their old
   // pricing (first free, +$5 a copy) — unchanged, as Chris asked.
+  // v116 (Chris, Dec 12): the EGG BASKET joins the ladder too — first
+  // basket free, then $2/$3/$4/$5 capped — so the player can afford more
+  // baskets and hatch more ants. Leaf bed / fridge / water cooler stay
+  // first-free +$5 a copy.
   function priceForCount(id, count) {
     if (id === 'storageroom') return count === 0 ? 0 : 10;
     if (id === 'garden') return 10;
-    if (id === 'leafbed' || id === 'eggbasket' || id === 'fridge' || id === 'watercooler') return count * 5;
+    if (id === 'leafbed' || id === 'fridge' || id === 'watercooler') return count * 5;
     var it = itemById(id), freeFirst = !it || !it.first;
     var paidIndex = freeFirst ? count - 1 : count; // 0 = first PAID copy
     if (paidIndex < 0) return 0;
@@ -1132,12 +1136,18 @@
   // The tends themselves are UNCHANGED (+2/+4 min, 2 tends — Chris Dec 6:
   // "The egg should not change. We had the eggs good"). The hatch is fixed,
   // not escalating — like the fridge and the water cooler.
+  // v116 (Chris, Dec 12): ONE MORE heart tend REMOVED — mid-game felt like
+  // about a minute too much waiting, and more eggs hatching is more fun.
+  // An egg now needs ONE heart tend (at +2 min) and hatches at +4 min
+  // (was 2 tends, hatch +6 min). Hearts still come every 2 minutes, every
+  // leg is still 2 min (the basket timer never exceeds 2:00), the spoil
+  // window stays 120 s, and it is still 2 kids per basket.
   // The hatch spawns 2 kid ants in v1 (GENS/newKid/walkAnt + kid sprites) —
   // checkpoint 3 ports that whole kid system (see "the kids" above).
   var EGG_CYCLE = {
-    TEND_AT_S: [120, 240],
-    TEND_COUNT: 2,
-    HATCH_AT_S: 360,
+    TEND_AT_S: [120],
+    TEND_COUNT: 1,
+    HATCH_AT_S: 240,
     SPOIL_WINDOW_S: 120,
     LAY_WAIT_S: 2, TEND_LOOK_S: 2, SPOIL_REMOVE_S: 2
   };
@@ -1994,6 +2004,14 @@
     }
     return free[Math.floor(Math.random() * free.length)];
   }
+  // v105: a rider is done when he is not riding, or his ride time has
+  // elapsed. A rider still riding is NEVER pulled off early.
+  // v116: hoisted out of goToSchool so joinSchool can use it too.
+  function rideDone(a) {
+    if (a.state !== 'ride') return true;
+    if (a.arrT == null) return true;
+    return QT >= a.arrT + (a.rideDur != null ? a.rideDur : CYCLE1.PLAY_S);
+  }
   function goToSchool(g) { // v1 goTo (kidschool)
     // v30 fix 4 (Chris): ONE kid per desk, and only kids who RODE a park
     // item move on to school. A kid who never rode stays idle near where he
@@ -2013,18 +2031,12 @@
     // then, when the brother's ride finally ended, the brother took the
     // desk and the done baby was left idle at the basket.) The v93 rule
     // stands for the rider himself — a rider still riding is NEVER pulled
-    // off early — but only DONE riders are moved: a rider is done when he
-    // is not riding, or his ride time has elapsed. Still-riding siblings
+    // off early — but only DONE riders are moved. Still-riding siblings
     // keep their slots and keep riding; the gen goes to 'kidschool' with
-    // them, and they go to school on their own trip when their ride ends
-    // (the grow-end sends the gen back to 'playground'/'wait' while a
-    // kid is left unschooled, and tryAssignSchool retries then).
-    function rideDone(a) {
-      if (a.state !== 'ride') return true;
-      if (a.arrT == null) return true;
-      return QT >= a.arrT + (a.rideDur != null ? a.rideDur : CYCLE1.PLAY_S);
-    }
-    var schoolKids0 = g.kids.filter(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled && rideDone(a); });
+    // them, and they join the school stage on their own the moment their
+    // ride ends and a desk is free (joinSchool, v116 — tryAssignSchool
+    // retries every tick, including during the school stage itself).
+    var schoolKids0 = g.kids.filter(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled && rideDone(a) && !a.toSchool; });
     if (!schoolKids0.length) return; // nobody has finished riding yet — the gen stays where it is
     schoolKids0.forEach(function (a) { if (a.slot) a.slot = null; if (a.state === 'ride') a.state = 'idle'; });
     g.stage = 'kidschool'; g.phase = 'move';
@@ -2033,8 +2045,11 @@
     // still standing at his desk (occupying it), and clearing it here
     // would wrongly free that desk for another kid. Schooled kids never
     // go to school again, so skipping them changes nothing for this trip.
-    g.kids.forEach(function (a) { if (!a.schooled) { a.toSchool = false; a.schoolDesk = null; } });
-    var schoolKids = g.kids.filter(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled && rideDone(a); });
+    // v116: a kid who already HAS a desk (assigned, walking there, or
+    // studying) keeps it too — resetting him would free his desk under
+    // him and restart his study.
+    g.kids.forEach(function (a) { if (!a.schooled && a.schoolDesk == null) { a.toSchool = false; } });
+    var schoolKids = schoolKids0;
     var assignedUids = {};
     schoolKids.forEach(function (a) {
       var sp = pickDesk(assignedUids); // v97: first-use-directly, else random (was: the desks in placed order, first-fit)
@@ -2087,6 +2102,49 @@
     var spots = deskSpots();
     return spots.length ? spots[0].desk : null;
   }
+  function joinSchool(g) {
+    // v116 (Chris, Dec 12): a leftover rider whose ride is DONE joins the
+    // school stage his sibling is already in — he takes a free desk the
+    // moment one is free, instead of sitting on the slide until the
+    // sibling's study counter finishes. (That was the glitch Chris
+    // watched: slide ant done, desk free, but he only moved when the
+    // first desk's counter ran out — tryAssignSchool refused to run
+    // while the gen was in 'kidschool' stage.) The studying sibling is
+    // NOT disturbed: his desk, study clock and the stage end only ever
+    // extend to cover the joiner's own study, never restart.
+    var assignedUids = {};
+    g.kids.forEach(function (a) {
+      if (!a.rode || a.m > KID_SCALE || a.schooled || a.toSchool || !rideDone(a)) return;
+      var sp = pickDesk(assignedUids); // v97: first-use-directly, else random
+      if (!sp) return; // no free desk yet — he keeps his piece and retries next tick
+      assignedUids[sp.desk.uid] = true;
+      if (a.slot) a.slot = null; // his park piece frees the moment he leaves it
+      if (a.state === 'ride') a.state = 'idle';
+      a.toSchool = true; a.schoolDesk = sp.desk.uid;
+      if (g.phase === 'move') {
+        // His sibling is still walking to a desk: he joins the same trip
+        // and the move->stall transition starts both study clocks.
+        walkAnt(a, { x: sp.x, y: sp.y });
+        return;
+      }
+      // Study is already running: his own clock starts when he ARRIVES at
+      // the desk (full study time at the desk, timer above it), and the
+      // stage end extends to cover walk + study so grow never fires
+      // while he is still on his way.
+      var suc = sp.desk.uses || 0;
+      a.studyDur = escalatedDur(CYCLE1.SCHOOL_S, suc);
+      sp.desk.uses = suc + 1;
+      walkAnt(a, { x: sp.x, y: sp.y }, function () {
+        a.studyUntil = QT + a.studyDur;
+        if (a.studyUntil > g.until) g.until = a.studyUntil;
+      });
+      var walkEst = 0, px = a.x, py = a.y;
+      for (var i = 0; i < a.path.length; i++) { walkEst += Math.hypot(a.path[i].x - px, a.path[i].y - py); px = a.path[i].x; py = a.path[i].y; }
+      a.studyUntil = QT + walkEst / KID_SPEED + a.studyDur; // provisional, for the stage end + timer fallback
+      if (a.studyUntil > g.until) g.until = a.studyUntil;
+      if (g.phase !== 'stall') g.phase = 'stall'; // defensive: a school stage with a joiner must be able to finish
+    });
+  }
   function tryAssignSchool(g) {
     // v30 fix 4 (Chris): a kid who RODE but never got a desk (too few desks)
     // gets his school trip when a desk FREES (its ant left for the next
@@ -2102,8 +2160,24 @@
     // slide). goToSchool moves only done riders (v105), so running here
     // during the stall is safe — the still-riding sibling is never pulled
     // off early. 'move' still blocks (kids are walking to their spots).
-    if (!g || g.stage === 'kidschool' || g.phase === 'move') return;
-    var left = g.kids.some(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled; });
+    // v116 (Chris, Dec 12): this ALSO runs while the gen is in the
+    // 'kidschool' stage itself. A done rider left behind on his park
+    // piece (his ride ended after his sibling went to school) joins the
+    // running school stage the moment a desk is free (joinSchool) —
+    // before, the kidschool early-return made him wait for the sibling's
+    // whole study counter even with a desk sitting free. Only 'grow'
+    // blocks: it lasts 1.2 s, then the gen returns to playground/wait
+    // and the normal path assigns him. This runs every tick
+    // (stepKidFlow), so ride-finished, desk-freed and desk-built are all
+    // picked up immediately.
+    if (!g) return;
+    if (g.stage === 'kidschool') {
+      if (g.phase === 'grow' || g.phase === 'done') return;
+      joinSchool(g);
+      return;
+    }
+    if (g.phase === 'move') return;
+    var left = g.kids.some(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled && !a.toSchool && rideDone(a); });
     if (!left) return;
     if (!deskFree()) return;
     goToSchool(g);
@@ -6081,7 +6155,7 @@
   //    portrait already wears her crown, so no crown overlay is drawn.
   var bmRefreshT = 0; // v55: last time the open brain menu refreshed (stepFrame throttle)
   var ANT_NAMES = ['ALBERT', 'ALLEN', 'ANDY', 'ANNA', 'AMOS', 'AVA']; // NP5 line 697
-  var QUEEN_ANT = { id: 'queen', queen: true, name: 'QUEEN', portrait: 'assets/brain-v3/queen-brain-portrait.webp?v=60', lvl: 1, ideas: 0 };
+  var QUEEN_ANT = { id: 'queen', queen: true, name: 'QUEEN', portrait: 'assets/brain-v3/queen-brain-portrait-v116.webp?v=116', lvl: 1, ideas: 0 }; // v116 (Chris, Dec 12): crown lowered 1/8 inch on screen (17 image px) so it sits ON Albert's head, not floating above it — same composite, crown pixels moved down by code, vacated area filled from bm_portraitAlbert (aligned background plate)
   var brainById = {}; // ant id -> roster record (name + portrait only now)
   var brainNameN = 0;
   function brainFor(a) {
@@ -6671,6 +6745,11 @@
     if (o.t != null) BR.t = o.t;
   };
   window.BASE_TEST._placed = placed; // v97: the LIVE placed array (BASE_ITEMS.placed is a copy via slice(), so the harness cannot push fake items through it)
+  window.BASE_TEST._ants = ANTS; // v116: the LIVE ants array (harness builds Chris's desk-assignment scenario, then removes it)
+  window.BASE_TEST._gens = GENS; // v116: the LIVE generations array (same scenario)
+  Object.defineProperty(window.BASE_TEST, '_qt', { get: function () { return QT; } }); // v116: the game clock (read-only, for the harness scenario)
+  window.BASE_TEST._newGen = function (bx, by) { genN++; var g = { id: genN, stage: 'nursery', phase: 'idle', kids: [], until: 0, growEnd: 0, bx: bx, by: by }; GENS.push(g); return g; }; // v116: harness scenario scaffolding
+  window.BASE_TEST._newKid = newKid; // v116: harness scenario scaffolding (real kid objects, removed after)
   window.BASE_TEST._fogMaskToCanvas = fogMaskToCanvas;
   window.BASE_TEST._countFogInHex = countFogInHex;
   window.BASE_TEST._fogDirty = function () { return fogDirty ? { i0: fogDirty.i0, i1: fogDirty.i1, j0: fogDirty.j0, j1: fogDirty.j1, cells: (fogDirty.i1 - fogDirty.i0 + 1) * (fogDirty.j1 - fogDirty.j0 + 1) } : null; };
