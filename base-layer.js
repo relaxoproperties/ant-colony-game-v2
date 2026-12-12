@@ -391,9 +391,9 @@
     for (var i = 0; i < obs.length; i++) if (segHitsBox(sx, sy, dx, dy, obs[i])) return true;
     return false;
   }
-  function routeAround(sx, sy, dx, dy) {
+  function routeAround(sx, sy, dx, dy) { return routeWithObstacles(sx, sy, dx, dy, avoidObstacles(sx, sy, dx, dy)); }
+  function routeWithObstacles(sx, sy, dx, dy, obs) {
     var direct = [{ x: dx, y: dy }];
-    var obs = avoidObstacles(sx, sy, dx, dy);
     var blocked = false, i, j;
     for (i = 0; i < obs.length; i++) if (segHitsBox(sx, sy, dx, dy, obs[i])) { blocked = true; break; }
     if (!blocked) return direct;
@@ -428,6 +428,121 @@
     return path.length ? path : direct;
   }
   if (typeof window !== 'undefined') window.BASE_ROUTE = routeAround; // cp6's bank journey routes around items too
+  // ---- v113 (Chris, Dec 12): ants walk AROUND upstairs objects too ----
+  // The ant mound, seeds and the seed money bank upstairs are obstacles,
+  // same visibility-graph routing as the underground items. Target
+  // exceptions: the mound HOLE is reached via the emerge spot just out of
+  // it (come around the mound to the hole, never cross the mound body);
+  // a SEED is approached to its edge; the BANK door/walk/hammer points are
+  // inside the bank box, so the bank is excluded for its own journeys
+  // (origin/target rule) while mound/seeds are still avoided. The locked
+  // checkpoint-5 squirrel scene is NOT routed (its path is approved art).
+  // Mound body measured from the surface art (plain-image dome x110-410,
+  // y460-720 mapped to world); the hole sits on its front-right face and
+  // the emerge spot is just outside the box, south-east.
+  var MOUND_BOX = { x0: 2774, x1: 2825, y0: 4981, y1: 5027, kind: 'mound' };
+  function moundBox() { // anchored to the hole (on the mound's front-right face) so the emerge spot is always outside the box
+    var h = (typeof SCOUT_HOLE_UP !== 'undefined' && SCOUT_HOLE_UP) ? SCOUT_HOLE_UP : null;
+    if (!h) return MOUND_BOX;
+    return { x0: h.x - 46.8, x1: h.x + 4.2, y0: h.y - 38.3, y1: h.y + 7.7, kind: 'mound' };
+  }
+  function upObstacles() {
+    var out = [moundBox()], i, g, sm;
+    if (typeof SCOUT_GIANTS !== 'undefined' && SCOUT_GIANTS) for (i = 0; i < SCOUT_GIANTS.length; i++) {
+      g = SCOUT_GIANTS[i];
+      if (g.gone) continue;
+      // Only seeds the player can see (fog lifted) or already found are
+      // obstacles — a scout does not detour around a seed still in fog.
+      var found = false;
+      if (typeof SUPPLY_SEEDS !== 'undefined' && SUPPLY_SEEDS) for (var j = 0; j < SUPPLY_SEEDS.length; j++) if (SUPPLY_SEEDS[j].id === g.id) found = true;
+      if (!found && typeof scoutFogAt === 'function' && scoutFogAt(g.x, g.y) > 128) continue;
+      out.push({ x0: g.x - 62 - AVOID_MARGIN, x1: g.x + 62 + AVOID_MARGIN, y0: g.y - 46 - AVOID_MARGIN, y1: g.y + 46 + AVOID_MARGIN, kind: 'seed', id: g.id, cx: g.x, cy: g.y });
+    }
+    if (typeof SCOUT_SMALL !== 'undefined' && SCOUT_SMALL) for (i = 0; i < SCOUT_SMALL.length; i++) {
+      sm = SCOUT_SMALL[i];
+      if (sm.taken) continue;
+      if (typeof scoutFogAt === 'function' && scoutFogAt(sm.x, sm.y) > 128) continue;
+      out.push({ x0: sm.x - 7 - AVOID_MARGIN, x1: sm.x + 7 + AVOID_MARGIN, y0: sm.y - 5 - AVOID_MARGIN, y1: sm.y + 5 + AVOID_MARGIN, kind: 'seed', cx: sm.x, cy: sm.y });
+    }
+    try {
+      var bk = (typeof window !== 'undefined' && ((window.cp6 && window.cp6.bank) || (window.cp5 && window.cp5.bank))) || null;
+      if (bk && (bk.built || bk.acorn) && bk.x > 0 && bk.y > 0)
+        out.push({ x0: bk.x - 57 - AVOID_MARGIN, x1: bk.x + 57 + AVOID_MARGIN, y0: bk.y - 47 - AVOID_MARGIN, y1: bk.y + 47 + AVOID_MARGIN, kind: 'bank', cx: bk.x, cy: bk.y });
+    } catch (e) {}
+    return out;
+  }
+  function boxEdgePoint(b, fx, fy) { // the point on box b's edge nearest the approach from (fx,fy), pushed a hair outside
+    var cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, dx = fx - cx, dy = fy - cy;
+    if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return { x: b.x1 + 1, y: cy };
+    var tx = Math.abs(dx) > 1e-6 ? ((b.x1 - b.x0) / 2 + 1) / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-6 ? ((b.y1 - b.y0) / 2 + 1) / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    return { x: cx + dx * t, y: cy + dy * t };
+  }
+  function routeUp(sx, sy, dx, dy, opts) {
+    opts = opts || {};
+    var obs = upObstacles(), pre = [], post = [], i, b;
+    var emerge = (typeof SCOUT_EMERGE_UP !== 'undefined' && SCOUT_EMERGE_UP) ? SCOUT_EMERGE_UP : null;
+    // Starting at the hole (inside the mound box): exit to the emerge spot
+    // first, then route — never straight across the mound body.
+    var mb = moundBox();
+    if (emerge && pointInBox(sx, sy, mb) && !pointInBox(dx, dy, mb)) {
+      pre.push({ x: emerge.x, y: emerge.y }); sx = emerge.x; sy = emerge.y;
+    }
+    // Heading for the hole (inside the mound box): route to the emerge
+    // spot, then the short final leg into the hole itself.
+    if (emerge && pointInBox(dx, dy, mb) && !pointInBox(sx, sy, mb)) {
+      post.push({ x: dx, y: dy }); dx = emerge.x; dy = emerge.y;
+    }
+    // Starting inside a seed (scout leaving the seed he parked on): step
+    // out to the edge toward the destination first.
+    for (i = 0; i < obs.length; i++) {
+      b = obs[i];
+      if (b.kind === 'seed' && pointInBox(sx, sy, b) && !pointInBox(dx, dy, b)) {
+        var ep = boxEdgePoint(b, dx, dy); pre.push(ep); sx = ep.x; sy = ep.y; break;
+      }
+    }
+    // Destination inside a seed: approach its edge. With stopAtEdge the
+    // edge IS the arrival (runner loading, scout fog target); otherwise
+    // the final short leg to the centre is appended (target exception).
+    for (i = 0; i < obs.length; i++) {
+      b = obs[i];
+      if (b.kind === 'seed' && pointInBox(dx, dy, b) && !pointInBox(sx, sy, b)) {
+        var ep2 = boxEdgePoint(b, sx, sy);
+        if (!opts.stopAtEdge) post.unshift({ x: dx, y: dy });
+        dx = ep2.x; dy = ep2.y; break;
+      }
+    }
+    var use = obs.filter(function (o) { return !pointInBox(sx, sy, o) && !pointInBox(dx, dy, o); }); // origin/target exclusion (bank door, own seed edge...)
+    var mid = (sx === dx && sy === dy) ? [] : routeWithObstacles(sx, sy, dx, dy, use);
+    var path = pre.concat(mid, post), out = [];
+    for (i = 0; i < path.length; i++) {
+      var p = path[i], q = out[out.length - 1];
+      if (!q || Math.hypot(p.x - q.x, p.y - q.y) > 0.01) out.push({ x: p.x, y: p.y });
+    }
+    return out.length ? out : [{ x: dx, y: dy }];
+  }
+  function routeUpLegs(sx, sy, pts) { // route each leg of a waypoint list around upstairs objects
+    var out = [], cx = sx, cy = sy;
+    for (var i = 0; i < pts.length; i++) {
+      var leg = routeUp(cx, cy, pts[i].x, pts[i].y);
+      for (var j = 0; j < leg.length; j++) {
+        var q = out[out.length - 1];
+        if (!q || Math.hypot(leg[j].x - q.x, leg[j].y - q.y) > 0.01) out.push(leg[j]);
+      }
+      cx = pts[i].x; cy = pts[i].y;
+    }
+    return out;
+  }
+  function segBlockedUp(sx, sy, dx, dy) {
+    var obs = upObstacles();
+    for (var i = 0; i < obs.length; i++) {
+      if (pointInBox(sx, sy, obs[i]) || pointInBox(dx, dy, obs[i])) continue;
+      if (segHitsBox(sx, sy, dx, dy, obs[i])) return true;
+    }
+    return false;
+  }
+  if (typeof window !== 'undefined') { window.BASE_ROUTE_UP = routeUp; window.BASE_ROUTE_UP_LEGS = routeUpLegs; } // cp6's upstairs journeys (queen to bank, accountant to door) route around mound/seeds/bank too
   function overlapsPlaced(cx, floorY, w, h) {
     var r = rectOf(cx, floorY, w, h);
     return placed.some(function (p) {
@@ -2816,10 +2931,14 @@
   }
   function scoutNearestFog(c, r, x, y) { // v1 nearestFog: the nearest still-fogged cell in the tile
     var q = scoutTileCells(c, r), t = q.t, best = null, bd = 1e18, i, j, px, py, dd;
+    var obs113 = upObstacles(); // v113: fog cells inside the mound/a revealed seed/the bank are not walk targets (he walks around those, and his clear radius lifts the fog around them) — otherwise he would loop at a seed's edge forever
     for (j = q.j0; j < q.j1; j++) for (i = q.i0; i < q.i1; i++) {
       if (SFM[j * SF_FW + i] <= SCOUT_FOG_CLEAR) continue;
       px = clamp(i * SCOUT_FC + SCOUT_FC / 2, t.x0 + SCOUT_TILE_MARGIN, t.x1 - SCOUT_TILE_MARGIN);
       py = clamp(j * SCOUT_FC + SCOUT_FC / 2, t.y0 + SCOUT_TILE_MARGIN, t.y1 - SCOUT_TILE_MARGIN);
+      var inObs = false;
+      for (var oi = 0; oi < obs113.length; oi++) if (pointInBox(px, py, obs113[oi])) { inObs = true; break; }
+      if (inObs) continue;
       dd = (px - x) * (px - x) + (py - y) * (py - y);
       if (dd < bd) { bd = dd; best = { x: px, y: py }; }
     }
@@ -2939,14 +3058,14 @@
     var S = a.scout, f = scoutChoices(S.x, S.y);
     if (!f.length) {
       S.state = 'toHole'; S.carry = false; S.target = null;
-      S.path = [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }, { x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y }];
+      S.path = routeUp(S.x, S.y, SCOUT_HOLE_UP.x, SCOUT_HOLE_UP.y); // v113: around the mound/seeds to the hole
       scoutScoutsHome = true;
       return;
     }
     var k = f[Math.floor(Math.random() * f.length)], parts = k.split(','), c = +parts[0], r = +parts[1];
     S.tile = [c, r]; S.tileDone = false; S.tiles.push(k);
     var t = scoutTileRect(c, r);
-    S.target = { x: t.cx, y: t.cy }; S.state = 'out';
+    S.target = { x: t.cx, y: t.cy }; S.upPath = null; S.state = 'out'; // v113: upPath routed on first step
   }
   function scoutLeadScouting(lead) { var S = lead && lead.scout; return !!(S && !scoutLeadFound(lead) && ['emerge', 'out', 'scouting'].indexOf(S.state) >= 0); } // cp4 albertScouting
   function scoutLeadFound(lead) { var S = lead && lead.scout; return !!(S && (S.carry || ['toHole', 'goneDown', 'down', 'rest', 'downOut'].indexOf(S.state) >= 0)); } // cp4 albertFound — a parked finder (carry=true, waiting) counts as found, so a second graduate goes solo while the lead waits for his tap
@@ -2963,7 +3082,7 @@
       var a = ANTS[i], S = a.scout;
       if (!a || a.job !== 'scout' || !S || S.state !== 'waiting' || S.found == null) continue;
       if (Math.hypot(S.x - w.x, S.y - w.y) > SCOUT_TAP_R) continue;
-      S.state = 'toHole'; S.path = [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }, { x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y }]; S.target = null;
+      S.state = 'toHole'; S.path = routeUp(S.x, S.y, SCOUT_HOLE_UP.x, SCOUT_HOLE_UP.y); S.target = null; // v113: off his seed to its edge, around mound/seeds, in at the hole
       scoutFinderHeld = false;
       return true;
     }
@@ -3041,15 +3160,22 @@
           if (S.state === 'toHole') break;
           continue;
         }
-        S.target = n; S.state = 'scouting';
+        S.target = n; S.upPath = null; S.state = 'scouting'; // v113
       }
-      var dx = S.target.x - S.x, dy = S.target.y - S.y, dd = Math.hypot(dx, dy);
+      // v113: walk the routed path around the mound/seeds/bank to the
+      // target (stopAtEdge: a fog point inside an object is reached at
+      // its edge — the clear radius does the rest). Fog clearing, tile
+      // choice and seed rules are unchanged.
+      if (!S.upPath) S.upPath = routeUp(S.x, S.y, S.target.x, S.target.y, { stopAtEdge: true });
+      var wp = S.upPath[0] || S.target;
+      if (segBlockedUp(S.x, S.y, wp.x, wp.y)) { S.upPath = routeUp(S.x, S.y, S.target.x, S.target.y, { stopAtEdge: true }); wp = S.upPath[0] || S.target; } // v113: a seed revealed by clearing fog mid-walk — re-route around it
+      var dx = wp.x - S.x, dy = wp.y - S.y, dd = Math.hypot(dx, dy);
       if (dd > 1e-6) S.dir = Math.atan2(dy, dx);
       var st = Math.min(left, dd);
       S.x += dx / (dd || 1) * st; S.y += dy / (dd || 1) * st; left -= st;
       S.wf += st / (KSTEP * K_SIDE_AD * KW);
       if (S.tile) scoutClearFogIn(S.x, S.y, SCOUT_R, S.tile[0], S.tile[1]);
-      if (st >= dd - 1e-6) S.target = null;
+      if (st >= dd - 1e-6) { S.upPath.shift(); if (!S.upPath.length) { S.target = null; S.upPath = null; } }
     }
   }
   // ---- followers / solo (cp4) ----
@@ -3058,6 +3184,7 @@
     var lead = SCOUT_LEAD, f = a.follow;
     if (!lead || !lead.scout || !f) return;
     var target = { x: lead.scout.x + f.off.dx, y: lead.scout.y + f.off.dy };
+    if (segBlockedUp(f.x, f.y, target.x, target.y)) target = routeUp(f.x, f.y, target.x, target.y, { stopAtEdge: true })[0] || target; // v113: around the mound/seeds/bank, not through them
     if (f.state === 'wait' && scoutLeadScouting(lead)) f.state = 'toAlbert';
     f.alpha = clamp((f.alpha || 0) + dt / 0.4, 0, 1);
     var dx = target.x - f.x, dy = target.y - f.y, d = Math.hypot(dx, dy);
@@ -3244,25 +3371,31 @@
     supplyToSeed(a);
   }
   function supplyWanderPoint() { // v108: a random point on the home surface tile (the mound's tile — the supply route's tile), where a chainless ant walks about with no purpose
-    var t = scoutTileRect(0, 0), m = 60;
-    return {
-      x: t.x0 + m + Math.random() * Math.max(1, (t.x1 - t.x0) - 2 * m),
-      y: t.y0 + m + Math.random() * Math.max(1, (t.y1 - t.y0) - 2 * m)
-    };
+    var t = scoutTileRect(0, 0), m = 60, p = null, obs = upObstacles();
+    for (var tries = 0; tries < 12; tries++) {
+      p = {
+        x: t.x0 + m + Math.random() * Math.max(1, (t.x1 - t.x0) - 2 * m),
+        y: t.y0 + m + Math.random() * Math.max(1, (t.y1 - t.y0) - 2 * m)
+      };
+      var inside = false;
+      for (var i = 0; i < obs.length; i++) if (pointInBox(p.x, p.y, obs[i])) { inside = true; break; } // v113: not inside the mound/a seed/the bank
+      if (!inside) break;
+    }
+    return p;
   }
   function supplyToWander(a) { // v108 (Chris, Dec 11): no supply chain — walk about his tile outside with no purpose until a new seed is discovered, then resume the new chain
     var S = a.supply; if (!S) return;
     S.seedId = null; S.carrying = false;
     if (a.hidden) { // already upstairs (his seed ran out while he stood on it) — wander from here
       S.state = 'wander';
-      S.path = [supplyWanderPoint()];
+      var wp0 = supplyWanderPoint(); S.path = routeUp(S.x, S.y, wp0.x, wp0.y); // v113: around mound/seeds/bank
       return;
     }
     S.state = 'toWanderHole';
     walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
       a.state = 'out'; a.hidden = true; // upstairs now — drawn by drawUpScout, never underground
       S.x = SCOUT_HOLE_UP.x; S.y = SCOUT_HOLE_UP.y; S.alpha = 0;
-      S.path = [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }, supplyWanderPoint()];
+      var wp1 = supplyWanderPoint(); S.path = routeUp(S.x, S.y, wp1.x, wp1.y); // v113: out at the emerge spot, around the mound
       S.state = 'wander';
     });
   }
@@ -3273,7 +3406,7 @@
     if (!seed || seed.piecesLeft <= 0) { S.seedId = null; supplyToWander(a); return; } // his seed is gone — walk outside until a new one is found
     if (a.hidden) { // already upstairs (wandering, or standing on a depleted seed) — walk straight to the new seed, no underground leg
       S.state = 'toSeed';
-      S.path = [{ x: seed.x, y: seed.y }];
+      S.path = routeUp(S.x, S.y, seed.x, seed.y, { stopAtEdge: true }); // v113: around mound/other seeds, load at this seed's edge
       S.alpha = 1;
       return;
     }
@@ -3281,14 +3414,14 @@
     walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
       a.state = 'out'; a.hidden = true; // upstairs now — drawn by drawUpScout, never underground
       S.x = SCOUT_HOLE_UP.x; S.y = SCOUT_HOLE_UP.y; S.alpha = 0;
-      S.path = [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }, { x: seed.x, y: seed.y }];
+      S.path = routeUp(S.x, S.y, seed.x, seed.y, { stopAtEdge: true }); // v113: out at the emerge spot, around the mound, load at the seed's edge
       S.state = 'toSeed';
     });
   }
   function supplyToRoom(a) { // walk back to the hole with his piece, then down to a room with space
     var S = a.supply; if (!S) return;
     S.state = 'toHoleUp';
-    S.path = [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }, { x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y }];
+    S.path = routeUp(S.x, S.y, SCOUT_HOLE_UP.x, SCOUT_HOLE_UP.y); // v113: around mound/seeds, in at the hole
   }
   function stepSupplyAnt(a, dt) { // one supply ant's round trip, stepped from stepTrade
     var S = a.supply; if (!S) return;
@@ -3302,7 +3435,7 @@
     }
     if (S.state === 'wander') { // v108: no supply chain — walking his tile outside with no purpose; a new seed pulls him back (recordSeedFound -> supplyToSeed)
       if (S.seedId) { supplyToSeed(a); return; } // assigned while wandering (backup — recordSeedFound calls supplyToSeed directly)
-      scoutWalkSimple(S, dt, AD_SPEED, function () { S.path = [supplyWanderPoint()]; });
+      scoutWalkSimple(S, dt, AD_SPEED, function () { var wp2 = supplyWanderPoint(); S.path = routeUp(S.x, S.y, wp2.x, wp2.y); }); // v113
       S.alpha = clamp(S.alpha + dt / 0.4, 0, 1);
       return;
     }
@@ -3693,7 +3826,7 @@
     walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
       a.state = 'gone'; a.hidden = true; // upstairs now — never drawn underground while guarding
       a.guard = { x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y, alpha: 0, wf: 0, dir: 0, rev: false, path: [], wait: GUARD_GONE_S };
-      a.guard.path = guardRoute(a, false);
+      a.guard.path = routeUpLegs(a.guard.x, a.guard.y, guardRoute(a, false)); // v113: out around the mound to the patrol route
     });
   }
   function stepSoldierUp(a, dt) { // v1 cp4 stepSoldiersUp: fade in, then walk the arc back and forth at GUARD_SPEED
@@ -3703,7 +3836,7 @@
     g.alpha = clamp(g.alpha + dt / GUARD_FADE_S, 0, 1);
     var left = GUARD_SPEED * dt, n = 0;
     while (left > 1e-9 && n++ < 8) {
-      if (!g.path.length) { g.rev = !g.rev; g.path = guardRoute(a, g.rev); }
+      if (!g.path.length) { g.rev = !g.rev; g.path = routeUpLegs(g.x, g.y, guardRoute(a, g.rev)); } // v113: patrol legs around mound/seeds/bank
       var p = g.path[0], dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy);
       if (d > 1e-6) g.dir = Math.atan2(dy, dx);
       var st = Math.min(left, d);
@@ -5089,6 +5222,7 @@
     _priceForCount: priceForCount, // v112: price ladder by copy count (read-only, for the harness)
     _isBuildable: isBuildable, _tradeGateOpen: tradeGateOpen, // v112: build-order gating (read-only, for the harness)
     _routeAround: routeAround, _segBlocked: segBlocked, // v112: walk-around routing (read-only, for the harness)
+    _routeUp: routeUp, _upObstacles: upObstacles, _segBlockedUp: segBlockedUp, get _moundBox() { return moundBox(); }, // v113: upstairs walk-around (read-only, for the harness)
     _easelSpec: function () { return { chalk: { w: itemById('easelchalk').w, h: itemById('easelchalk').w * 413 / 300, loopW: 300 * KS_CHALK_S, loopH: 413 * KS_CHALK_S }, map: { w: itemById('easelmap').w, h: itemById('easelmap').w * 343 / 300, loopW: 300 * KS_MAP_S, loopH: 343 * KS_MAP_S } }; }, // v112: placed easel size vs animation size
     _menuDrag: function () { return menuDrag ? { id: menuDrag.id, dragging: menuDrag.dragging, roomView: !!menuDrag.roomView } : null; }, // v107: the menu-card drag state (read-only, for the harness)
     _nearestClearedCell: nearestClearedCell, // v107: the whole-hexagon snap target for a room drag (read-only, for the harness)
