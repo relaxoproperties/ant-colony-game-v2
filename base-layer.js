@@ -323,7 +323,7 @@
       return rectsOverlap(r, rectOf(p.cx, p.floorY, p.w, ph));
     });
   }
-  function hexOccupied(cell, forId) { // v108 (Chris, Dec 9): a cleared hexagon is OCCUPIED when a placed item's box touches it — a room needs a whole EMPTY hexagon, so an occupied one is not available. v110: a weeder's auto-plot also claims its hexagon, except the Garden itself may be built there (the plot then fades, Chris Dec 11).
+  function hexOccupied(cell, forId) { // v108/v110: a Weeder auto-plot needs a cleared hexagon with no item box touching it and no other plot. (Room placement uses roomHexOccupied below — Chris's Dec 12 rule is different.)
     for (var i = 0; i < placed.length; i++) {
       var p = placed[i], im = IMGS[p.id];
       var ph = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
@@ -331,6 +331,15 @@
     }
     if (forId !== 'garden' && typeof WEED_PLOTS !== 'undefined' && WEED_PLOTS) {
       for (var j = 0; j < WEED_PLOTS.length; j++) if (WEED_PLOTS[j].cellK === cell.k && !WEED_PLOTS[j].fading) return true;
+    }
+    return false;
+  }
+  function roomHexOccupied(cell) { // v111 (Chris, Dec 12): ONLY a hexagon already holding a room is unavailable for another room. Items built nearby, or slightly overlapping into the hexagon, never block room placement.
+    for (var i = 0; i < placed.length; i++) {
+      var p = placed[i];
+      if (!isRoomItem(p.id)) continue;
+      var it = itemById(p.id), cy = p.floorY - (it ? itemH(it) : p.w * 0.8) / 2;
+      if (Math.hypot(p.cx - cell.x, cy - cell.y) < HEXW / 2) return true;
     }
     return false;
   }
@@ -2049,20 +2058,16 @@
   // his desk until the next thing is built — when the globe is built he
   // leaves the desk for it (the desk frees for the next kid).
   var TRAIN_S = 8; // v1 CYCLE1.TRAIN_S — the training stall at every trade item
-  // v93 (Chris, Dec 6): the time an ant spends at a step ESCALATES — the
-  // first use is a quick demo at the base time, the second use takes 1 min,
-  // the third 2 min, the fourth 3 min, the fifth 4 min, and so on (+1 min
-  // each time — v100, Chris Dec 6: "do the 10 or 15 seconds and then go to
-  // one minute and then two minutes and then three minutes and then four
-  // minutes", so the game starts out faster; v96 had the 2nd use at 2 min).
-  // The escalation is INDEPENDENT per item: each trade (miner/scout/soldier),
-  // each park piece (slide/swingset/spinningcircle/teetertotter) and the
-  // school desk has its own count, so the first miner is 8s AND the first
-  // scout is 8s, the second miner is 1 min AND the second scout is 1 min.
+  // v93/v111 (Chris, Dec 6 + Dec 12): the time an ant spends at a step
+  // ESCALATES per item instance, at a faster pace: first use is the quick
+  // base time, then 30 s, 45 s, 1 min, 1.5 min, 2 min, 2.5 min, and
+  // +30 s each step after that. The escalation is INDEPENDENT per item:
+  // each trade item, each park piece and each school desk has its own
+  // count, and a newly built item starts fresh at its base time.
   // The EGG does NOT escalate (Chris: "The egg should not change. We had
   // the eggs good") and the grow (1.2s) does not escalate either — it is a
   // 1.2s transition, not a step the ant "does".
-  function escalatedDur(baseS, count) { return count === 0 ? baseS : 60 * count; }
+  function escalatedDur(baseS, count) { return count === 0 ? baseS : count === 1 ? 30 : count === 2 ? 45 : 60 + (count - 3) * 30; }
   var TRAIN_COUNT = { miner: 0, scout: 0, soldier: 0, weeder: 0, accountant: 0, runner: 0 }; // trainings so far, per trade (v110: checkpoint 7 jobs)
   var RIDE_COUNT = {}; // rides so far, per park piece id (slide/swingset/spinningcircle/teetertotter)
   var STUDY_COUNT = { desk: 0 }; // school stages so far (one desk type; the kids study together)
@@ -3027,7 +3032,9 @@
         ctx.restore();
       }
     }
-    for (var sj = 0; sj < ANTS.length; sj++) { // v101: the supply chain ants, walking the surface between the mound hole and their seed (drawn like the scouts, grown-ant size)
+    var fc = sfFogCanvas(now); // v1 drawUp: the fog over the map (NP5 fog of war)
+    if (fc) { ctx.save(); ctx.globalAlpha = SCOUT_FOG_ALPHA; ctx.imageSmoothingEnabled = true; ctx.drawImage(fc, 0, 0, SF_FW * SCOUT_FC, SF_FH * SCOUT_FC); ctx.restore(); }
+    for (var sj = 0; sj < ANTS.length; sj++) { // v111 (Chris, Dec 12): runners draw AFTER the surface fog, so a Runner upstairs is visible wandering his tile even before any Scout has cleared the fog / found a seed
       var sa2 = ANTS[sj];
       if (sa2.job !== 'runner' || !sa2.supply || !sa2.hidden) continue;
       var SP = sa2.supply;
@@ -3039,8 +3046,6 @@
       ctx.restore();
       if (SP.carrying) { ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.ellipse(SP.x, SP.y - 12, 2.2, 1.5, 0.4, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); } // the mini piece he carries, over his head like the scout's carried seed
     }
-    var fc = sfFogCanvas(now); // v1 drawUp: the fog over the map (NP5 fog of war)
-    if (fc) { ctx.save(); ctx.globalAlpha = SCOUT_FOG_ALPHA; ctx.imageSmoothingEnabled = true; ctx.drawImage(fc, 0, 0, SF_FW * SCOUT_FC, SF_FH * SCOUT_FC); ctx.restore(); }
   }
   // ---- v101: THE BIG REDESIGN — the supply chain (Chris, Dec 6) ----
   // When the scout finds a seed, the player builds a STORAGE ROOM (cube
@@ -4496,10 +4501,10 @@
     var it = itemById(carryId);
     if (!it) return false;
     var h = itemH(it);
-    if (isRoomItem(carryId)) { // v110: a room fills one available hexagon exactly (Garden may replace a weeder plot)
-      var cy = ghost.floorY - h / 2, cell = null;
-      for (var i = 0; i < HEX_GRID.length; i++) if (Math.hypot(HEX_GRID[i].x - ghost.cx, HEX_GRID[i].y - cy) < 1) cell = HEX_GRID[i];
-      return !!cell && !!clearedCells[cell.k] && !hexOccupied(cell, carryId) && !overlapsPlaced(ghost.cx, ghost.floorY, it.w, h);
+    if (isRoomItem(carryId)) { // v111: a room fills one cleared hexagon exactly; only a hexagon already holding a room blocks it (item overhang never does)
+      var cy = ghost.floorY - h / 2, cell = ghost.cellK ? hexCellByKey(ghost.cellK) : null;
+      if (!cell || Math.hypot(cell.x - ghost.cx, cell.y - cy) >= 1) return false;
+      return !!clearedCells[cell.k] && !roomHexOccupied(cell);
     }
     // CHECKPOINT 4: the ghost must touch a CLEARED hexagon — the entrance,
     // or any hexagon the miner has cleared (more cleared hexagons = more room).
@@ -4531,34 +4536,42 @@
     }
     return best;
   }
-  function nearestAvailableCell(x, y, forId) { // v108 (Chris, Dec 9): the nearest CLEARED hexagon with nothing built on it — a room builds into a GREEN (available) hexagon only, so the snap skips occupied ones. v110: Garden may snap onto a weeder plot (it fades when built).
+  function nearestAvailableCell(x, y, forId) { // v111 (Chris, Dec 12): the nearest CLEARED hexagon with no room already on it — items overlapping into it do not block a room.
     var best = null, bd = Infinity;
     for (var i = 0; i < HEX_GRID.length; i++) {
       var cell = HEX_GRID[i];
-      if (!clearedCells[cell.k] || hexOccupied(cell, forId)) continue;
+      if (!clearedCells[cell.k] || roomHexOccupied(cell)) continue;
       var d = (cell.x - x) * (cell.x - x) + (cell.y - y) * (cell.y - y);
       if (d < bd) { bd = d; best = cell; }
     }
     return best;
   }
+  function snapGhostToCell(id, cell) {
+    if (!ghost || !cell) return false;
+    var it = itemById(id), h = it ? itemH(it) : 0;
+    ghost.cx = cell.x;
+    ghost.floorY = cell.y + h / 2; // the room box is CENTRED on the whole hexagon
+    ghost.cellK = cell.k;
+    return true;
+  }
   function positionGhostFor(id, e) {
     if (!ghost) return;
     var w = toWorld(e);
     if (isRoomItem(id)) {
-      // Snap to the nearest AVAILABLE hexagon — cleared AND empty (v108:
-      // a room builds into a GREEN hexagon only, so the snap skips occupied
-      // ones) — but only when the finger is near one (1.5 hex widths); far
-      // away, over fog, the ghost follows the finger raw (red, invalid)
-      // instead of jumping to a distant hex.
-      var cell = nearestAvailableCell(w.x, w.y, id);
+      // Snap only to the actual CLEARED hexagon under/near the finger
+      // (green when available, red when it already holds a room). Far
+      // away over fog the ghost follows the finger raw with NO hexagon
+      // outline, so a shifted outline can never look like another
+      // hexagon's ceiling (v111).
+      var cell = nearestClearedCell(w.x, w.y);
       if (cell && Math.hypot(cell.x - w.x, cell.y - w.y) <= HEXW * 1.5) {
-        var it = itemById(id), h = it ? itemH(it) : 0;
-        ghost.cx = cell.x;
-        ghost.floorY = cell.y + h / 2; // the room box is CENTRED on the whole hexagon (its picture is shaped to fit it; the pile draws at the centre)
+        snapGhostToCell(id, cell);
         return;
       }
+      ghost.cx = w.x; ghost.floorY = w.y; ghost.cellK = null;
+      return;
     }
-    ghost.cx = w.x; ghost.floorY = w.y;
+    ghost.cx = w.x; ghost.floorY = w.y; ghost.cellK = null;
   }
   function readView() {
     try { return { spp: spp, lookX: lookX, lookY: lookY }; } catch (e) { return null; }
@@ -4664,9 +4677,12 @@
     if (!isVisible(id)) return; // the bed gate: hidden items cannot be built
     if (typeof state !== 'undefined' && state !== 'underground' && state !== 'menu') return; // only downstairs
     hideBubble();
-    // No hexagon picker any more: the item is carried straight into the one entrance hexagon.
     mode = 'carrying'; carryId = id; moveFrom = null;
-    ghost = { cx: ENTRANCE.x, floorY: ENTRANCE.y };
+    ghost = { cx: ENTRANCE.x, floorY: ENTRANCE.y, cellK: null };
+    if (isRoomItem(id)) { // v111: start centred on a real cleared hexagon, never offset like a ceiling outline
+      var cell = nearestAvailableCell(ENTRANCE.x, ENTRANCE.y, id) || nearestClearedCell(ENTRANCE.x, ENTRANCE.y);
+      if (cell) snapGhostToCell(id, cell);
+    }
     setPlacingUI(); renderMenu();
   }
   function startMove(uid) {
@@ -4685,7 +4701,12 @@
     // while she is off the bed and resumes when she settles back on it.
     hideBubble();
     mode = 'carrying'; carryId = p.id; // the TYPE being carried (multiples: the copy itself is in moveFrom)
-    ghost = { cx: p.cx, floorY: p.floorY };
+    ghost = { cx: p.cx, floorY: p.floorY, cellK: null };
+    if (isRoomItem(p.id)) {
+      var it = itemById(p.id), cy = p.floorY - (it ? itemH(it) : p.w * 0.8) / 2;
+      var cell = nearestClearedCell(p.cx, cy);
+      if (cell && Math.hypot(cell.x - p.cx, cell.y - cy) <= HEXW * 1.5) snapGhostToCell(p.id, cell);
+    }
     setPlacingUI(); renderMenu();
   }
   function cancelPlacing() {
@@ -4712,15 +4733,15 @@
         // CHECKPOINT 4: the outline follows the CLEARED hexagons — the
         // entrance, plus every hexagon the miner has cleared (more cleared
         // hexagons = more room to build). Green OUTLINE only, never a fill.
-        // v108 (Chris, Dec 9): while carrying a ROOM, an occupied hexagon
-        // (items already built on it) is RED — not available — and only an
-        // EMPTY cleared hexagon is GREEN. A room builds into a green hexagon
-        // only. Regular items keep the all-green outline (they only need to
-        // touch a cleared hexagon).
+        // v111 (Chris, Dec 12): while carrying a ROOM, only a cleared
+        // hexagon already holding a room is RED. Every other cleared
+        // hexagon is GREEN, even if items overlap into it. Outlines are
+        // drawn only on actual cleared hexagons — never a ceiling outline.
+        // Regular items keep the all-green outline.
         ctx.save();
         HEX_GRID.forEach(function (cell) {
           if (!clearedCells[cell.k]) return;
-          var occupied = isRoomItem(carryId) && hexOccupied(cell, carryId);
+          var occupied = isRoomItem(carryId) && roomHexOccupied(cell);
           ctx.beginPath(); hexPath(cell.x, cell.y, HEXW); ctx.closePath();
           ctx.lineWidth = 2; ctx.strokeStyle = occupied ? 'rgba(255,70,50,.9)' : 'rgba(150,255,140,.75)'; ctx.stroke();
         });
@@ -4772,12 +4793,14 @@
           ctx.drawImage(im, ghost.cx - it.w / 2, ghost.floorY - h, it.w, h);
           ctx.globalAlpha = 1;
           if (isRoomItem(carryId)) {
-            // v108 (Chris, Dec 9): the room preview is HEXAGON-shaped, not
-            // a red square — the hexagon the room will fill, green when it
-            // can go there, red when it cannot. The hex centre is the ghost
-            // box centre (the room snaps so floorY = hex centre + h/2).
-            ctx.beginPath(); hexPath(ghost.cx, ghost.floorY - h / 2, HEXW); ctx.closePath();
-            ctx.lineWidth = 3; ctx.strokeStyle = ok ? 'rgba(150,255,140,.95)' : 'rgba(255,70,50,.95)'; ctx.stroke();
+            // v111: draw the preview hexagon only when snapped to an
+            // actual cleared hexagon, exactly on that hexagon. No snapped
+            // hexagon = no outline (never a ceiling-like shifted outline).
+            var cell = ghost.cellK ? hexCellByKey(ghost.cellK) : null;
+            if (cell && clearedCells[cell.k]) {
+              ctx.beginPath(); hexPath(cell.x, cell.y, HEXW); ctx.closePath();
+              ctx.lineWidth = 3; ctx.strokeStyle = ok ? 'rgba(150,255,140,.95)' : 'rgba(255,70,50,.95)'; ctx.stroke();
+            }
           } else {
             ctx.fillStyle = ok ? 'rgba(255,255,255,.38)' : 'rgba(255,60,40,.42)';
             ctx.fillRect(ghost.cx - it.w / 2, ghost.floorY - h, it.w, h);
@@ -4814,6 +4837,10 @@
       if (it.id === 'garden') ensureGarden(newPlaced);
       else if (!moved) fadePlotsTouchedBy(newPlaced); // v110: building on a weeder plot fades it and moves the weeder // v39: no `used` flag — a park piece / desk is occupied while a kid is on it (slotTaken / toSchool) and FREED when he leaves; a waiting kid takes a freed one (Chris's capacity rule). The v32 "used forever" rule is gone. v97: uses = times this ITEM INSTANCE has been used (the escalation and first-use showcase are per instance, not per type — a newly-built item starts fresh at the base time). v101: pieces = seed pieces stored (storage room only, 0-100; 0 for every other item, never read).
       queenFree = true; // the QN system takes over from here; checkpoint 1 is done
+      if (mode === 'carrying' && carryId === id) { // v111: a successful place ends carrying immediately, so placement outlines/ghost can never stick on screen
+        mode = 'idle'; carryId = null; ghost = null; moveFrom = null;
+        setPlacingUI();
+      }
       // v100: placing an item does NOT reset the brain timer — it pauses
       // while she walks to build and resumes when she settles back on the bed.
       renderMenu();
@@ -4937,12 +4964,15 @@
     _nextPrice: nextPrice, // v106: the next-copy price of any item (read-only, for the harness)
     _menuDrag: function () { return menuDrag ? { id: menuDrag.id, dragging: menuDrag.dragging, roomView: !!menuDrag.roomView } : null; }, // v107: the menu-card drag state (read-only, for the harness)
     _nearestClearedCell: nearestClearedCell, // v107: the whole-hexagon snap target for a room drag (read-only, for the harness)
-    _nearestAvailableCell: nearestAvailableCell, // v108: the room snap target — the nearest cleared hexagon with nothing built on it (a room builds into a GREEN hexagon only)
-    _hexOccupied: function (k) { var c = hexCellByKey(k); return c ? hexOccupied(c) : false; }, // v108: a cleared hexagon is occupied when a placed item's box touches it (read-only, for the harness)
-    _hexAvailable: function (k, forId) { var c = hexCellByKey(k); return !!c && !!clearedCells[k] && !hexOccupied(c, forId); }, // v108: a cleared hexagon is available (GREEN) when nothing is built on it (read-only, for the harness)
+    _nearestAvailableCell: nearestAvailableCell, // v111: nearest cleared hexagon with no room already on it
+    _hexOccupied: function (k) { var c = hexCellByKey(k); return c ? hexOccupied(c) : false; }, // Weeder-plot occupancy (item box touching), retained for plot claiming
+    _roomHexOccupied: function (k) { var c = hexCellByKey(k); return c ? roomHexOccupied(c) : false; }, // v111: room-placement occupancy — only an existing room blocks
+    _hexAvailable: function (k, forId) { var c = hexCellByKey(k); return !!c && !!clearedCells[k] && !roomHexOccupied(c); }, // v111: GREEN room hexagon = cleared + no room already there
     _ghostShape: function () { if (!ghost || !carryId) return null; return isRoomItem(carryId) ? 'hex' : 'rect'; }, // v108: the carried ghost's shape — a room previews as a HEXAGON, other items as a rectangle (read-only, for the harness)
+    _ghostOK: ghostOK, // v111: current ghost validity (read-only, for the harness)
+    _escalatedDur: escalatedDur, // v111: activity escalation sequence (read-only, for the harness)
     _fitClearedHexes: fitClearedHexes, // v107: the room-drag zoom-out framing (read-only, for the harness)
-    _dragGhost: function () { return ghost ? { cx: ghost.cx, floorY: ghost.floorY } : null; }, // v107: the carried ghost (read-only, for the harness)
+    _dragGhost: function () { return ghost ? { cx: ghost.cx, floorY: ghost.floorY, cellK: ghost.cellK || null } : null; }, // v111: carried ghost + snapped cleared hexagon (read-only, for the harness)
     _pileSpec: supplyPileSpec, // v108: the seed pile's growth spec for a piece count {n, s, f} (read-only, for the harness)
     _setSeedPieces: function (id, n) { var s = supplySeedById(id); if (!s) return false; s.piecesLeft = n; return true; }, // v108: set a supply seed's pieces left (for the harness depletion test)
     _depleteSupplySeed: function (id) { var s = supplySeedById(id); if (!s) return false; depleteSupplySeed(s); return true; }, // v108: deplete a supply seed (its giant disappears from the map)
