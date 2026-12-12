@@ -103,7 +103,7 @@ const BASE_NAMES={under:'underground-map-hd.jpg?v=37',underFog:'underground-fog-
 // still wait for the pictures before first render, as before.
 const SKIP_OPENING=/[?&](checkpoint|start)=/.test(location.search);
 let videoStarted=false,artSettled=false;
-function startVideo(){if(videoStarted||videoDone)return;videoStarted=true;vLastAt=performance.now();vLastT=-1;video.play().catch(()=>videoEnd('play-rejected'))}
+function startVideo(){tryIntroPlay('start/tap')} // v130: a rejected play() is retried, never skips the bird
 // HOTFIX-FLYIN (1): the 29 MP basement JPEG + grid used to start loading/decoding in the gate's .then, i.e. at the same
 // moment the landing could begin. It now starts only once the landing has finished (awaitClaim; dig start as a backup),
 // is decoded before use, and the descent waits for it (up to BASE_WAIT_S, then the old 'entered' fallback).
@@ -116,7 +116,7 @@ function loadBasement(){if(basementStarted)return basementPromise;basementStarte
 const blankArt=()=>{const c=document.createElement('canvas');c.width=c.height=1;return c};
 const loadOne=(key,name,retry=1)=>new Promise(ok=>{const im=new Image;im.onload=()=>{art[key]=im;const done=()=>{ok()};if(im.decode){const t0=performance.now();im.decode().then(()=>{if(key==='map')olog('map-hd decode() '+Math.round(performance.now()-t0)+' ms');done()},done)}else done()};im.onerror=()=>{olog('opening image failed '+name+(retry?' (retrying)':' (carrying on without it)'));if(retry)setTimeout(()=>loadOne(key,name,0).then(ok),800);else{art[key]=blankArt();ok()}};im.src='assets/'+name+(retry?'':'?retry=1')});
 const loads=Object.entries(names).map(([key,name])=>loadOne(key,name));
-loads.push(fetch('assets/landing-path.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(d=>{landingPath=d.frames}).catch(e=>{olog('landing-path.json failed ('+e.message+'): queen shown landed');landingPath=Array.from({length:126},()=>[0,0])}));
+loads.push(Promise.race([fetch('assets/landing-path.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(d=>{landingPath=d.frames}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),5000))]).catch(e=>{olog('landing-path.json failed ('+e.message+'): queen shown landed');if(!landingPath.length)landingPath=Array.from({length:126},()=>[0,0])})); // v130: a hung landing-path fetch can no longer hang the fallback landing
 // HOTFIX-FLYIN option B (1): map-hd.jpg (56 MP) is decode()d on load and drawn once here, on the main canvas that is still
 // hidden under the opaque video, so its first-draw cost (0.8-1.2 s headless, more on a phone) is paid before the flight.
 function warmMap(){if(!(art.map&&art.map.width>1))return;const t0=performance.now(),d=view.d;ctx.save();ctx.setTransform(d,0,0,d,0,0);ctx.translate(view.x,view.y);ctx.scale(view.s,view.s);applyWorld();ctx.drawImage(art.map,0,0,WORLD.w,WORLD.h);ctx.restore();olog('map-hd first draw under the video '+Math.round(performance.now()-t0)+' ms')}
@@ -197,42 +197,71 @@ function begin(next){
   if(next==='entered'){/* v120: pan stays 0 upstairs too — the ascent pan stops at the upstairs framing, no return leg */queenTarget.style.display='none';menu.classList.remove('open')}
   syncFloors();
 }
-// BV3 (Tester I7): stall fallback. If the bird film stops advancing for ~3 s (or errors / is aborted / play() is refused),
-// the opening goes on to the landing exactly as if the film had ended. videoDone guards it so it runs only once.
-let videoDone=false,videoWhy='',vLastT=-1,vLastAt=performance.now();const VIDEO_STALL_MS=3000,VIDEO_NODATA_MS=8000,T0V=performance.now();
-function videoEnd(why){if(videoDone||!videoStarted)return; /* v124: a stall/error before playback starts must not skip the film */ videoDone=true;videoWhy=why;clearInterval(vWatch);if(why!=='ended')try{video.pause()}catch(e){}if(state==='intro'&&artSettled)begin('landing') /* else the pictures-settled handler above begins the landing */}
+// v130 (Chris Dec 12, v129 playtest: "the beginning of the game
+// glitched out. There was no bird."): harden the opening against every
+// no-bird failure mode WITHOUT bringing back the loading screen and
+// without touching any asset. Diagnosis of the v124 logic: (a) the film
+// was revealed at 2 s REGARDLESS of playback, so a slow/stalled start
+// showed the feeder with no bird; (b) a rejected play() called
+// videoEnd('play-rejected') and skipped straight to the landing — no
+// bird at all; (c) transient 'stalled'/'abort'/'error' events also
+// called videoEnd and skipped the film; (d) a stall after reveal left a
+// frozen feeder for up to 3 s before skipping. v130 rules:
+//  - The film is revealed ONLY while playback is actually advancing
+//    (currentTime >= 0.08 s, not paused) — never on a timer.
+//  - play() is attempted on first frames (canplay/loadeddata) or at the
+//    2.5 s cap, retried at 1.2 s, and a tap retries it any time. A
+//    rejection is logged and retried, never fatal.
+//  - At 3.2 s with still no advancing bird, a failed/empty load
+//    (error, networkState 3, or readyState 0) is reloaded once
+//    (same bird-intro.mp4 bytes; a ?retry= query only bypasses a bad
+//    partial cache entry) and played again; an actively loading film
+//    is NOT reset, just retried. 'stalled'/'waiting' are not fatal.
+//  - If the bird still has not flown by 5.5 s, the opening falls back
+//    cleanly to the landing (film removed, never a feeder without a
+//    bird, no close/reopen needed).
+//  - After reveal, if frames stop advancing for 1.2 s the film is
+//    hidden (plain screen, no frozen feeder) and play is retried; if
+//    advancing resumes it is shown again; if nothing advances for
+//    3.5 s it falls back to the landing as above.
+// Normal startup is unchanged in feel: ready immediately, play on
+// first frames, feeder appears already flying within a frame or two.
+let videoDone=false,videoWhy='',vLastT=-1,vLastAt=performance.now();const VIDEO_STALL_MS=3500,T0V=performance.now();
+let introRevealed=false,introAdvanced=false,introPlayTries=0,introReloads=0,introStallEpisode=false,introBootAt=performance.now(),introPresentedAt=0,introPresentedSeen=false;
+const INTRO_REVEAL_T=0.08,INTRO_RETRY_MS=1200,INTRO_PLAY_CAP_MS=2500,INTRO_RELOAD_MS=3200,INTRO_NO_BIRD_FALLBACK_MS=5500,INTRO_STALL_HIDE_MS=1200,INTRO_STALL_FALLBACK_MS=3500;
+function introReveal(){if(introRevealed||videoDone)return;introRevealed=true;video.classList.add('live');olog('intro revealed t='+(+video.currentTime||0).toFixed(2))}
+function introHide(why){if(!introRevealed)return;introRevealed=false;video.classList.remove('live');olog('intro hidden ('+why+') t='+(+video.currentTime||0).toFixed(2))}
+function tryIntroPlay(reason){if(videoDone||state!=='intro'||SKIP_OPENING)return;videoStarted=true;introPlayTries++;let p;try{p=video.play()}catch(e){olog('video play threw '+reason+' '+(e&&e.name||e));return}if(p&&p.catch)p.catch(e=>olog('video play rejected '+reason+' '+(e&&e.name||e)+' (will retry)'))}
+function reloadIntro(reason){if(videoDone||introReloads>=2)return false;introReloads++;introHide('reload');introAdvanced=false;introStallEpisode=false;vLastT=-1;vLastAt=performance.now();try{if(reason==='error')video.src='assets/bird-intro.mp4?retry='+introReloads;video.load()}catch(e){olog('video reload threw '+(e&&e.name||e))}olog('video reload '+introReloads+' ('+reason+')');setTimeout(()=>tryIntroPlay('reload'),50);return true}
+function videoEnd(why){if(videoDone||state!=='intro')return;videoDone=true;videoWhy=why;clearInterval(vWatch);olog('video end '+why+' t='+(+video.currentTime||0).toFixed(2));
+ if(why!=='ended'){introHide(why);video.classList.add('hidden');try{video.style.display='none';video.pause()}catch(e){}} // fallback: remove the film at once, never fade a feeder without a bird
+ if(artSettled)begin('landing');else{olog('video done; landing waits for opening pictures');
+  setTimeout(()=>{if(state!=='intro'||artSettled)return;Object.keys(names).forEach(k=>{if(!art[k])art[k]=blankArt()});if(!landingPath.length)landingPath=Array.from({length:126},()=>[0,0]);artSettled=true;olog('opening pictures wait capped at 2.5 s; landing begins, pictures keep loading');begin('landing')},2500)}} // v130: even a hung picture load cannot hang the landing; real pictures replace placeholders when they arrive
 video.addEventListener('ended',()=>videoEnd('ended'));
 ['stalled','abort','waiting','playing','pause','loadeddata','canplaythrough','error'].forEach(t=>video.addEventListener(t,()=>olog('video '+t+' t='+(+video.currentTime||0).toFixed(2))));   // debug log only
 // ?debug=1: hidden state / event timeline for a real phone (nothing is added without the flag).
 const DBG=/[?&]debug=1\b/.test(location.search);let dbgEl=null,dbgAt=0;
 function dbgTick(now){if(now-dbgAt<250)return;dbgAt=now;if(!dbgEl){dbgEl=document.createElement('pre');dbgEl.id='openDebug';dbgEl.style.cssText='position:fixed;left:4px;right:4px;bottom:4px;max-height:46%;overflow:auto;margin:0;padding:6px;font:10px/1.25 ui-monospace,Menlo,monospace;color:#cfe;background:rgba(0,0,0,.72);z-index:99;pointer-events:auto;white-space:pre-wrap;border-radius:6px';document.body.appendChild(dbgEl)}
  const v=video;dbgEl.textContent='stage '+state+'  ready '+ready+'  videoWhy '+(videoWhy||'-')+'\nvideo t '+(+v.currentTime||0).toFixed(2)+'/'+(+v.duration||0).toFixed(2)+'  rs '+v.readyState+'  ns '+v.networkState+'  paused '+v.paused+'  opacity '+getComputedStyle(v).opacity+'\nflight frames '+LAND.seen.size+'/126 in '+LAND.n+' paints  stalls absorbed '+Math.round(landLag)+' ms  dpr '+devicePixelRatio+'  css '+innerWidth+'x'+innerHeight+'  canvas '+canvas.width+'x'+canvas.height+'  fly '+queenFly.width+'x'+queenFly.height+'\nbasement '+basementReady+(BASE_LOG.length?' '+BASE_LOG.join(', '):'')+'\n'+OPEN_LOG.slice().reverse().join('\n')}
-['error','stalled','abort'].forEach(t=>video.addEventListener(t,()=>{if(!video.ended)videoEnd(t)}));
-const vWatch=setInterval(()=>{if(!videoStarted)return;if(videoDone||state!=='intro')return clearInterval(vWatch);const now=performance.now(),ct=video.currentTime;
- if(ct!==vLastT){vLastT=ct;vLastAt=now;return}
+// v130: transient media events are recovery triggers, never fatal.
+video.addEventListener('error',()=>{if(videoDone||state!=='intro')return;if(!introAdvanced)reloadIntro('error');else tryIntroPlay('error-retry')});
+video.addEventListener('abort',()=>{if(videoDone||state!=='intro')return;if(!introAdvanced&&(video.error||video.networkState===3))reloadIntro('abort');else tryIntroPlay('abort-retry')});
+if(video.requestVideoFrameCallback){const presented=()=>{introPresentedSeen=true;introPresentedAt=performance.now();if(!videoDone&&state==='intro')try{video.requestVideoFrameCallback(presented)}catch(e){}};try{video.requestVideoFrameCallback(presented)}catch(e){}}
+const vWatch=setInterval(()=>{if(videoDone||state!=='intro'||SKIP_OPENING)return clearInterval(vWatch);const now=performance.now(),ct=+video.currentTime||0;
  if(video.ended)return videoEnd('ended');
- if(video.readyState>=2?now-vLastAt>=VIDEO_STALL_MS:now-T0V>=VIDEO_NODATA_MS)videoEnd(video.readyState>=2?'stall':'nodata')},250);   // no frame data at all: 8 s grace for a slow first load (FLAGGED)
-// Muted inline autoplay on iPhone; if its power policy blocks autoplay, a touch resumes
-// the same opening, without adding text, a tutorial, or an alternate route.
-video.addEventListener('pointerdown',()=>{startVideo()}); // v124: a tap resumes the film if autoplay was refused, as before v122
-// v124: begin right away. The render loop runs from the start (the
-// intro draws nothing on the canvas; the film is on top), and the film
-// plays the moment its first frames are ready — no download gate, no
-// progress bar, nothing to stall. The 2.5 s cap means play() is called
-// even if the browser has not signalled readiness; playback then begins
-// as soon as data arrives, exactly like the pre-v122 autoplay.
-if(!SKIP_OPENING){ready=true;let revealed=false;const reveal=()=>{if(revealed)return;revealed=true;video.classList.add('live')};
- // Frozen-bird protection (Chris, Dec 12): occasionally the feeder
- // showed with the bird not flying, frozen, and he had to reopen the
- // game. The film therefore stays hidden (plain screen) until playback
- // is ACTUALLY advancing; if it has not started within 1.2 s, play is
- // retried once; at 2 s the film is shown regardless, so the hold can
- // never become a long wait. No progress bar, nothing to stall.
- const go=()=>{startVideo();const t0=performance.now();let retried=false;const iv=setInterval(()=>{const dt=performance.now()-t0;
-   if(video.currentTime>=0.08&&!video.paused){clearInterval(iv);reveal()}
-   else if(dt>=2000){clearInterval(iv);reveal()}
-   else if(dt>=1200&&!retried){retried=true;video.play().catch(()=>{})}},100)};
- if(video.readyState>=2)go();else{video.addEventListener('canplay',go,{once:true});video.addEventListener('loadeddata',go,{once:true});setTimeout(go,2500)}}
+ const presentedStale=introPresentedSeen&&introAdvanced&&now-introPresentedAt>=INTRO_STALL_HIDE_MS;
+ if(ct>vLastT+0.001&&!presentedStale){vLastT=ct;vLastAt=now;introStallEpisode=false;if(ct>=INTRO_REVEAL_T&&!video.paused){introAdvanced=true;introReveal()}return}
+ if(!introAdvanced){if(now-introBootAt>=INTRO_NO_BIRD_FALLBACK_MS)videoEnd('no-bird-fallback');return}
+ const stillMs=now-Math.max(vLastAt,introPresentedSeen?introPresentedAt:0);
+ if(stillMs>=INTRO_STALL_FALLBACK_MS)return videoEnd('stall-fallback');
+ if(stillMs>=INTRO_STALL_HIDE_MS&&!introStallEpisode){introStallEpisode=true;introHide('stall');tryIntroPlay('stall-retry')}},100);
+video.addEventListener('pointerdown',()=>{startVideo()}); // a tap retries the film if autoplay was refused
+// Begin right away: ready immediately, play on first frames, 2.5 s cap.
+if(!SKIP_OPENING){ready=true;introBootAt=performance.now();let goDone=false;
+ const go=()=>{if(goDone||videoDone)return;goDone=true;tryIntroPlay('first-frames')};
+ if(video.readyState>=2)go();else{video.addEventListener('canplay',go,{once:true});video.addEventListener('loadeddata',go,{once:true});setTimeout(go,INTRO_PLAY_CAP_MS)}
+ setTimeout(()=>{if(!introAdvanced&&!videoDone)tryIntroPlay('retry-1.2s')},INTRO_RETRY_MS);
+ setTimeout(()=>{if(introAdvanced||videoDone)return;if(video.error||video.networkState===3||video.readyState===0)reloadIntro(video.error?'error':'no-data');else tryIntroPlay('retry-3.2s')},INTRO_RELOAD_MS)}
 function cameraBounds(){   // BASE: no camera lock underground — the player pans/zooms freely like upstairs.
  // v121: the vertical bound allows one floor-pan (114 phone px) beyond
  // the world edge, so a floor change that lands past the bound is not
@@ -480,7 +509,7 @@ goUp.addEventListener('click',e=>{e.preventDefault();if((state==='underground'||
 // Read-only diagnostics for verification; no visible debug UI and no autoplay shortcuts.
 window.openingDemo={get openLog(){return OPEN_LOG.slice()},get land(){return {f0:LAND.f0,n:LAND.n,seen:LAND.seen.size,lag:landLag,trace:LAND.trace}},traceLanding(){LAND.trace=[]},get basementReady(){return basementReady},get loadingGate(){return {opened:ready,settled:artSettled?1:0,total:1,capMs:2500,skipOpening:SKIP_OPENING,videoStarted}},get stage(){return state},get videoWhy(){return videoWhy},get queen(){return {...queen}},get tile(){return TILE},get spp(){return spp},get lookX(){return lookX},get lookY(){return lookY},HEX,CEILING_HEX,FLOOR_HEX,HORIZON_Y,BUILT_CEILINGS,horizonPath,CHAMBER,ROOM_COMPOSE,COMPOSE_X,APPEAR,QUEEN_DOWN_W,QUEEN_DOWN_BOB,VIDEO_FADE_SECONDS,LANDING_FPS,LANDING_SECONDS,FLOOR_REVEAL_SECONDS,get revealProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get panProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get floorT(){return floorT},get dip(){return {startLookY:floorLookYStart,world:floorDipWorld,phonePx:floorDipWorld*spp*view.s}},get menuPan(){return pan},BC,APPEAR,QUEEN_UNDER_W,get view(){return {...view}},get hexCss(){return HEX.w*spp*view.s},get spiralCss(){const c=worldToCanvas(BC.SPIRAL_W.x,BC.SPIRAL_W.y);return {x:view.x+c.x*view.s,y:view.y+(c.y-pan)*view.s}},get queenDrawn(){return {...queen,w:QUEEN_UNDER_W,emerge:emergeT0?clamp((performance.now()-emergeT0)/1000/BC.EMERGE_SECONDS):0}},INITIAL,MAP_RECT,MIN_SPP,MAX_SPP,worldToCanvas,plainToCanvas,setView(v){spp=v.spp??spp;lookX=v.lookX??lookX;lookY=v.lookY??lookY;cameraBounds();positionTarget()},jump(next){begin(next)},seek(seconds){started=performance.now()-seconds*1000;floorT=seconds*1000;floorLast=performance.now()}};
 </script>
-<script src="base-layer.js?v=129"></script>
+<script src="base-layer.js?v=130"></script>
 <script src="cp5/cp5-data.js?v=75"></script>
 <script src="cp5/cp5.js?v=75"></script>
 <script src="cp6/cp6.js?v=95"></script>
