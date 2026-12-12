@@ -5783,6 +5783,37 @@
   // scrolled into view (exposed to the harness via menu101.autoShow).
   var lastVisibleIds = [];
   var lastAutoShowId = null;
+  // v122 (Chris, Dec 12): bring a newly-appearing item's BUILD button into
+  // view by scrolling ONLY the cards row sideways and the tray vertically —
+  // never scrollIntoView. scrollIntoView scrolls every scrollable ancestor
+  // INCLUDING the page, and on iPhone Safari that carried the whole scene
+  // up when the build menu came up ("It pushes the screen up... just go on
+  // top of the screen"). The menu is a pure overlay now: opening/closing it
+  // cannot move the scene (fixed shell in index.html + this).
+  function scrollBuildIntoView(el) {
+    try {
+      if (!el || !el.getBoundingClientRect) return;
+      var row = null, node = el;
+      while (node && node !== tray) {
+        if (node.className && (' ' + node.className + ' ').indexOf(' bl-cards ') >= 0) { row = node; break; }
+        node = node.parentNode;
+      }
+      var er = el.getBoundingClientRect();
+      if (row && row.getBoundingClientRect && row.clientWidth) {
+        var rr = row.getBoundingClientRect();
+        row.scrollLeft = Math.max(0, (row.scrollLeft || 0) + (er.left - rr.left) - (row.clientWidth - er.width) / 2);
+        er = el.getBoundingClientRect();
+      }
+      var scroller = null;
+      try { scroller = document.getElementById('trayScroll'); } catch (e0) { scroller = null; }
+      if (!scroller) scroller = tray.parentNode || tray;
+      if (scroller && scroller.getBoundingClientRect) {
+        var sr = scroller.getBoundingClientRect();
+        if (er.top < sr.top + 44) scroller.scrollTop = Math.max(0, (scroller.scrollTop || 0) + (er.top - (sr.top + 44)));
+        else if (er.bottom > sr.bottom) scroller.scrollTop = (scroller.scrollTop || 0) + (er.bottom - sr.bottom);
+      }
+    } catch (e) {}
+  }
   var lastRenderedTab = null; // v103: the tab the menu last rendered — a tab switch resets the tray scroll (see renderMenu)
   function renderMenu() {
     if (!tray) return;
@@ -5886,7 +5917,7 @@
       if (activeTab !== 'soother' || autoShowId === 'desk') {
         try {
           var showTarget = tray.querySelector('[data-build="' + autoShowId + '"]');
-          if (showTarget && typeof showTarget.scrollIntoView === 'function') showTarget.scrollIntoView({ block: 'nearest' });
+          if (showTarget) scrollBuildIntoView(showTarget);
         } catch (e) {}
       }
     }
