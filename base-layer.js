@@ -368,8 +368,11 @@
   // The winding tunnel shaft + hole baked into underground-map-hd.jpg is a
   // vertical elevator to the next floor, not flat dirt. Measured from the
   // shipped background (world coords = image coords): the light winding
-  // shaft runs x~2792-2844, y~4785-4992, ending at the dark hole
-  // (~2820,4978; BC.HOLE_W). Rules: (1) no item box may overlap this
+  // shaft runs y~4785-4992, ending at the dark hole
+  // (~2820,4978; BC.HOLE_W). v129 (Chris, Dec 12): he redrew the
+  // elevator's width in red either side of the hole/shaft base —
+  // ~32 world units wide (x 2802-2834), narrower than v128's 56.
+  // Rules: (1) no item box may overlap this
   // footprint and no room may be built on a hexagon the footprint passes
   // through; (2) depth — an ant whose feet are above the shaft base
   // (ELEVATOR_BASE_Y) is BEHIND it and is occluded by the shaft, an ant
@@ -377,8 +380,8 @@
   // not a wall, so ants may still walk behind/in front of it; entering
   // the tunnel through the hole works as before (he passes behind the
   // shaft face into the hole).
-  var ELEVATOR_BOX = { x0: 2788, x1: 2844, y0: 4780, y1: 4992 };
-  var ELEVATOR_POLY = [[2800, 4778], [2830, 4778], [2840, 4824], [2824, 4864], [2842, 4904], [2828, 4944], [2844, 4968], [2844, 4992], [2788, 4992], [2788, 4966], [2804, 4938], [2790, 4898], [2806, 4858], [2792, 4818]];
+  var ELEVATOR_BOX = { x0: 2802, x1: 2834, y0: 4780, y1: 4992 };
+  var ELEVATOR_POLY = [[2808, 4778], [2825, 4778], [2831, 4824], [2821, 4864], [2832, 4904], [2824, 4944], [2833, 4968], [2833, 4992], [2801, 4992], [2801, 4966], [2810, 4938], [2802, 4898], [2811, 4858], [2803, 4818]];
   var ELEVATOR_BASE_Y = 4992; // the shaft's foot / hole bottom: feet above = behind, below = in front
   function rectOverlapsElevator(cx, floorY, w, h) { return rectsOverlap(rectOf(cx, floorY, w, h), ELEVATOR_BOX); }
   function elevatorBehind(x, y) { return y < ELEVATOR_BASE_Y && x > ELEVATOR_BOX.x0 - 24 && x < ELEVATOR_BOX.x1 + 24; }
@@ -5723,12 +5726,7 @@
     setPlacingUI(); renderMenu();
   }
 
-  window.BASE_ITEMS = {
-    drawElevator: drawElevatorShaft, // v128: index.html redraws the shaft between the behind/front ant layers (queen included)
-    draw: function (phase) { // v128: 'back' = items + ants behind the entrance elevator; 'front' = ants in front + ghost/clouds; no phase = everything in depth order (harness)
-      if (typeof ctx === 'undefined') return;
-      var drawBack = phase !== 'front', drawFront = phase !== 'back';
-      if (drawBack) {
+  function drawPlacementOutlines() { // v129 (Chris, Dec 12): placement hexagon outlines draw in the FRONT phase, AFTER the entrance-elevator shaft redraw, so the green/red hex goes complete through the shaft — no missing piece on top. Ant depth vs the shaft is unchanged.
       // CHECKPOINT 2: the one entrance hexagon, green OUTLINE only while
       // placing or moving (v34, Chris: the green fill inside it was a haze
       // that hid the dirt — the hexagon is now an exposed clear patch, so
@@ -5752,6 +5750,14 @@
         });
         ctx.restore();
       }
+  }
+
+  window.BASE_ITEMS = {
+    drawElevator: drawElevatorShaft, // v128: index.html redraws the shaft between the behind/front ant layers (queen included)
+    draw: function (phase) { // v128: 'back' = items + ants behind the entrance elevator; 'front' = ants in front + ghost/clouds; no phase = everything in depth order (harness)
+      if (typeof ctx === 'undefined') return;
+      var drawBack = phase !== 'front', drawFront = phase !== 'back';
+      if (drawBack) {
       drawWeedPlots(); // v110: auto-plots + growing vegetation on their hexagons
       placed.forEach(function (p) {
         // v34: a hatching basket draws v1's cracking-egg timeline, not the plain basket.
@@ -5793,6 +5799,7 @@
       } // end drawBack
       if (!phase) drawElevatorShaft();
       if (drawFront) {
+      drawPlacementOutlines(); // v129: after the shaft redraw — outline complete through the elevator
       ANTS.slice().sort(function (a, b) { return antDrawY(a) - antDrawY(b); }).forEach(function (a) { if (!elevatorBehind(antDrawX(a), antDrawY(a))) drawKid(a); });
       // CHECKPOINT 2: the carried ghost — white while it can be set down, red when it cannot.
       if (mode === 'carrying' && ghost && carryId) {
