@@ -364,6 +364,59 @@
   }
   function rectOf(cx, floorY, w, h) { return { x0: cx - w / 2, x1: cx + w / 2, y0: floorY - h, y1: floorY }; }
   function rectsOverlap(a, b) { return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0; }
+  // ---- v128 (Chris, Dec 12): THE ENTRANCE ELEVATOR ----
+  // The winding tunnel shaft + hole baked into underground-map-hd.jpg is a
+  // vertical elevator to the next floor, not flat dirt. Measured from the
+  // shipped background (world coords = image coords): the light winding
+  // shaft runs x~2792-2844, y~4785-4992, ending at the dark hole
+  // (~2820,4978; BC.HOLE_W). Rules: (1) no item box may overlap this
+  // footprint and no room may be built on a hexagon the footprint passes
+  // through; (2) depth — an ant whose feet are above the shaft base
+  // (ELEVATOR_BASE_Y) is BEHIND it and is occluded by the shaft, an ant
+  // below the base is IN FRONT. Routing is unchanged: the shaft is depth,
+  // not a wall, so ants may still walk behind/in front of it; entering
+  // the tunnel through the hole works as before (he passes behind the
+  // shaft face into the hole).
+  var ELEVATOR_BOX = { x0: 2788, x1: 2844, y0: 4780, y1: 4992 };
+  var ELEVATOR_POLY = [[2800, 4778], [2830, 4778], [2840, 4824], [2824, 4864], [2842, 4904], [2828, 4944], [2844, 4968], [2844, 4992], [2788, 4992], [2788, 4966], [2804, 4938], [2790, 4898], [2806, 4858], [2792, 4818]];
+  var ELEVATOR_BASE_Y = 4992; // the shaft's foot / hole bottom: feet above = behind, below = in front
+  function rectOverlapsElevator(cx, floorY, w, h) { return rectsOverlap(rectOf(cx, floorY, w, h), ELEVATOR_BOX); }
+  function elevatorBehind(x, y) { return y < ELEVATOR_BASE_Y && x > ELEVATOR_BOX.x0 - 24 && x < ELEVATOR_BOX.x1 + 24; }
+  function antDrawY(a) { // the y an underground ant is actually drawn at (scout delivery legs draw at S.under)
+    if (a.job === 'scout' && a.scout && a.scout.under && (a.scout.state === 'down' || a.scout.state === 'rest' || a.scout.state === 'downOut')) return a.scout.under.y;
+    return a.y;
+  }
+  function antDrawX(a) {
+    if (a.job === 'scout' && a.scout && a.scout.under && (a.scout.state === 'down' || a.scout.state === 'rest' || a.scout.state === 'downOut')) return a.scout.under.x;
+    return a.x;
+  }
+  function drawElevatorShaft() { // redraw the baked shaft (dirt + fog exactly as the background layers left it) over the ants behind it
+    if (typeof ctx === 'undefined') return;
+    ctx.save();
+    ctx.beginPath();
+    ELEVATOR_POLY.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
+    ctx.closePath(); ctx.clip();
+    if (typeof art !== 'undefined' && art.under && art.under.complete && art.under.naturalWidth) ctx.drawImage(art.under, 0, 0, WORLD.w, WORLD.h);
+    if (typeof window !== 'undefined' && window.BASE_FOG) window.BASE_FOG.draw();
+    ctx.restore();
+  }
+  // Upstairs end of the same elevator: the mound. Measured from map-hd.jpg:
+  // dome x~2755-2865, y~4965-5035, hole on its front face. Same depth rule
+  // with the mound's foot as the base line; ants emerging/entering at the
+  // hole itself always draw in front (they are IN the doorway).
+  var MOUND_DEPTH_POLY = [[2762, 4986], [2792, 4966], [2840, 4966], [2866, 4992], [2862, 5028], [2828, 5040], [2780, 5038], [2756, 5018]];
+  var MOUND_BASE_Y = 5028;
+  function moundBehind(x, y) { return y < MOUND_BASE_Y && x > 2740 && x < 2882; }
+  function drawMoundDepth(withFog) { // redraw the baked mound over the ants behind it (map + optional surface fog, clipped)
+    if (typeof ctx === 'undefined') return;
+    ctx.save();
+    ctx.beginPath();
+    MOUND_DEPTH_POLY.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
+    ctx.closePath(); ctx.clip();
+    if (typeof art !== 'undefined' && art.map && art.map.complete && art.map.naturalWidth) ctx.drawImage(art.map, 0, 0, WORLD.w, WORLD.h);
+    if (withFog && sfOn) { var fc = sfFogCanvas(performance.now()); if (fc) { ctx.globalAlpha = SCOUT_FOG_ALPHA; ctx.imageSmoothingEnabled = true; ctx.drawImage(fc, 0, 0, SF_FW * SCOUT_FC, SF_FH * SCOUT_FC); } }
+    ctx.restore();
+  }
   // ---- v112/v115/v125 (Chris, Dec 12): ants walk AROUND items/objects ----
   // Visibility-graph routing over item/object boxes expanded by the
   // walker's BODY footprint (Minkowski sum), not just his feet point.
@@ -676,8 +729,11 @@
     }
     return false;
   }
-  function roomHexOccupied(cell) { // v127 (Chris, Dec 12, correcting v111): RED/not buildable when the hexagon already holds a room OR has items placed directly on it. GREEN/buildable when cleared with no direct items, even if neighbouring items slightly overhang its edge.
-    return roomHexHasRoom(cell) || roomHexDirectItems(cell);
+  function roomHexElevator(cell) { // v128 (Chris, Dec 12): RED when the entrance-elevator shaft/hole footprint passes through this hexagon — no room is built on top of the elevator. The shaft crosses the entrance hexagon and the two above it, so all three are red.
+    return rectTouchesHex((ELEVATOR_BOX.x0 + ELEVATOR_BOX.x1) / 2, ELEVATOR_BOX.y1, ELEVATOR_BOX.x1 - ELEVATOR_BOX.x0, ELEVATOR_BOX.y1 - ELEVATOR_BOX.y0, cell.x, cell.y);
+  }
+  function roomHexOccupied(cell) { // v127 (Chris, Dec 12, correcting v111): RED/not buildable when the hexagon already holds a room OR has items placed directly on it. GREEN/buildable when cleared with no direct items, even if neighbouring items slightly overhang its edge. v128: the entrance elevator's hexagon(s) are RED too.
+    return roomHexHasRoom(cell) || roomHexDirectItems(cell) || roomHexElevator(cell);
   }
   function placedItemAt(wx, wy) {
     for (var i = placed.length - 1; i >= 0; i--) {
@@ -827,9 +883,11 @@
     }
   }
   // Called from drawUnderground (index.html) once per frame while she is free.
-  function queenFrame(now) {
+  function queenFrame(now, phase) { // v128: phase 'back'/'front' = entrance-elevator depth layer (index.html); no phase = draw her + bubbles as before
     stepFrame(now);
-    drawQueen(now);
+    var behind = elevatorBehind(queen.x, queen.y);
+    if (!phase || (phase === 'back' && behind) || (phase === 'front' && !behind)) drawQueen(now);
+    if (phase === 'back') return; // bubbles draw with the front layer, on top
     drawBrainBubble(now);
     drawRoomTimerBubbles(now);
     drawBasketBubbles(now);
@@ -2645,22 +2703,21 @@
   var RIDE_COUNT = {}; // rides so far, per park piece id (slide/swingset/spinningcircle/teetertotter)
   var STUDY_COUNT = { desk: 0 }; // school stages so far (one desk type; the kids study together)
   var MINER_SPEED = (40 * 69 * 0.175 / 26.1) / 3; // v1's live scoutSpeed (SCOUT_WALK) / 3 = ~6.17 world/s — slow, 3x slower than a scout
-  // v46 (Chris, Nov 17): the miner discovers a hexagon the way the scout
-  // discovers a tile — GRADUALLY revealing the fog — but 10x SLOWER. The
-  // fixed 10 s dig + instant clear is GONE. He digs at the edge (plain-work
-  // animation + rocks flying) for the whole discovery, and the fog clears
-  // progressively from his dig point across the hexagon until it is fully
-  // discovered. Only then does it become buildable and does he pick the
-  // next frontier hexagon. The discovery must be PRETTY SLOW to look cool.
-  // The 10x rate, derived from v1 (simulated, Nov 17): the scout clears one
-  // surface tile (311.67 x 526.53) in ~235.2 s — greedy nearest-fog walk at
-  // SCOUT_WALK 18.5 world/s, clear radius SCOUT_R ~55, 4251 world units of
-  // walking. 10x slower = 2352 s per hexagon (39.2 min). A hexagon is
-  // 13.5x smaller than a tile, so this is deliberately very slow — the fog
-  // visibly recedes over minutes while he digs, and the base grows over
-  // hours. (If Chris wants it faster, this one number is the dial.)
-  var MINE_DISCOVER_S = 2352; // seconds to fully discover ONE hexagon (10x the scout's ~235 s per tile)
-  var FIRST_MINE_S = 120; // v48 (Chris, Nov 18): the FIRST hexagon the miner discovers takes only 2 minutes — so Chris can see a hexagon finish in one test session. Every hexagon after that takes the full MINE_DISCOVER_S.
+  // v46 (Chris, Nov 17): the miner discovers a hexagon GRADUALLY — the fog
+  // clears progressively as he digs/walks through it, never all at once.
+  // v128 (Chris, Dec 12): miners work as a TEAM (see the miner section).
+  // The old solo duration was 2352 s (39.2 min, 10x a scout tile); Chris's
+  // team rule replaces it: 45 min solo, minus 5 min per extra miner on the
+  // team, down to 5 min for a full team of nine. Digging stays slow by
+  // design; rushing miners is how a skilled player clears a large area.
+  var TEAM_MAX = 9; // v128 (Chris, Dec 12): a miner team and a scout team each hold at most nine; the tenth starts a new team
+  var MINE_DISCOVER_S = 2700; // v128: solo team dig time per hexagon — 45 minutes (was 2352 s before Chris's team rule)
+  var MINE_TEAM_STEP_S = 300; // v128: each extra miner on the team takes 5 minutes off the dig
+  function minerTeamDur(size) { // v128: 1->45, 2->40, 3->35, 4->30, 5->25, 6->20, 7->15, 8->10, 9->5 minutes
+    size = Math.max(1, Math.min(TEAM_MAX, size || 1));
+    return MINE_DISCOVER_S - MINE_TEAM_STEP_S * (size - 1);
+  }
+  var FIRST_MINE_S = 120; // v48 (Chris, Nov 18): the FIRST hexagon takes only 2 minutes. v128: the same fast clear applies whenever a new miner joins a team (that team's current hexagon) and to a new team's first hexagon.
   var minedCount = 0; // v48: how many hexagons the miner has fully cleared (0 = the next dig is the first one, 120 s)
   // v49 (Chris, Nov 18): the miner WALKS through the hexagon, carving a
   // path like the scout — the fog clears WHERE HE GOES (v1's nearestFog +
@@ -2671,7 +2728,7 @@
   // walks to clear one hexagon — measured by simulation (greedy nearest-fog
   // walk, clear radius 20: 528-637 world depending on entry edge, mean ~580).
   // His dig speed is PATH/duration, so a hexagon takes ~its duration
-  // (120 s first, 2352 s after). MINE_FOG_CLEAR is v1's FOG_CLEAR (a
+  // (120 s first/fast-join, team duration after). MINE_FOG_CLEAR is v1's FOG_CLEAR (a
   // fog-mask cell counts as fogged while above it).
   var MINE_CLEAR_R = 20;
   var MINE_FOG_CLEAR = 24;
@@ -2951,24 +3008,25 @@
     else if (tr.trade === 'accountant') startAccountant(a); // v110: chalkboard graduate
     else if (tr.trade === 'runner') startSupply(a); // v110: treadmill graduate runs the supply chain
   }
-  // ---- the miner's job (Chris, Nov 17) ----
-  // After training he mines the brown rock fog ONE hexagon at a time, SLOW.
-  // He picks a hexagon AT RANDOM among the frontier — the fogged cells
-  // touching the exposed area — walks to its EDGE, digs (120 s for the
-  // first hexagon, MINE_DISCOVER_S = 2352 s after that — v48), and the
-  // hexagon is discovered progressively until it is fully discovered, then
-  // it joins the exposed area (BASE_FOG.clearHex) and he picks the next
-  // one. When no frontier hexagon is left (all 23 cleared) he idles.
+  // ---- the miner's job (Chris, Nov 17; TEAMS v128, Dec 12) ----
+  // After training he joins the miner TEAM (see MINER TEAMS below). The
+  // team mines the brown rock fog ONE frontier hexagon at a time, SLOW —
+  // a hexagon touching the exposed area, picked at random — walks to its
+  // EDGE, digs together (120 s first/fast-join; then 45 min solo minus
+  // 5 min per extra miner), and the hexagon is discovered progressively
+  // until it joins the exposed area (BASE_FOG.clearHex) and the team
+  // moves together to the next one. No frontier left (all 23 cleared) =
+  // the team idles.
   // v45 (Chris): he digs from the EDGE, never the centre. He stops the
   // moment he TOUCHES the edge — the point where the straight line from the
   // hexagon's centre to where he is coming from crosses the boundary — and
   // the digging animation begins there. (The old code walked him to the
   // hexagon's centre.)
-  // v46 (Chris): the discovery is 10x SLOWER than the scout's tile
-  // discovery (MINE_DISCOVER_S = 2352 s per hexagon after the first) —
-  // the digging animation + rocks flying play the WHOLE time, and the fog
-  // is revealed gradually, not all at once. v48: the FIRST hexagon takes
-  // only 120 s (FIRST_MINE_S), so Chris can see one finish in a test session.
+  // v46 (Chris): the discovery is SLOW — the digging animation + rocks
+  // flying play the WHOLE time, and the fog is revealed gradually, not all
+  // at once. v48: the FIRST hexagon takes only 120 s (FIRST_MINE_S).
+  // v128: solo is now 45 min (MINE_DISCOVER_S = 2700; was 2352 s), minus
+  // 5 min per extra miner on the team.
   // v49 (Chris, Nov 18): he WALKS through the hexagon, carving a path like
   // the scout — he targets the nearest fogged spot inside the hexagon,
   // walks to it, and the rock fog clears in a radius around him as he moves
@@ -3016,13 +3074,14 @@
     }
     return n;
   }
-  function nearestFogHex(cell, x, y) {
+  function nearestFogHex(cell, x, y, team, slot) {
     // The nearest still-fogged fog-mask cell centre inside hexagon cell
     // (v1's nearestFog). Returns null when the hexagon's interior is fully
-    // revealed — that is the dig's completion, not a timer. v125: fog
-    // cells inside an item's body clearance are not dig targets (an item
-    // may overlap into the hexagon being dug; he digs around it and his
-    // clear radius lifts the fog behind it).
+    // revealed. v125: fog cells inside an item's body clearance are not
+    // dig targets (an item may overlap into the hexagon being dug; he digs
+    // around it and his clear radius lifts the fog behind it). v128: with
+    // a team+slot, only fog in that miner's sector band counts, so the
+    // team spreads across the hexagon instead of stacking on one spot.
     var obs125 = antObstacles(1);
     var R = HEXW / 2 + FOG_FEATHER, f2 = FOG_FEATHER / 2;
     var i0 = Math.max(0, Math.floor((cell.x - R) / FOG_FC)), i1 = Math.min(FOG_FW - 1, Math.ceil((cell.x + R) / FOG_FC));
@@ -3037,40 +3096,199 @@
         var inObs125 = false;
         for (var oi125 = 0; oi125 < obs125.length; oi125++) if (pointInBox(px, py, obs125[oi125])) { inObs125 = true; break; }
         if (inObs125) continue;
+        if (team && !minerSectorContains(team, slot, px, py)) continue; // v128: his own sector band
         dd = (px - x) * (px - x) + (py - y) * (py - y);
         if (dd < bd) { bd = dd; best = { x: px, y: py }; }
       }
     }
     return best;
   }
-  function startMining(a) {
-    var cell = pickFrontierCell();
-    if (!cell) { a.state = 'idle'; return; }
-    var edge = hexEdgePoint(cell.x, cell.y, HEXW, a.x, a.y);
-    a.mine = { cell: cell, phase: 'walk', edge: edge };
-    a.spd = MINER_SPEED;
-    walkAnt(a, edge, function () {
-      a.spd = null;
-      a.state = 'dig'; a.mine.phase = 'dig'; a.mine.digT0 = QT;
-      a.mine.dur = (minedCount === 0) ? FIRST_MINE_S : MINE_DISCOVER_S; // v48: the first hexagon takes 120 s, later ones 2352 s (fixed at dig start, so the timer and the walk use one duration)
-      // v49: his dig-walk speed is set so the hexagon takes ~its duration
-      // (PATH/duration), and the fog to clear is counted now (for the
-      // safety net — v90 removed the miner's timer, so nothing reads a
-      // fog fraction any more; fogLeft is refreshed at the 0.5 s sync).
-      a.mine.spd = MINE_PATH_PER_HEX / a.mine.dur;
-      a.mine.fogTotal = countFogInHex(cell);
-      a.mine.fogLeft = a.mine.fogTotal;
-      a.mine.target = null;
-      a.mine.lastSync = QT;
+  // ---- v128 (Chris, Dec 12): MINER TEAMS ----
+  // Miners work as a team. A newly trained miner JOINS the existing team —
+  // he walks to them and digs with them; he never picks his own hexagon.
+  // The team digs ONE frontier hexagon together, clears it, then moves
+  // together to the next. Members spread in sector bands across the
+  // digging edge so they do not stack into one sprite. First-time fast
+  // clear (FIRST_MINE_S = 120 s): the very first hexagon, a new team's
+  // first hexagon, and — whenever a new miner joins a team — that team's
+  // CURRENT hexagon (remaining dig becomes the fast duration, applied
+  // when the joiner visibly arrives). After that, team dig time is
+  // 45 min solo minus 5 min per extra miner (minerTeamDur: 45/40/35/30/
+  // 25/20/15/10/5). Team cap TEAM_MAX = 9; the 10th miner starts a new
+  // team on another hexagon and later miners fill the newest team first.
+  // Teams never dig the same hexagon. No timer over miners. All 23
+  // hexagons cleared = the team idles.
+  var MINER_TEAMS = [], minerTeamSeq = 0;
+  function minerTeamPrune() {
+    MINER_TEAMS = MINER_TEAMS.filter(function (t) {
+      t.members = t.members.filter(function (a) { return a.job === 'miner' && a.mine && a.mine.team === t; });
+      return t.members.length > 0;
     });
   }
-  function finishDig(a) {
-    var cell = a.mine.cell;
+  function minerTeamSync(team) {
+    team.members.forEach(function (a, i) {
+      if (!a.mine) a.mine = {};
+      a.mine.team = team; a.mine.teamId = team.id; a.mine.slot = i; a.mine.teamSize = team.members.length;
+      a.mine.cell = team.cell;
+      if (team.phase === 'dig') {
+        a.mine.dur = team.dur; a.mine.digT0 = team.digT0; a.mine.digEndsAt = team.digEndsAt;
+        a.mine.fogTotal = team.fogTotal; a.mine.fogLeft = team.fogLeft; a.mine.lastSync = team.lastSync;
+        if (a.mine.phase === 'dig') a.mine.spd = MINE_PATH_PER_HEX / (team.dur * team.members.length);
+      }
+    });
+  }
+  function minerSlotCentre(team, slot) {
+    var n = team.members.length, half = 52;
+    return n <= 1 ? 0 : -half + (slot + 0.5) * (2 * half / n);
+  }
+  function minerSectorContains(team, slot, x, y) {
+    var n = team.members.length;
+    if (n <= 1 || !team.cell) return true;
+    var half = 52, w = 2 * half / n, v = (x - team.cell.x) * team.vx + (y - team.cell.y) * team.vy;
+    var lo = -half + slot * w - 6, hi = -half + (slot + 1) * w + 6; // small overlap so no fog strip is orphaned between bands
+    return v >= lo && v <= hi;
+  }
+  function minerEdgePoint(team, slot) {
+    var c = minerSlotCentre(team, slot);
+    var fx = team.cell.x - team.ux * 90 + team.vx * c, fy = team.cell.y - team.uy * 90 + team.vy * c;
+    return hexEdgePoint(team.cell.x, team.cell.y, HEXW, fx, fy);
+  }
+  function pickMinerTeamCell(team) {
+    var busy = {};
+    MINER_TEAMS.forEach(function (t) { if (t !== team && t.cell) busy[t.cell.k] = true; });
+    var f = frontierCells().filter(function (c) { return !busy[c.k]; });
+    return f.length ? f[Math.floor(Math.random() * f.length)] : null;
+  }
+  function startMinerTeamDig(team) {
+    if (team.phase === 'dig' || !team.cell) return;
+    team.phase = 'dig';
+    team.dur = (team.fastFirst || minedCount === 0) ? FIRST_MINE_S : minerTeamDur(team.members.length);
+    team.fastFirst = false;
+    team.digT0 = QT; team.digEndsAt = QT + team.dur;
+    team.fogTotal = countFogInHex(team.cell); team.fogLeft = team.fogTotal; team.lastSync = QT;
+    minerTeamSync(team);
+  }
+  function minerTeamFastJoin(team) { // a joiner just arrived: the current hexagon clears fast (first-time rule again)
+    if (team.phase === 'walk') { team.fastFirst = true; return; }
+    if (team.phase !== 'dig') return;
+    if (team.digEndsAt - QT > FIRST_MINE_S) {
+      team.dur = FIRST_MINE_S; team.digT0 = QT; team.digEndsAt = QT + FIRST_MINE_S; team.fastJoin = true;
+    }
+    minerTeamSync(team);
+  }
+  function walkMinerToTeam(a, team, joining) {
+    if (!team.cell) { a.state = 'idle'; if (a.mine) a.mine.phase = 'idle'; return; }
+    var gen = team.gen, slot = team.members.indexOf(a);
+    var edge = minerEdgePoint(team, slot < 0 ? 0 : slot);
+    a.mine.phase = 'walk'; a.mine.edge = edge; a.mine.target = null; a.mine.path = null;
+    a.spd = MINER_SPEED;
+    walkAnt(a, edge, function () {
+      if (a.job !== 'miner' || !a.mine || a.mine.team !== team) return;
+      if (team.gen !== gen) { walkMinerToTeam(a, team, joining); return; } // team moved to the next hexagon while he walked — follow them
+      a.spd = null;
+      if (!team.cell) { a.state = 'idle'; a.mine.phase = 'idle'; return; }
+      a.state = 'dig'; a.mine.phase = 'dig'; a.mine.target = null; a.mine.path = null;
+      if (team.phase === 'walk') { if (joining) team.fastFirst = true; startMinerTeamDig(team); }
+      else if (team.phase === 'dig' && joining) minerTeamFastJoin(team);
+      minerTeamSync(team);
+    });
+  }
+  function advanceMinerTeam(team, fast) {
+    var cell = pickMinerTeamCell(team);
+    team.gen++;
+    if (!cell) { // all 23 hexagons cleared (or every frontier hexagon is another team's) — idle sensibly
+      team.cell = null; team.phase = 'idle'; team.dur = null;
+      team.members.forEach(function (a) { a.state = 'idle'; a.spd = null; if (a.mine) { a.mine.phase = 'idle'; a.mine.target = null; a.mine.path = null; } });
+      minerTeamSync(team);
+      return false;
+    }
+    team.cell = cell; team.phase = 'walk'; team.dur = null; team.digT0 = null; team.digEndsAt = null;
+    team.fastFirst = !!fast; team.fastJoin = false; team.fogTotal = 0; team.fogLeft = 0;
+    var cx = 0, cy = 0;
+    team.members.forEach(function (a) { cx += a.x; cy += a.y; });
+    cx /= team.members.length; cy /= team.members.length;
+    var dx = cell.x - cx, dy = cell.y - cy, L = Math.hypot(dx, dy);
+    if (L < 1e-6) { dx = 0; dy = -1; L = 1; }
+    team.ux = dx / L; team.uy = dy / L; team.vx = -team.uy; team.vy = team.ux;
+    minerTeamSync(team);
+    team.members.slice().forEach(function (a) { walkMinerToTeam(a, team, false); });
+    return true;
+  }
+  function finishMinerTeamDig(team) {
+    if (team.phase !== 'dig' || !team.cell) return;
+    var cell = team.cell;
     clearedCells[cell.k] = true;
-    minedCount++; // v48: this hexagon is done — the next dig is a later one (2352 s)
+    minedCount++;
+    if (window.BASE_FOG) BASE_FOG.clearHex(cell.x, cell.y, HEXW);
+    team.cell = null;
+    advanceMinerTeam(team, false); // the whole team moves together to the next hexagon (or idles)
+  }
+  function startMining(a) {
+    minerTeamPrune();
+    if (a.mine && a.mine.team && a.mine.team.members.indexOf(a) >= 0) {
+      if (a.mine.team.phase === 'idle') advanceMinerTeam(a.mine.team, true);
+      return;
+    }
+    var team = null;
+    for (var i = 0; i < MINER_TEAMS.length; i++) if (MINER_TEAMS[i].members.length < TEAM_MAX) { team = MINER_TEAMS[i]; break; }
+    var isNew = !team;
+    if (isNew) {
+      team = { id: ++minerTeamSeq, members: [], cell: null, phase: 'idle', gen: 0, ux: 0, uy: -1, vx: 1, vy: 0, dur: null, digT0: null, digEndsAt: null, fogTotal: 0, fogLeft: 0, lastSync: QT, fastFirst: true, fastJoin: false };
+      MINER_TEAMS.push(team);
+    }
+    team.members.push(a);
+    a.mine = { team: team, teamId: team.id, slot: team.members.length - 1, teamSize: team.members.length, cell: team.cell, phase: 'walk', edge: null, target: null, path: null };
+    minerTeamSync(team);
+    if (isNew || !team.cell) { advanceMinerTeam(team, true); return; } // new team (first hexagon fast) or idle team restarting
+    // Joining a working team: sectors re-split, he walks to the team, and
+    // his arrival makes the current hexagon clear fast.
+    team.members.forEach(function (m) { if (m !== a && m.mine) { m.mine.target = null; m.mine.path = null; } });
+    walkMinerToTeam(a, team, true);
+  }
+  function finishDig(a) {
+    if (a.mine && a.mine.team) { finishMinerTeamDig(a.mine.team); return; }
+    if (!a.mine || !a.mine.cell) return;
+    var cell = a.mine.cell; // legacy preset without a team (harness scaffolding)
+    clearedCells[cell.k] = true;
+    minedCount++;
     if (window.BASE_FOG) BASE_FOG.clearHex(cell.x, cell.y, HEXW);
     a.mine = null; a.state = 'idle';
-    startMining(a); // the next frontier hexagon (or idle if none is left)
+    startMining(a);
+  }
+  function stepMinerAnt(a, dt) { // v128: one team member digging the team's hexagon in his sector
+    var m = a.mine;
+    if (!m) return;
+    var team = m.team;
+    if (!team) { // adopt a legacy preset into a team of one, keeping its clock
+      team = { id: ++minerTeamSeq, members: [a], cell: m.cell, phase: m.phase === 'dig' ? 'dig' : 'walk', gen: 0, ux: 0, uy: -1, vx: 1, vy: 0, dur: m.dur || MINE_DISCOVER_S, digT0: m.digT0 != null ? m.digT0 : QT, digEndsAt: (m.digT0 != null ? m.digT0 : QT) + (m.dur || MINE_DISCOVER_S), fogTotal: m.fogTotal || 0, fogLeft: m.fogLeft || 0, lastSync: m.lastSync || QT, fastFirst: false, fastJoin: false };
+      MINER_TEAMS.push(team); minerTeamSync(team);
+    }
+    if (team.phase !== 'dig' || m.phase !== 'dig' || !team.cell) return;
+    if (QT >= team.digEndsAt) { finishMinerTeamDig(team); return; } // the team duration is the dig's length (fog is progress-gated to it below)
+    var cell = team.cell;
+    if (!m.target) {
+      var n = nearestFogHex(cell, a.x, a.y, team, m.slot) || nearestFogHex(cell, a.x, a.y); // own sector first, then help anywhere
+      m.target = n || { x: a.x, y: a.y }; // fog already gone: keep digging in place until the team clock finishes
+      m.path = null;
+    }
+    if (!m.path || !m.path.length) m.path = routeAround(a.x, a.y, m.target.x, m.target.y, 1);
+    else if (m.path.length > 1 && segBlocked(a.x, a.y, m.path[0].x, m.path[0].y, 1)) m.path = routeAround(a.x, a.y, m.target.x, m.target.y, 1);
+    var wp = m.path[0] || m.target;
+    var dx = wp.x - a.x, dy = wp.y - a.y, d = Math.hypot(dx, dy);
+    var step = Math.min((m.spd || MINER_SPEED) * dt, d);
+    if (d > 1e-6) {
+      a.x += dx / d * step; a.y += dy / d * step;
+      if (Math.abs(dx) > 0.3) a.flip = dx < 0;
+      a.wf += step / (KSTEP * K_SIDE_AD * a.m * KW);
+    }
+    // Fog recedes over the team duration: clear around him only while the
+    // fog left is ahead of schedule, so a big team spread across the
+    // hexagon cannot strip it far faster than Chris's dig time.
+    var frac = clamp((QT - team.digT0) / team.dur, 0, 1);
+    if (team.fogTotal <= 0 || team.fogLeft > team.fogTotal * (1 - frac) + 2 || frac > 0.98)
+      clearFogHexPartialMask(cell.x, cell.y, HEXW, a.x, a.y, MINE_CLEAR_R);
+    if (QT - (team.lastSync || 0) >= 0.5) { team.lastSync = QT; fogMaskToCanvas(); team.fogLeft = countFogInHex(cell); minerTeamSync(team); }
+    if (step >= d - 1e-6) { m.path.shift(); if (!m.path.length) { m.target = null; m.path = null; } }
   }
   function drawMinerDig(a) {
     // v46: the miner digs with ALBERT's digging animation — v1's adult-ant
@@ -3095,7 +3313,7 @@
     // progressive reveal — the animation never stops until the hexagon is
     // fully discovered). v48: no dustAt cloud (Chris — it looked like a
     // little tornado); the strip's own dirt dots are the whole effect.
-    // The discovery is 120 s for the first hexagon, 2352 s after that (v48).
+    // The discovery is 120 s first/fast-join, then the team duration (v128).
     // v58 (Chris, Nov 21): the arms ARE re-posed now — the front leg is
     // re-drawn frame by frame in plain-work-arms.webp (new file; the v57
     // cleaned strip is the source, original untouched). Hip fixed at
@@ -3184,13 +3402,14 @@
   //    locked; delivery only counts the seed).
   //  * MAP DONE: when no selectable tile is left anywhere, he comes home
   //    and STAYS home (cp4 scoutsStep: waiting -> toHole, rest held).
-  //  * FOLLOWERS / SOLO (cp4): a second scout graduate FOLLOWS the lead
-  //    at FOLLOW_OFF offsets while the lead is still scouting; once the
-  //    lead has already found a seed, the second graduate scouts ALONE
-  //    (solo — same tile machine, his own tile, starting where the lead
-  //    stopped). Ported; the lead's speed stays the first-scout pace
-  //    (cp4: joining must not bump SCOUT_LADDER).
-  // Per-ant state: a.scout (lead or solo machine) or a.follow (follower).
+  //  * TEAMS (v128, Chris Dec 12 — replaces cp4 followers/solo): a new
+  //    scout JOINS the existing scout team upstairs, walks to them and
+  //    explores the SAME tile tile-to-tile; he never picks his own tile.
+  //    NO time rule: members spread in sector bands across the tile and
+  //    fog clears around each scout as he walks, so more scouts discover
+  //    the tile faster by movement alone. Solo pace unchanged. Cap 9;
+  //    the 10th scout starts a new team that picks its own tiles.
+  // Per-ant state: a.scout (team leader machine) or a.follow (team member).
   // a.state stays 'out' + a.hidden while he is on the surface; while he
   // is downstairs carrying/delivering (down/rest/downOut) he is drawn
   // underground at S.under (drawKid branch) and a.hidden is false.
@@ -3228,7 +3447,45 @@
   var scoutFinderHeld = false; // v96 (Chris, Dec 6): a scout is currently parked ON a giant seed, waiting for the player's tap (v1 cp4 C4.finderHeld — set by parkScoutAtSeed, cleared by tapUpScout). The parked scout himself is identified by state 'waiting' + found, not by this flag.
   var SCOUT_TAP_R = 40; // v96: tap radius (world units) for the waiting scout — about two ant-widths, so a finger tap on/near him releases him.
   var SCOUT_SMALL = []; // {x,y,taken}
-  var SCOUT_LEAD = null; // the ant running the lead scout machine
+  var SCOUT_LEAD = null; // the first team's leader ant (compatibility handle)
+  var SCOUT_TEAMS = [], scoutTeamSeq = 0; // v128: scout teams — {id, leader, members[], homeDone, holdSeed, delivering, returning, mapDone}
+  function scoutTeamPrune() {
+    SCOUT_TEAMS = SCOUT_TEAMS.filter(function (t) {
+      t.members = t.members.filter(function (a) { return a.job === 'scout' && ((a.scout && a.scout.team === t) || (a.follow && a.follow.team === t)); });
+      return t.leader && t.members.indexOf(t.leader) >= 0;
+    });
+  }
+  function scoutTeamSync(team) {
+    team.members.forEach(function (a, i) {
+      if (a.scout) { a.scout.team = team; a.scout.teamId = team.id; a.scout.slot = i; a.scout.teamSize = team.members.length; }
+      if (a.follow) { a.follow.team = team; a.follow.teamId = team.id; a.follow.slot = i; a.follow.teamSize = team.members.length; }
+    });
+  }
+  function scoutHomeDoneAny() {
+    if (SCOUT_LEAD && SCOUT_LEAD.scout && SCOUT_LEAD.scout.homeDone) return true;
+    return SCOUT_TEAMS.some(function (t) { return t.homeDone; });
+  }
+  function scoutSectorContains(team, slot, x, c) { // v128: vertical sector bands across the tile — members spread out, fog clears around each
+    var n = team ? team.members.length : 1;
+    if (n <= 1) return true;
+    var t = scoutTileRect(c, 0), w = SCOUT_TILE_W / n;
+    var lo = t.x0 + slot * w - 8, hi = t.x0 + (slot + 1) * w + 8;
+    return x >= lo && x <= hi;
+  }
+  function collectSmallSeedsNear(x, y) { // v128: small seeds are collected ON THE MOVE by whichever scout passes a revealed one
+    var got = 0;
+    for (var i = 0; i < SCOUT_SMALL.length; i++) {
+      var sm = SCOUT_SMALL[i];
+      if (sm.taken || scoutFogAt(sm.x, sm.y) > SCOUT_FOG_CLEAR) continue;
+      if (Math.hypot(sm.x - x, sm.y - y) > SCOUT_R + 10) continue;
+      sm.taken = true; scoutSeedsFound++;
+      var sc = 2 + Math.floor(Math.random() * 2); scoutCoinsEarned += sc; BR.coins += sc;
+      floatCoin(x + got * 16, y - 14); got++;
+      if (!scoutFirstSeed) scoutFirstSeed = true;
+    }
+    if (got) refreshMenuAfford();
+    return got;
+  }
   function sfInitCanvas() {
     if (sfC) return sfCanvasOk;
     try {
@@ -3254,16 +3511,15 @@
   function scoutTileValid(c, r) { var t = scoutTileRect(c, r); return t.cx >= 0 && t.cx <= WORLD.w && t.cy >= 0 && t.cy <= WORLD.h; }
   function scoutTileCells(c, r) { var t = scoutTileRect(c, r); return { i0: Math.max(0, Math.ceil(t.x0 / SCOUT_FC)), i1: Math.min(SF_FW, Math.floor(t.x1 / SCOUT_FC)), j0: Math.max(0, Math.ceil(t.y0 / SCOUT_FC)), j1: Math.min(SF_FH, Math.floor(t.y1 / SCOUT_FC)), t: t }; }
   function scoutTileOfPt(x, y) { return [Math.round((x - SCOUT_GX) / SCOUT_TILE_W), Math.round((y - SCOUT_GY) / SCOUT_TILE_H)]; }
-  function scoutTileBusy(k) { // a tile is busy while the lead or a solo scout is working it
+  function scoutTileBusy(k) { // v128: a tile is busy while any scout TEAM's leader is working it (teams never share a tile)
     for (var i = 0; i < ANTS.length; i++) { var a = ANTS[i]; if (a.scout && a.scout.tile && !a.scout.tileDone && a.scout.tile.join(',') === k) return true; }
     return false;
   }
-  function scoutSelectableTile(c, r) { // v1 selectableTile: home first, then an unexplored tile touching the scouted area
+  function scoutSelectableTile(c, r) { // v1 selectableTile, team-aware (v128): home first, then an unexplored tile touching the scouted area; a second team may start on a frontier tile while the first finishes home
     var k = c + ',' + r;
     if (!scoutTileValid(c, r) || scoutTileBusy(k)) return false;
-    var lead = SCOUT_LEAD && SCOUT_LEAD.scout;
-    if (!c && !r) return !(lead && lead.homeDone);
-    if (!(lead && lead.homeDone)) return false;
+    if (!c && !r) return !scoutHomeDoneAny();
+    if (!scoutHomeDoneAny() && SCOUT_TEAMS.length < 2) return false;
     if (scoutDiscovered.has(k)) return false;
     for (var dc = -1; dc <= 1; dc++) for (var dr = -1; dr <= 1; dr++) if ((dc || dr) && scoutDiscovered.has((c + dc) + ',' + (r + dr))) return true;
     return false;
@@ -3279,7 +3535,7 @@
     var b = Math.min.apply(null, all.map(d));
     return all.filter(function (kk) { return d(kk) === b; });
   }
-  function scoutNearestFog(c, r, x, y) { // v1 nearestFog: the nearest still-fogged cell in the tile
+  function scoutNearestFog(c, r, x, y, team, slot) { // v1 nearestFog: the nearest still-fogged cell in the tile (v128: team+slot = only his sector band)
     var q = scoutTileCells(c, r), t = q.t, best = null, bd = 1e18, i, j, px, py, dd;
     var obs113 = upObstacles(); // v113: fog cells inside the mound/a revealed seed/the bank are not walk targets (he walks around those, and his clear radius lifts the fog around them) — otherwise he would loop at a seed's edge forever
     for (j = q.j0; j < q.j1; j++) for (i = q.i0; i < q.i1; i++) {
@@ -3289,6 +3545,7 @@
       var inObs = false;
       for (var oi = 0; oi < obs113.length; oi++) if (pointInBox(px, py, obs113[oi])) { inObs = true; break; }
       if (inObs) continue;
+      if (team && !scoutSectorContains(team, slot, px, c)) continue; // v128: his own sector band
       dd = (px - x) * (px - x) + (py - y) * (py - y);
       if (dd < bd) { bd = dd; best = { x: px, y: py }; }
     }
@@ -3412,25 +3669,29 @@
       if (s >= d - 1e-6) U.path.shift();
     }
   }
-  function scoutPick(a) { // v1 scoutPick: one tile at random from the choices; no choices = map done -> come home and stay (cp4 scoutsStep)
-    var S = a.scout, f = scoutChoices(S.x, S.y);
+  function scoutPick(a) { // v1 scoutPick, per TEAM leader (v128): one tile at random from the choices; no choices = this team comes home (map done when no team has a tile left)
+    var S = a.scout, team = S.team, f = scoutChoices(S.x, S.y);
     if (!f.length) {
       S.state = 'toHole'; S.carry = false; S.target = null;
       S.path = routeUp(S.x, S.y, SCOUT_HOLE_UP.x, SCOUT_HOLE_UP.y); // v113: around the mound/seeds to the hole
-      scoutScoutsHome = true;
+      if (team) team.mapDone = true;
+      var otherWorking = SCOUT_TEAMS.some(function (t) { return t !== team && t.leader && t.leader.scout && t.leader.scout.tile && !t.leader.scout.tileDone; });
+      if (!otherWorking) scoutScoutsHome = true;
       return;
     }
+    if (team) { team.mapDone = false; team.holdSeed = null; team.delivering = false; team.returning = false; }
     var k = f[Math.floor(Math.random() * f.length)], parts = k.split(','), c = +parts[0], r = +parts[1];
     S.tile = [c, r]; S.tileDone = false; S.tiles.push(k);
     var t = scoutTileRect(c, r);
     S.target = { x: t.cx, y: t.cy }; S.upPath = null; S.state = 'out'; // v113: upPath routed on first step
   }
   function scoutLeadScouting(lead) { var S = lead && lead.scout; return !!(S && !scoutLeadFound(lead) && ['emerge', 'out', 'scouting'].indexOf(S.state) >= 0); } // cp4 albertScouting
-  function scoutLeadFound(lead) { var S = lead && lead.scout; return !!(S && (S.carry || ['toHole', 'goneDown', 'down', 'rest', 'downOut'].indexOf(S.state) >= 0)); } // cp4 albertFound — a parked finder (carry=true, waiting) counts as found, so a second graduate goes solo while the lead waits for his tap
-  function parkScoutAtSeed(a, seed) { // v96 (Chris, Dec 6): v1 cp4 parkAtSeed, ported — the scout STOPS ON the giant seed and WAITS for the player's tap instead of walking straight home. Lead or solo, the same park: he stands on the seed (idle frames, drawn by drawUpScout), carry=true so scoutLeadFound treats him as found and a second graduate goes solo.
+  function scoutLeadFound(lead) { var S = lead && lead.scout; return !!(S && (S.carry || ['toHole', 'goneDown', 'down', 'rest', 'downOut'].indexOf(S.state) >= 0)); } // cp4 albertFound — a parked finder (carry=true, waiting) counts as found, v128: a new graduate still joins this team and holds with them
+  function parkScoutAtSeed(a, seed) { // v96 (Chris, Dec 6): the scout STOPS ON the giant seed and WAITS for the player's tap. v128: the whole TEAM holds nearby around the seed while the finder waits/carries; after delivery he walks back and rejoins them before the next tile.
     var S = a.scout; if (!S) return;
     if (seed && seed.x != null) { S.x = seed.x; S.y = seed.y; }
     S.state = 'waiting'; S.path = []; S.target = null; S.found = seed && (seed.kind || seed.id || true); S.carry = true; S.alpha = 1;
+    if (S.team) { S.team.holdSeed = { x: S.x, y: S.y }; S.team.delivering = false; S.team.returning = false; }
     scoutFinderHeld = true;
     if (seed) recordSeedFound(seed); // v101: the giant seed he parked on becomes a supply source (100 mini pieces) — a waiting supply ant is forced to it
   }
@@ -3441,17 +3702,30 @@
       if (!a || a.job !== 'scout' || !S || S.state !== 'waiting' || S.found == null) continue;
       if (Math.hypot(S.x - w.x, S.y - w.y) > SCOUT_TAP_R) continue;
       S.state = 'toHole'; S.path = routeUp(S.x, S.y, SCOUT_HOLE_UP.x, SCOUT_HOLE_UP.y); S.target = null; // v113: off his seed to its edge, around mound/seeds, in at the hole
+      if (S.team) S.team.delivering = true; // v128: team holds at the seed while he carries it home
       scoutFinderHeld = false;
       return true;
     }
     return false;
   }
-  function stepScoutAnt(a, dt) { // v1 stepScout, per ant (lead or solo)
+  function stepScoutAnt(a, dt) { // v1 stepScout, per team leader (v128)
     var S = a.scout;
     if (!S) return;
     if (S.state === 'emerge') {
       S.alpha = clamp(S.alpha + dt / 0.4, 0, 1);
-      scoutWalkSimple(S, dt, SCOUT_WALK, function () { S.alpha = 1; scoutPick(a); });
+      scoutWalkSimple(S, dt, SCOUT_WALK, function () {
+        S.alpha = 1;
+        var team = S.team;
+        if (team && team.delivering && team.holdSeed && team.members.length > 1) {
+          // v128: walk back to the waiting team first, then pick the next tile together
+          team.returning = true; S.state = 'return';
+          S.path = routeUp(S.x, S.y, team.holdSeed.x, team.holdSeed.y, { stopAtEdge: true });
+        } else scoutPick(a);
+      });
+      return;
+    }
+    if (S.state === 'return') { // v128: rejoining his team at the giant seed after delivery
+      scoutWalkSimple(S, dt, SCOUT_WALK, function () { scoutPick(a); });
       return;
     }
     if (S.state === 'toHole') {
@@ -3499,9 +3773,9 @@
     for (guard = 0; guard < 6 && left > 0 && S.state !== 'toHole'; guard++) {
       if (!S.tile) { scoutPick(a); if (S.state === 'toHole') break; continue; }
       if (!S.target) {
-        var cr = S.tile, n = scoutNearestFog(cr[0], cr[1], S.x, S.y);
+        var cr = S.tile, n = scoutNearestFog(cr[0], cr[1], S.x, S.y, S.team, S.slot || 0) || scoutNearestFog(cr[0], cr[1], S.x, S.y); // v128: his sector first, then help anywhere on the team tile
         if (!n) {
-          if (!S.tileDone) { S.tileDone = true; scoutTileDone(cr[0], cr[1]); if (!cr[0] && !cr[1]) S.homeDone = true; }
+          if (!S.tileDone) { S.tileDone = true; scoutTileDone(cr[0], cr[1]); if (!cr[0] && !cr[1]) { S.homeDone = true; if (S.team) S.team.homeDone = true; } }
           // v1 R3-13: a scout NEVER stops for a small seed — picked up on the move at tile completion.
           var sIdx, seedsGot = 0;
           for (sIdx = scoutSmallSeedFound(); sIdx >= 0; sIdx = scoutSmallSeedFound()) {
@@ -3537,47 +3811,101 @@
       S.x += dx / (dd || 1) * st; S.y += dy / (dd || 1) * st; left -= st;
       S.wf += st / (KSTEP * K_SIDE_AD * KW);
       if (S.tile) scoutClearFogIn(S.x, S.y, SCOUT_R, S.tile[0], S.tile[1]);
+      collectSmallSeedsNear(S.x, S.y); // v128: collected on the move by whichever scout passes
       if (st >= dd - 1e-6) { S.upPath.shift(); if (!S.upPath.length) { S.target = null; S.upPath = null; } }
     }
   }
-  // ---- followers / solo (cp4) ----
-  var FOLLOW_OFF = [{ dx: 16, dy: 10 }, { dx: -14, dy: 12 }, { dx: 18, dy: -8 }, { dx: -16, dy: -10 }, { dx: 12, dy: 16 }, { dx: -12, dy: 14 }];
-  function stepFollower(a, dt) { // cp4 stepFollowers: walk to the lead's side and stay with him
-    var lead = SCOUT_LEAD, f = a.follow;
-    if (!lead || !lead.scout || !f) return;
-    var target = { x: lead.scout.x + f.off.dx, y: lead.scout.y + f.off.dy };
-    if (segBlockedUp(f.x, f.y, target.x, target.y)) target = routeUp(f.x, f.y, target.x, target.y, { stopAtEdge: true })[0] || target; // v113: around the mound/seeds/bank, not through them
-    if (f.state === 'wait' && scoutLeadScouting(lead)) f.state = 'toAlbert';
+  // ---- scout team members (v128; replaces cp4 followers/solo) ----
+  var FOLLOW_OFF = [{ dx: 16, dy: 10 }, { dx: -14, dy: 12 }, { dx: 18, dy: -8 }, { dx: -16, dy: -10 }, { dx: 12, dy: 16 }, { dx: -12, dy: 14 }, { dx: 24, dy: 18 }, { dx: -24, dy: 18 }]; // hold spots around a giant seed / the leader
+  function stepFollower(a, dt) { // v128: an active team member — joins the team, explores his sector of the team tile, holds at a giant seed, comes home when the map is done
+    var f = a.follow;
+    if (!f || !f.team || !f.team.leader || !f.team.leader.scout) return;
+    var team = f.team, lead = team.leader, S = lead.scout;
     f.alpha = clamp((f.alpha || 0) + dt / 0.4, 0, 1);
-    var dx = target.x - f.x, dy = target.y - f.y, d = Math.hypot(dx, dy);
-    if (d > 1e-6) f.dir = Math.atan2(dy, dx);
-    var st = Math.min(d, SCOUT_WALK * dt);
-    f.x += dx / (d || 1) * st; f.y += dy / (d || 1) * st;
-    if (st > 0.15) f.wf += st / (KSTEP * K_SIDE_AD * KW);
-    if (d <= 5) { f.state = 'together'; f.alpha = 1; }
+    f.tile = S.tile ? S.tile.join(',') : null;
+    var beforeX = f.x, beforeY = f.y;
+    function walkTo(target, stopAtEdge, done) {
+      if (!f.path || !f.path.length || f.destKey !== target.x + ',' + target.y) {
+        f.path = routeUp(f.x, f.y, target.x, target.y, stopAtEdge ? { stopAtEdge: true } : null); // v113/v125: around mound/seeds/bank, body and all
+        f.destKey = target.x + ',' + target.y;
+      }
+      scoutWalkSimple(f, dt, SCOUT_WALK, function () { f.destKey = null; if (done) done(); });
+    }
+    if (scoutScoutsHome && team.mapDone) { // map done: come home through the hole and stay downstairs
+      f.state = 'home';
+      walkTo({ x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y }, false, function () {
+        a.follow = null; a.state = 'idle'; a.hidden = false; a.x = BC.HOLE_W.x; a.y = BC.HOLE_W.y + 120;
+      });
+    } else if (team.holdSeed && (S.state === 'waiting' || team.delivering || team.returning)) {
+      // Giant seed: the team holds nearby around the seed while the finder
+      // waits for the tap, carries it home, and walks back to rejoin.
+      f.state = 'hold';
+      var off = FOLLOW_OFF[(f.slot || 1) % FOLLOW_OFF.length];
+      walkTo({ x: team.holdSeed.x + off.dx, y: team.holdSeed.y + off.dy }, true, null);
+    } else if (S.tile && !S.tileDone && ['out', 'scouting', 'emerge'].indexOf(S.state) >= 0) {
+      // Explore his sector of the TEAM tile. Fog clears around him as he
+      // walks — that movement is the whole speedup, no time formula.
+      if (f.tileKey !== f.tile) { f.tileKey = f.tile; f.target = null; f.path = []; f.destKey = null; }
+      if (!f.target) {
+        f.target = scoutNearestFog(S.tile[0], S.tile[1], f.x, f.y, team, f.slot || 0) || scoutNearestFog(S.tile[0], S.tile[1], f.x, f.y);
+        f.path = []; f.destKey = null;
+      }
+      if (f.target) {
+        f.state = f.state === 'join' && Math.hypot(f.x - f.target.x, f.y - f.target.y) > 40 ? 'join' : 'explore';
+        walkTo(f.target, true, function () { f.target = null; });
+        scoutClearFogIn(f.x, f.y, SCOUT_R, S.tile[0], S.tile[1]);
+        collectSmallSeedsNear(f.x, f.y);
+      } else { // his sector (and the tile) is clear — stay with the leader until the next tile
+        f.state = 'explore';
+        var off2 = FOLLOW_OFF[(f.slot || 1) % FOLLOW_OFF.length];
+        walkTo({ x: S.x + off2.dx, y: S.y + off2.dy }, true, null);
+      }
+    } else {
+      // Leader between tiles / heading home / resting: walk to the team
+      // anchor (leader if upstairs, else the emerge spot) and wait there.
+      f.state = team.mapDone ? 'homeWait' : 'join';
+      var anchor = (['emerge', 'out', 'scouting', 'waiting', 'return'].indexOf(S.state) >= 0) ? { x: S.x, y: S.y } : { x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y };
+      var off3 = FOLLOW_OFF[(f.slot || 1) % FOLLOW_OFF.length];
+      walkTo({ x: anchor.x + off3.dx, y: anchor.y + off3.dy }, true, null);
+    }
+    f.moving = Math.hypot(f.x - beforeX, f.y - beforeY) > 0.01;
+    if (f.moving && f.alpha >= 1) f.state = f.state; // state already reflects join/explore/hold/home
   }
-  function startScouting(a) { // v1 joinScouts + cp4 spawnFollower/startSolo, by what the lead is doing
+  function startScouting(a) { // v128: join the existing scout team (cap 9), else start a new team as its leader
     walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
       a.state = 'out'; a.hidden = true;
-      var lead = SCOUT_LEAD, k, fi;
-      if (lead && lead !== a && lead.job === 'scout' && lead.scout && scoutLeadScouting(lead)) {
-        fi = 0;
-        for (k = 0; k < ANTS.length; k++) if (ANTS[k].follow) fi++;
-        a.follow = { off: FOLLOW_OFF[fi % FOLLOW_OFF.length], state: 'toAlbert', alpha: 0, wf: 0, x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y, dir: 0 };
+      scoutTeamPrune();
+      if ((a.scout && a.scout.team) || (a.follow && a.follow.team)) return; // already on a team
+      var team = null;
+      for (var i = 0; i < SCOUT_TEAMS.length; i++) if (SCOUT_TEAMS[i].members.length < TEAM_MAX) { team = SCOUT_TEAMS[i]; break; }
+      if (!team) {
+        team = { id: ++scoutTeamSeq, leader: a, members: [a], homeDone: scoutHomeDoneAny(), holdSeed: null, delivering: false, returning: false, mapDone: false };
+        SCOUT_TEAMS.push(team);
+        if (!SCOUT_LEAD) SCOUT_LEAD = a;
+        a.scout = { role: 'lead', state: 'emerge', x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y, dir: 0, path: [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }], tile: null, target: null, tileDone: false, tiles: [], seen: [], scoutPts: 1, alpha: 0, wf: 0, trail: [], carry: false, under: null, ph: 0, homeDone: team.homeDone, team: team, teamId: team.id, slot: 0, teamSize: 1 };
+        if (!sfOn) { sfOn = true; scoutClearHomeTile(); scoutPlaceSmallSeeds(); }
+        scoutTeamSync(team);
         return;
       }
-      if (lead && lead !== a && lead.job === 'scout' && lead.scout && scoutLeadFound(lead)) {
-        a.scout = { role: 'solo', state: 'out', x: lead.scout.x, y: lead.scout.y, dir: lead.scout.dir || 0, path: [], tile: lead.scout.tile ? lead.scout.tile.slice() : null, target: null, tileDone: false, tiles: (lead.scout.tiles || []).slice(), seen: [], alpha: 1, wf: 0, trail: [], carry: false, under: null, ph: 0, homeDone: false };
-        if (a.scout.tile) { var nn = scoutNearestFog(a.scout.tile[0], a.scout.tile[1], a.scout.x, a.scout.y); if (nn) { a.scout.target = nn; a.scout.state = 'scouting'; } else scoutPick(a); }
-        else scoutPick(a);
-        return;
-      }
-      SCOUT_LEAD = a; // the first scout graduate is the lead (v1 joinScouts)
-      a.scout = { role: 'lead', state: 'emerge', x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y, dir: 0, path: [{ x: SCOUT_EMERGE_UP.x, y: SCOUT_EMERGE_UP.y }], tile: null, target: null, tileDone: false, tiles: [], seen: [], scoutPts: 1, alpha: 0, wf: 0, trail: [], carry: false, under: null, ph: 0, homeDone: false };
-      if (!sfOn) { sfOn = true; scoutClearHomeTile(); scoutPlaceSmallSeeds(); }
+      // Join the team upstairs — even while the leader waits on / carries
+      // a giant seed (he holds with the team, never goes solo).
+      team.members.push(a);
+      a.follow = { team: team, teamId: team.id, slot: team.members.length - 1, teamSize: team.members.length, off: FOLLOW_OFF[(team.members.length - 1) % FOLLOW_OFF.length], state: 'join', alpha: 0, wf: 0, x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y, dir: 0, path: [], trail: [], target: null, tile: null, tileKey: null, destKey: null, moving: true };
+      scoutTeamSync(team);
+      // Sectors re-split for the bigger team: everyone re-targets.
+      team.members.forEach(function (m) {
+        if (m.scout && ['out', 'scouting'].indexOf(m.scout.state) >= 0) { m.scout.target = null; m.scout.upPath = null; }
+        if (m.follow && m !== a) { m.follow.target = null; m.follow.path = []; m.follow.destKey = null; }
+      });
     });
   }
   function drawUpScout(now) { // v1 drawUp: small seeds, then the scouts AND the soldier(s), then the surface fog over the map
+    // v128 (Chris, Dec 12): mound depth — ants behind the mound (feet above
+    // its foot, over its span) draw first and the mound is redrawn over
+    // them; ants in front draw after. Entering/leaving at the hole itself
+    // always draws in front (he is in the doorway, not behind the mound).
+    var upEntries = []; // {behind, runner, fn}
+    function upDraw(behind, runner) { upEntries.forEach(function (e) { if (e.behind === behind && e.runner === runner) e.fn(); }); }
     // v52: the soldier patrols UPSTAIRS — drawn here alongside the scouts,
     // whether or not any scout has switched the surface fog on yet.
     for (var s0 = 0; s0 < ANTS.length; s0++) {
@@ -3585,11 +3913,13 @@
       if (sa.job !== 'soldier' || !sa.guard) continue;
       var G = sa.guard;
       if (G.wait > 0) continue;
-      ctx.save(); ctx.globalAlpha *= (G.alpha == null ? 1 : G.alpha);
-      drawKidWalk('side_' + pad2n(Math.floor(G.wf) % 16) + '.png', G.x, G.y, Math.cos(G.dir || 0) < 0, 1); // v53: walking size = queen walking size
-      ctx.restore();
+      upEntries.push({ behind: moundBehind(G.x, G.y), runner: false, fn: (function (G) { return function () {
+        ctx.save(); ctx.globalAlpha *= (G.alpha == null ? 1 : G.alpha);
+        drawKidWalk('side_' + pad2n(Math.floor(G.wf) % 16) + '.png', G.x, G.y, Math.cos(G.dir || 0) < 0, 1); // v53: walking size = queen walking size
+        ctx.restore();
+      }; })(G) });
     }
-    if (!sfOn) return;
+    if (!sfOn) { upDraw(true, false); drawMoundDepth(false); upDraw(false, false); return; }
     var i, j, a;
     ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; // v1 drawUpSeeds (placeholder seed shape)
     for (i = 0; i < SCOUT_SMALL.length; i++) {
@@ -3599,42 +3929,52 @@
     }
     ctx.restore();
     drawGoneGiants(); // v108: a depleted giant seed is GONE — bare ground where it lay
-    for (j = 0; j < ANTS.length; j++) { // v1 drawUpScouts + cp4 followers/solo, grown-ant size
+    for (j = 0; j < ANTS.length; j++) { // v128: scout team leaders + members, grown-ant size
       a = ANTS[j];
       if (a.job !== 'scout') continue;
       if (a.scout) {
         var S = a.scout;
         if (['emerge', 'out', 'scouting', 'waiting', 'toHole'].indexOf(S.state) < 0) continue;
-        var walking = S.state !== 'waiting';
-        var frame = walking ? 'side_' + pad2n(Math.floor(S.wf) % 16) + '.png' : 'idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png';
-        ctx.save(); ctx.globalAlpha *= (S.alpha == null ? 1 : S.alpha);
-        if (walking) drawKidWalk(frame, S.x, S.y, Math.cos(S.dir || 0) < 0, 1); // v53: walking size = queen walking size
-        else drawKidSprite(frame, S.x, S.y, Math.cos(S.dir || 0) < 0, 1); // waiting: idle, v1 scale
-        ctx.restore();
-        if (S.carry) { ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.ellipse(S.x, S.y - 12, 2.2, 1.5, 0.4, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); } // v1: the carried seed over him
+        var atHole = (S.state === 'emerge' || S.state === 'toHole') && Math.hypot(S.x - SCOUT_HOLE_UP.x, S.y - SCOUT_HOLE_UP.y) < 26;
+        upEntries.push({ behind: !atHole && moundBehind(S.x, S.y), runner: false, fn: (function (a, S) { return function () {
+          var walking = S.state !== 'waiting';
+          var frame = walking ? 'side_' + pad2n(Math.floor(S.wf) % 16) + '.png' : 'idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png';
+          ctx.save(); ctx.globalAlpha *= (S.alpha == null ? 1 : S.alpha);
+          if (walking) drawKidWalk(frame, S.x, S.y, Math.cos(S.dir || 0) < 0, 1); // v53: walking size = queen walking size
+          else drawKidSprite(frame, S.x, S.y, Math.cos(S.dir || 0) < 0, 1); // waiting: idle, v1 scale
+          ctx.restore();
+          if (S.carry) { ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.ellipse(S.x, S.y - 12, 2.2, 1.5, 0.4, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); } // v1: the carried seed over him
+        }; })(a, S) });
       } else if (a.follow) {
         var f = a.follow;
-        var moving = f.state === 'toAlbert' || (SCOUT_LEAD && SCOUT_LEAD.scout && SCOUT_LEAD.scout.state !== 'waiting');
-        ctx.save(); ctx.globalAlpha *= (f.alpha == null ? 1 : f.alpha);
-        if (moving) drawKidWalk('side_' + pad2n(Math.floor(f.wf) % 16) + '.png', f.x, f.y, Math.cos(f.dir || 0) < 0, 1); // v53: walking size = queen walking size
-        else drawKidSprite('idle_00.png', f.x, f.y, Math.cos(f.dir || 0) < 0, 1); // idle, v1 scale
-        ctx.restore();
+        upEntries.push({ behind: moundBehind(f.x, f.y), runner: false, fn: (function (f) { return function () {
+          var moving = !!f.moving; // v128: team member walk cycle only while actually moving
+          ctx.save(); ctx.globalAlpha *= (f.alpha == null ? 1 : f.alpha);
+          if (moving) drawKidWalk('side_' + pad2n(Math.floor(f.wf) % 16) + '.png', f.x, f.y, Math.cos(f.dir || 0) < 0, 1); // v53: walking size = queen walking size
+          else drawKidSprite('idle_00.png', f.x, f.y, Math.cos(f.dir || 0) < 0, 1); // idle, v1 scale
+          ctx.restore();
+        }; })(f) });
       }
     }
-    var fc = sfFogCanvas(now); // v1 drawUp: the fog over the map (NP5 fog of war)
-    if (fc) { ctx.save(); ctx.globalAlpha = SCOUT_FOG_ALPHA; ctx.imageSmoothingEnabled = true; ctx.drawImage(fc, 0, 0, SF_FW * SCOUT_FC, SF_FH * SCOUT_FC); ctx.restore(); }
     for (var sj = 0; sj < ANTS.length; sj++) { // v111 (Chris, Dec 12): runners draw AFTER the surface fog, so a Runner upstairs is visible wandering his tile even before any Scout has cleared the fog / found a seed
       var sa2 = ANTS[sj];
       if (sa2.job !== 'runner' || !sa2.supply || !sa2.hidden) continue;
       var SP = sa2.supply;
       if (['toSeed', 'load', 'toHoleUp', 'down', 'wander'].indexOf(SP.state) < 0) continue; // v108: a wandering ant (no chain) walks his tile outside too
-      var moving = SP.state === 'toSeed' || SP.state === 'toHoleUp' || SP.state === 'wander';
-      ctx.save(); ctx.globalAlpha *= (SP.alpha == null ? 1 : SP.alpha);
-      if (moving) drawKidWalk('side_' + pad2n(Math.floor(SP.wf) % 16) + '.png', SP.x, SP.y, Math.cos(SP.dir || 0) < 0, 1); // v53: walking size = queen walking size
-      else drawKidSprite('idle_00.png', SP.x, SP.y, Math.cos(SP.dir || 0) < 0, 1); // loading at the seed, or pausing at the hole: idle
-      ctx.restore();
-      if (SP.carrying) { ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.ellipse(SP.x, SP.y - 12, 2.2, 1.5, 0.4, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); } // the mini piece he carries, over his head like the scout's carried seed
+      var runnerAtHole = SP.state === 'down' || (SP.state === 'toHoleUp' && Math.hypot(SP.x - SCOUT_HOLE_UP.x, SP.y - SCOUT_HOLE_UP.y) < 26);
+      upEntries.push({ behind: !runnerAtHole && moundBehind(SP.x, SP.y), runner: true, fn: (function (SP) { return function () {
+        var moving = SP.state === 'toSeed' || SP.state === 'toHoleUp' || SP.state === 'wander';
+        ctx.save(); ctx.globalAlpha *= (SP.alpha == null ? 1 : SP.alpha);
+        if (moving) drawKidWalk('side_' + pad2n(Math.floor(SP.wf) % 16) + '.png', SP.x, SP.y, Math.cos(SP.dir || 0) < 0, 1); // v53: walking size = queen walking size
+        else drawKidSprite('idle_00.png', SP.x, SP.y, Math.cos(SP.dir || 0) < 0, 1); // loading at the seed, or pausing at the hole: idle
+        ctx.restore();
+        if (SP.carrying) { ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.ellipse(SP.x, SP.y - 12, 2.2, 1.5, 0.4, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); } // the mini piece he carries, over his head like the scout's carried seed
+      }; })(SP) });
     }
+    upDraw(true, false); drawMoundDepth(false); upDraw(false, false); // v128: mound depth for scouts/soldiers
+    var fc = sfFogCanvas(now); // v1 drawUp: the fog over the map (NP5 fog of war)
+    if (fc) { ctx.save(); ctx.globalAlpha = SCOUT_FOG_ALPHA; ctx.imageSmoothingEnabled = true; ctx.drawImage(fc, 0, 0, SF_FW * SCOUT_FC, SF_FH * SCOUT_FC); ctx.restore(); }
+    upDraw(true, true); drawMoundDepth(true); upDraw(false, true); // v128: runners keep v111 after-fog visibility, still depth-sorted at the mound
   }
   // ---- v101: THE BIG REDESIGN — the supply chain (Chris, Dec 6) ----
   // When the scout finds a seed, the player builds a STORAGE ROOM (cube
@@ -4293,55 +4633,9 @@
     for (var i = 0; i < ANTS.length; i++) {
       var a = ANTS[i];
       if (a.state === 'train' && a.train && QT >= a.train.until) finishTrain(a);
-      else if (a.state === 'dig' && a.mine && a.mine.phase === 'dig') {
-        // v49 (Chris): the miner WALKS through the hexagon, carving a path
-        // like the scout (v1's search loop: target the nearest fogged spot,
-        // walk to it, clear the fog in a radius around himself as he moves).
-        // The fog clears WHERE HE GOES — the cleared area is a path he
-        // carves, not a circle growing from a fixed point (v46-v48). When
-        // no fogged cell is left inside the hexagon, finishDig runs (it
-        // joins the exposed area, buildable). The durations stay (120 s
-        // first, 2352 s after — v48); his walk speed is set at dig start so
-        // the hexagon takes ~its duration.
-        var m = a.mine, cell = m.cell;
-        if (!m.target) {
-          var n = nearestFogHex(cell, a.x, a.y);
-          if (!n) { finishDig(a); }
-          else { m.target = n; m.path = null; }
-        }
-        if (a.state === 'dig' && m.target) {
-          // v125: dig-walk routes around items overlapping into the
-          // hexagon, body and all (fog targets inside an item's clearance
-          // are already skipped by nearestFogHex).
-          if (!m.path || !m.path.length) m.path = routeAround(a.x, a.y, m.target.x, m.target.y, 1);
-          else if (m.path.length > 1 && segBlocked(a.x, a.y, m.path[0].x, m.path[0].y, 1)) m.path = routeAround(a.x, a.y, m.target.x, m.target.y, 1); // final entry leg never re-routes (would loop)
-          var wp125 = m.path[0] || m.target;
-          // walk toward the nearest fogged spot at the miner's dig speed
-          var dx = wp125.x - a.x, dy = wp125.y - a.y, d = Math.hypot(dx, dy);
-          var step = Math.min((m.spd || MINER_SPEED) * dt, d);
-          if (d > 1e-6) {
-            a.x += dx / d * step; a.y += dy / d * step;
-            if (Math.abs(dx) > 0.3) a.flip = dx < 0;
-            a.wf += step / (KSTEP * K_SIDE_AD * a.m * KW);
-          }
-          // the rock fog clears in a radius around him as he moves (v1
-          // clearFogIn, clamped to the hexagon — never outside it). The
-          // mask edit is cheap; the full fog-canvas redraw is not, so it is
-          // synced every 0.5 s, not every tick.
-          clearFogHexPartialMask(cell.x, cell.y, HEXW, a.x, a.y, MINE_CLEAR_R);
-          // v92 (Chris, Dec 5): the fog-left recount is done HERE, at the
-          // 0.5 s sync — not every tick. countFogInHex costs ~0.53 ms and
-          // the per-tick call was pure waste (fogLeft is only ever read
-          // as a coarse progress measure); twice a second is plenty.
-          if (QT - (m.lastSync || 0) >= 0.5) { m.lastSync = QT; fogMaskToCanvas(); m.fogLeft = countFogInHex(cell); }
-          if (step >= d - 1e-6) { m.path.shift(); if (!m.path.length) { m.target = null; m.path = null; } } // reached the fogged spot; pick the next one
-        }
-        // safety net (fog mask empty/broken, v48 behaviour): if there was
-        // no fog to clear at dig start, finish on the clock instead.
-        if (a.state === 'dig' && a.mine && (a.mine.fogTotal || 0) <= 0 && (QT - a.mine.digT0) >= ((a.mine.dur != null) ? a.mine.dur : MINE_DISCOVER_S)) finishDig(a);
-      }
-      else if (a.job === 'scout' && a.scout) stepScoutAnt(a, dt); // v51: the v1 tile machine (lead or solo)
-      else if (a.job === 'scout' && a.follow) stepFollower(a, dt); // v51: a follower walks with the lead (cp4)
+      else if (a.state === 'dig' && a.mine && a.mine.phase === 'dig') stepMinerAnt(a, dt); // v128: miner team member digging his sector of the team's hexagon
+      else if (a.job === 'scout' && a.scout) stepScoutAnt(a, dt); // v128: scout team leader tile machine
+      else if (a.job === 'scout' && a.follow) stepFollower(a, dt); // v128: scout team member explores his sector
       else if (a.job === 'soldier' && a.guard) stepSoldierUp(a, dt); // v92: the soldier patrols UPSTAIRS around the full home tile (v52 was the tight arc at the hole)
       else if (a.job === 'runner' && a.supply) stepSupplyAnt(a, dt); // v110: the runner ferries seed pieces (seed <-> storage room)
       else if (a.job === 'weeder') stepWeederAnt(a, dt); // v110: retry a waiting weeder when a plot/garden space opens
@@ -5214,7 +5508,8 @@
     }
     // CHECKPOINT 4: the ghost must touch a CLEARED hexagon — the entrance,
     // or any hexagon the miner has cleared (more cleared hexagons = more room).
-    return rectTouchesClearedHex(ghost.cx, ghost.floorY, it.w, h) && !overlapsPlaced(ghost.cx, ghost.floorY, it.w, h);
+    // v128: never on top of the entrance elevator (shaft + hole footprint).
+    return rectTouchesClearedHex(ghost.cx, ghost.floorY, it.w, h) && !overlapsPlaced(ghost.cx, ghost.floorY, it.w, h) && !rectOverlapsElevator(ghost.cx, ghost.floorY, it.w, h);
   }
 
   // ---- v107 (Chris, Dec 8 — Kristina's playtest): DRAG-TO-PLACE ----
@@ -5429,8 +5724,11 @@
   }
 
   window.BASE_ITEMS = {
-    draw: function () {
+    drawElevator: drawElevatorShaft, // v128: index.html redraws the shaft between the behind/front ant layers (queen included)
+    draw: function (phase) { // v128: 'back' = items + ants behind the entrance elevator; 'front' = ants in front + ghost/clouds; no phase = everything in depth order (harness)
       if (typeof ctx === 'undefined') return;
+      var drawBack = phase !== 'front', drawFront = phase !== 'back';
+      if (drawBack) {
       // CHECKPOINT 2: the one entrance hexagon, green OUTLINE only while
       // placing or moving (v34, Chris: the green fill inside it was a haze
       // that hid the dirt — the hexagon is now an exposed clear patch, so
@@ -5487,10 +5785,15 @@
         if (p.id === 'storageroom') drawSupplyPile(p); // v101: the pile of seed balls growing in the room's centre
         if (p.id === 'garden') drawGardenVegetation(p); // v110: vegetation growing in the four boxes
       });
-      // CHECKPOINT 3: the kids — drawn after the placed items (on top, like
-      // the queen), y-sorted among themselves by foot y. A rider is drawn by
-      // its play loop (drawRider); a walker / idler by its own sprite.
-      ANTS.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (a) { drawKid(a); });
+      // CHECKPOINT 3: the kids — drawn after the placed items, y-sorted by
+      // foot y. v128: split by entrance-elevator depth — ants behind the
+      // shaft draw here (the shaft is redrawn over them), ants in front
+      // draw after it. A rider is drawn by its play loop (drawRider).
+      ANTS.slice().sort(function (a, b) { return antDrawY(a) - antDrawY(b); }).forEach(function (a) { if (elevatorBehind(antDrawX(a), antDrawY(a))) drawKid(a); });
+      } // end drawBack
+      if (!phase) drawElevatorShaft();
+      if (drawFront) {
+      ANTS.slice().sort(function (a, b) { return antDrawY(a) - antDrawY(b); }).forEach(function (a) { if (!elevatorBehind(antDrawX(a), antDrawY(a))) drawKid(a); });
       // CHECKPOINT 2: the carried ghost — white while it can be set down, red when it cannot.
       if (mode === 'carrying' && ghost && carryId) {
         var it = itemById(carryId);
@@ -5523,6 +5826,7 @@
       // spot while it builds (v1 drawBuildCloud, after the items so the cloud
       // covers the item being revealed underneath it).
       placed.forEach(function (p) { if (p.building) drawBuildCloud(p); });
+      } // end drawFront
     },
     isPlaced: function (id) { return placed.some(function (p) { return p.id === id; }); },
     place: function (id, cx, floorY, moved) {
@@ -5531,10 +5835,10 @@
       if (!it) return false;
       // CHECKPOINT 2: a placed position (from the ghost) wins; no position = the default spot (checkpoint 1).
       var pcx = (typeof cx === 'number' ? cx : it.cx), pfy = (typeof floorY === 'number' ? floorY : it.floorY);
-      if (isRoomItem(id)) { // v127: no input path can put a room on a RED hexagon — it must be centred exactly on a cleared GREEN hexagon (no room, no direct items; neighbour overhang is fine)
+      if (isRoomItem(id)) { // v127: no input path can put a room on a RED hexagon — it must be centred exactly on a cleared GREEN hexagon (no room, no direct items; neighbour overhang is fine). v128: roomHexOccupied also covers the entrance elevator.
         var roomCy = pfy - itemH(it) / 2, roomCell = nearestClearedCell(pcx, roomCy);
         if (!roomCell || Math.hypot(roomCell.x - pcx, roomCell.y - roomCy) >= 1 || roomHexOccupied(roomCell)) return false;
-      }
+      } else if (rectOverlapsElevator(pcx, pfy, it.w, itemH(it))) return false; // v128 (Chris, Dec 12): no item on top of the entrance elevator — tap, drag, move and programmatic placement all refuse it here
       // Multiples (Chris, Nov 15): any number of copies of one type. The 1st
       // is FREE, then 10, 20, 30... seed money per type. A moved copy keeps
       // the uid and the cost it was built for — moving is not a new purchase.
@@ -5624,7 +5928,7 @@
         frontier: frontierCells().map(function (c) { return c.k; }),
         grid: HEX_GRID.map(function (c) { return { k: c.k, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100 }; }),
         tradePrices: (function () { var out = {}; TRADE_ITEMS.forEach(function (it) { out[it.id] = { count: placedCount(it.id), next: nextPrice(it.id), visible: isVisible(it.id), buildable: isBuildable(it.id) }; }); return out; })(), // v115: gated trade items are hidden (visible=false) until available
-        ants: ANTS.map(function (a) { return { id: a.id, job: a.job || null, state: a.state, tradeItem: a.tradeItem || null, train: a.train ? { trade: a.train.trade, t0: +a.train.t0.toFixed(2), until: +a.train.until.toFixed(2) } : null, mine: a.mine ? a.mine.cell.k : null, mineDur: a.mine ? (a.mine.dur != null ? a.mine.dur : null) : null, hidden: !!a.hidden, guard: a.guard ? { x: +a.guard.x.toFixed(1), y: +a.guard.y.toFixed(1), alpha: +a.guard.alpha.toFixed(2), rev: !!a.guard.rev, wait: +(a.guard.wait || 0).toFixed(2), path: a.guard.path.length } : null, supply: a.supply ? { seedId: a.supply.seedId, state: a.supply.state, carrying: !!a.supply.carrying, x: +a.supply.x.toFixed(1), y: +a.supply.y.toFixed(1) } : null, scout: a.scout ? { role: a.scout.role, state: a.scout.state, tile: a.scout.tile ? a.scout.tile.join(',') : null, x: +a.scout.x.toFixed(1), y: +a.scout.y.toFixed(1), carry: !!a.scout.carry } : (a.follow ? { role: 'follower', state: a.follow.state, tile: null, x: +a.follow.x.toFixed(1), y: +a.follow.x.toFixed(1), carry: false } : null) }; }),
+        ants: ANTS.map(function (a) { return { id: a.id, job: a.job || null, state: a.state, tradeItem: a.tradeItem || null, train: a.train ? { trade: a.train.trade, t0: +a.train.t0.toFixed(2), until: +a.train.until.toFixed(2) } : null, mine: a.mine && a.mine.cell ? a.mine.cell.k : null, mineDur: a.mine ? (a.mine.dur != null ? a.mine.dur : null) : null, mineTeam: a.mine ? (a.mine.teamId || null) : null, mineSlot: a.mine ? (a.mine.slot != null ? a.mine.slot : null) : null, hidden: !!a.hidden, guard: a.guard ? { x: +a.guard.x.toFixed(1), y: +a.guard.y.toFixed(1), alpha: +a.guard.alpha.toFixed(2), rev: !!a.guard.rev, wait: +(a.guard.wait || 0).toFixed(2), path: a.guard.path.length } : null, supply: a.supply ? { seedId: a.supply.seedId, state: a.supply.state, carrying: !!a.supply.carrying, x: +a.supply.x.toFixed(1), y: +a.supply.y.toFixed(1) } : null, scout: a.scout ? { role: a.scout.role, state: a.scout.state, tile: a.scout.tile ? a.scout.tile.join(',') : null, x: +a.scout.x.toFixed(1), y: +a.scout.y.toFixed(1), carry: !!a.scout.carry, teamId: a.scout.teamId || null, slot: a.scout.slot != null ? a.scout.slot : null, teamSize: a.scout.teamSize || null } : (a.follow ? { role: 'team', state: a.follow.state, tile: a.follow.tile || null, x: +a.follow.x.toFixed(1), y: +a.follow.y.toFixed(1), carry: false, teamId: a.follow.teamId || null, slot: a.follow.slot != null ? a.follow.slot : null, teamSize: a.follow.teamSize || null } : null) }; }),
         minerSpeed: MINER_SPEED, trainS: TRAIN_S, trainCount: { miner: TRAIN_COUNT.miner, scout: TRAIN_COUNT.scout, soldier: TRAIN_COUNT.soldier, weeder: TRAIN_COUNT.weeder, accountant: TRAIN_COUNT.accountant, runner: TRAIN_COUNT.runner }, rideCount: Object.assign({}, RIDE_COUNT), studyCount: STUDY_COUNT.desk, mineDiscoverS: MINE_DISCOVER_S, firstMineS: FIRST_MINE_S, minedCount: minedCount, guardSpeed: GUARD_SPEED, guardTile: scoutTileRect(0, 0), guardMargin: GUARD_TILE_MARGIN,
         walkF: WALK_F, queenWalkBodyW: QUEEN_WALK_BODY_W, queenWalkBodyH: QUEEN_WALK_BODY_H, minerPwS: MINER_PW_S, minerBodyW: MINER_BODY_W_PX, minerBodyH: MINER_BODY_H_PX, minerFeetRow: MINER_FEET_ROW
       };
@@ -5742,7 +6046,12 @@
     finderHeld: function () { return scoutFinderHeld; }, // v96: the held-finder flag (v1 cp4 C4.finderHeld) — true while a scout is parked on a giant seed waiting for the player's tap
     _scoutTileRect: scoutTileRect,
     _scoutTileValid: scoutTileValid,
-    _scoutStart: startScouting, // harness drives a second graduate into the scout machine (follower/solo test)
+    _scoutStart: startScouting, // harness drives a graduate into a scout team (v128)
+    _startMining: startMining, _minerTeamDur: minerTeamDur, // v128 miner teams (harness)
+    _minerTeams: function () { minerTeamPrune(); return MINER_TEAMS.map(function (t) { return { id: t.id, size: t.members.length, members: t.members.map(function (a) { return a.id; }), cell: t.cell ? t.cell.k : null, phase: t.phase, dur: t.dur, digEndsAt: t.digEndsAt, remaining: t.digEndsAt != null ? +(t.digEndsAt - QT).toFixed(2) : null, fastFirst: !!t.fastFirst, fastJoin: !!t.fastJoin }; }); },
+    _scoutTeams: function () { scoutTeamPrune(); return SCOUT_TEAMS.map(function (t) { return { id: t.id, size: t.members.length, members: t.members.map(function (a) { return a.id; }), leader: t.leader ? t.leader.id : null, tile: t.leader && t.leader.scout && t.leader.scout.tile ? t.leader.scout.tile.join(',') : null, leaderState: t.leader && t.leader.scout ? t.leader.scout.state : null, holdSeed: t.holdSeed ? { x: t.holdSeed.x, y: t.holdSeed.y } : null, delivering: !!t.delivering, returning: !!t.returning, mapDone: !!t.mapDone }; }); },
+    _elevator: function () { return { box: Object.assign({}, ELEVATOR_BOX), baseY: ELEVATOR_BASE_Y, poly: ELEVATOR_POLY.map(function (p) { return p.slice(); }) }; },
+    _rectOverlapsElevator: rectOverlapsElevator, _elevatorBehind: elevatorBehind, _moundBehind: moundBehind, _roomHexElevator: function (k) { var c = hexCellByKey(k); return c ? roomHexElevator(c) : false; },
     _scoutTileOfPt: scoutTileOfPt,
     _scoutChoices: scoutChoices,
     _scoutSelectableTile: scoutSelectableTile,
