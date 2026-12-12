@@ -359,21 +359,57 @@
   }
   function rectOf(cx, floorY, w, h) { return { x0: cx - w / 2, x1: cx + w / 2, y0: floorY - h, y1: floorY }; }
   function rectsOverlap(a, b) { return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0; }
-  // ---- v112 (Chris, Dec 12): ants walk AROUND items, not through them ----
-  // Visibility-graph routing over placed-item boxes (rooms excluded — their
-  // centres are meant to be walked into: seed pile, garden boxes). An item
-  // whose box (plus margin) contains the start or the destination is not an
-  // obstacle for that walk, so an ant can leave the desk he sat at and can
-  // arrive at the item he is going to use, and the queen can stand at her
-  // build spot. Corners are expanded by AVOID_MARGIN so feet clear the
-  // furniture. If no route exists (items walled in), the direct path is
-  // used — an ant must never get stuck.
-  var AVOID_MARGIN = 3.5;
-  function avoidBox(p) {
+  // ---- v112/v115/v125 (Chris, Dec 12): ants walk AROUND items/objects ----
+  // Visibility-graph routing over item/object boxes expanded by the
+  // walker's BODY footprint (Minkowski sum), not just his feet point.
+  // v112 treated non-queen ants as a point with a 3.5-unit margin, so
+  // their feet could hug an item's bottom clearance edge while the body
+  // — drawn UP from the feet — crossed the item: exactly the queen bug
+  // v115 fixed for her, and Chris's v124 report for the other ants.
+  // Grown ants walk at the queen's walking size (17.86 x 11.85 world;
+  // body 10.48 to the side, 11.51 above the feet, 0.52 below, measured
+  // from the walk sprite alpha) plus 1 unit clearance. Kids are
+  // half-size, so their clearance is half. The feet point must stay out
+  // of the expanded box for the BODY to clear the item.
+  // Origin/target exception is narrow (v115): a spot at/on an item
+  // (desk, ride spot, training item, build spot, bed) sits inside its
+  // expanded box, so the ant leaves/arrives through the NEAREST edge of
+  // that clearance and routes the middle of the walk around everything.
+  // The old v112 rule excluded the origin/target item for the WHOLE
+  // walk, which let an ant cross his own item from the far side.
+  // Rooms are still walked into (centre clear), but their FURNITURE is
+  // an obstacle: garden boxes and the storage room's chests/barrels
+  // (alpha-component boxes measured from the room pictures, world units
+  // relative to the room centre cx / floorY).
+  var ANT_CLEAR_X = 11.5, ANT_CLEAR_TOP = 1.5, ANT_CLEAR_BOT = 12.5;
+  var ROOM_FURNITURE = {
+    garden: [[-51.8, -0.8, -124.5, -102.4], [0.8, 51.9, -124.5, -102.4], [-64.4, -33.3, -93.4, -43.4], [33.3, 64.4, -93.4, -43.4]],
+    storageroom: [[-63.8, -43.5, -97.6, -75.5], [43.5, 63.7, -97.6, -75.5], [-48.1, -29.7, -122.4, -102.4], [29.5, 47.9, -122.4, -102.4], [-33.8, -21.7, -139.1, -122.2], [-19.8, -7.8, -140.0, -123.1]]
+  };
+  function expandBox(b, scale) {
+    var f = (scale == null ? 1 : scale);
+    return { x0: b.x0 - ANT_CLEAR_X * f, x1: b.x1 + ANT_CLEAR_X * f, y0: b.y0 - ANT_CLEAR_TOP * f, y1: b.y1 + ANT_CLEAR_BOT * f, kind: b.kind, id: b.id, uid: b.uid, cx: b.cx, cy: b.cy, raw: { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 } };
+  }
+  function itemRawBox(p) {
     var im = IMGS[p.id];
     var h = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
-    return { x0: p.cx - p.w / 2 - AVOID_MARGIN, x1: p.cx + p.w / 2 + AVOID_MARGIN, y0: p.floorY - h - AVOID_MARGIN, y1: p.floorY + AVOID_MARGIN };
+    return { x0: p.cx - p.w / 2, x1: p.cx + p.w / 2, y0: p.floorY - h, y1: p.floorY, id: p.id, uid: p.uid };
   }
+  function antObstacles(scale) {
+    var out = [];
+    for (var i = 0; i < placed.length; i++) {
+      var p = placed[i];
+      if (isRoomItem(p.id)) {
+        var furn = ROOM_FURNITURE[p.id] || [];
+        for (var j = 0; j < furn.length; j++) {
+          var r = furn[j];
+          out.push(expandBox({ x0: p.cx + r[0], x1: p.cx + r[1], y0: p.floorY + r[2], y1: p.floorY + r[3], kind: 'furniture', id: p.id, uid: p.uid }, scale));
+        }
+      } else out.push(expandBox(itemRawBox(p), scale));
+    }
+    return out;
+  }
+  function queenObstacles() { return antObstacles(1); }
   function pointInBox(x, y, b) { return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; }
   function segHitsBox(x0, y0, x1, y1, b) { // segment vs box INTERIOR (grazing an edge/corner is allowed)
     var e = 0.02, lo = { x: b.x0 + e, y: b.y0 + e }, hi = { x: b.x1 - e, y: b.y1 - e };
@@ -384,57 +420,11 @@
     else { var tc = (lo.y - y0) / dy, td = (hi.y - y0) / dy; t0 = Math.max(t0, Math.min(tc, td)); t1 = Math.min(t1, Math.max(tc, td)); }
     return t1 > t0;
   }
-  function avoidObstacles(sx, sy, dx, dy) {
-    var out = [];
-    for (var i = 0; i < placed.length; i++) {
-      var p = placed[i];
-      if (isRoomItem(p.id)) continue;
-      var b = avoidBox(p);
-      if (pointInBox(sx, sy, b) || pointInBox(dx, dy, b)) continue; // origin / target item
-      out.push(b);
-    }
-    return out;
-  }
-  function segBlocked(sx, sy, dx, dy) {
-    var obs = avoidObstacles(sx, sy, dx, dy);
-    for (var i = 0; i < obs.length; i++) if (segHitsBox(sx, sy, dx, dy, obs[i])) return true;
-    return false;
-  }
-  function routeAround(sx, sy, dx, dy) { return routeWithObstacles(sx, sy, dx, dy, avoidObstacles(sx, sy, dx, dy)); }
-  // ---- v115 (Chris, Dec 12): the QUEEN walks around everything ----
-  // Root cause of the queen-through-the-slide: v112 routing treated the
-  // walker as a POINT with a 3.5-unit margin. The queen's feet could run
-  // along the slide's bottom clearance edge (floorY + 3.5) while her body
-  // — 17.86 wide x 11.85 high, drawn UP from her feet — overlapped the
-  // slide, so she visibly walked through it. Queen routing therefore
-  // expands every item box by her actual body footprint (Minkowski sum):
-  // body extends 10.48 to the side, 11.51 above her feet and 0.52 below
-  // (measured from queen-walk.webp alpha, drawn at QUEEN_UNDER_W), plus a
-  // 1-unit clearance. Her feet point must stay out of the expanded box
-  // for her BODY to clear the item. Build spots sit in front of an item
-  // (floorY + 6, inside the expanded box) and her bed spot is on the bed,
-  // so routeQueen approaches/leaves through the nearest edge point of the
-  // endpoint clearance — the only narrow origin/target exception — and
-  // routes the middle of the walk around every item, park items included.
-  var QUEEN_CLEAR_X = 11.5, QUEEN_CLEAR_TOP = 1.5, QUEEN_CLEAR_BOT = 12.5;
-  function queenAvoidBox(p) {
-    var im = IMGS[p.id];
-    var h = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
-    return { x0: p.cx - p.w / 2 - QUEEN_CLEAR_X, x1: p.cx + p.w / 2 + QUEEN_CLEAR_X, y0: p.floorY - h - QUEEN_CLEAR_TOP, y1: p.floorY + QUEEN_CLEAR_BOT, id: p.id, uid: p.uid };
-  }
-  function queenObstacles() {
-    var out = [];
-    for (var i = 0; i < placed.length; i++) {
-      if (isRoomItem(placed[i].id)) continue; // rooms are walked into, as in v112
-      out.push(queenAvoidBox(placed[i]));
-    }
-    return out;
-  }
   function pushOutsideBoxes(x, y, obs) { // nearest way out of any clearance box containing (x,y)
-    // Nearest boundary, NOT the boundary toward the destination: a build
-    // spot sits just in front of (below) its item, so she steps out the
-    // bottom edge she came in by — pushing toward a destination beyond
-    // the item would send her straight through its body.
+    // Nearest boundary, NOT the boundary toward the destination: a spot
+    // sits just in front of (below) its item, so the ant steps out the
+    // bottom edge he came in by — pushing toward a destination beyond
+    // the item would send him straight through its body.
     var px = x, py = y;
     for (var iter = 0; iter < 12; iter++) {
       var hit = null;
@@ -449,36 +439,44 @@
     }
     return { x: px, y: py };
   }
-  function routeQueen(sx, sy, dx, dy) {
-    var obs = queenObstacles(), pre = [], post = [];
+  function routeBody(sx, sy, dx, dy, obs, allowSameBox) {
+    var pre = [], post = [];
     var startIn = obs.some(function (b) { return pointInBox(sx, sy, b); });
     var destIn = obs.some(function (b) { return pointInBox(dx, dy, b); });
-    var sameBox = startIn && destIn && obs.some(function (b) { return pointInBox(sx, sy, b) && pointInBox(dx, dy, b); });
-    if (sameBox && Math.hypot(dx - sx, dy - sy) < 40) return [{ x: dx, y: dy }]; // already at/on the same item (e.g. reaction spot -> bed edge)
+    var same = null;
+    if (startIn && destIn) for (var i = 0; i < obs.length; i++) if (pointInBox(sx, sy, obs[i]) && pointInBox(dx, dy, obs[i])) { same = obs[i]; break; }
+    // Already at/on the same item (queen reaction spot -> bed edge; an
+    // ant stepping from his item to a spot in front of it): direct only
+    // for the queen's established case, or when the segment does not
+    // cross the item's actual body.
+    if (same && Math.hypot(dx - sx, dy - sy) < 40 && (allowSameBox || !segHitsBox(sx, sy, dx, dy, same.raw))) return [{ x: dx, y: dy }];
     var mx = sx, my = sy, nx = dx, ny = dy;
     if (startIn) { var exit = pushOutsideBoxes(sx, sy, obs); pre.push(exit); mx = exit.x; my = exit.y; }
     if (destIn) { var entry = pushOutsideBoxes(dx, dy, obs); post.push({ x: dx, y: dy }); nx = entry.x; ny = entry.y; }
-    // Middle leg avoids every item. If an endpoint could not be pushed
-    // clear (items packed wall-to-wall), exclude only the boxes still
-    // containing that endpoint so she is never stuck; the walled-in direct
-    // fallback in routeWithObstacles remains the last resort.
+    // Middle leg avoids every item/object. If an endpoint could not be
+    // pushed clear (items packed wall-to-wall), exclude only the boxes
+    // still containing that endpoint so the ant is never stuck; the
+    // walled-in direct fallback in routeWithObstacles is the last resort.
     var use = obs.filter(function (b) { return !pointInBox(mx, my, b) && !pointInBox(nx, ny, b); });
     var mid = (Math.hypot(nx - mx, ny - my) < 0.01) ? [] : routeWithObstacles(mx, my, nx, ny, use);
     var path = pre.concat(mid, post), out = [];
-    for (var i = 0; i < path.length; i++) {
+    for (var j = 0; j < path.length; j++) {
       var q = out[out.length - 1];
-      if (!q || Math.hypot(path[i].x - q.x, path[i].y - q.y) > 0.01) out.push({ x: path[i].x, y: path[i].y });
+      if (!q || Math.hypot(path[j].x - q.x, path[j].y - q.y) > 0.01) out.push({ x: path[j].x, y: path[j].y });
     }
     return out.length ? out : [{ x: dx, y: dy }];
   }
-  function segBlockedQueen(sx, sy, dx, dy) { // re-route check: endpoint clearance (leaving bed / arriving at build spot) is not a blockage
-    var obs = queenObstacles();
+  function routeAround(sx, sy, dx, dy, scale) { return routeBody(sx, sy, dx, dy, antObstacles(scale), false); }
+  function routeQueen(sx, sy, dx, dy) { return routeBody(sx, sy, dx, dy, antObstacles(1), true); }
+  function segBlockedObs(sx, sy, dx, dy, obs) { // re-route check: leaving an item's clearance is not a blockage; entering/crossing one is
     for (var i = 0; i < obs.length; i++) {
-      if (pointInBox(sx, sy, obs[i]) || pointInBox(dx, dy, obs[i])) continue;
+      if (pointInBox(sx, sy, obs[i])) continue;
       if (segHitsBox(sx, sy, dx, dy, obs[i])) return true;
     }
     return false;
   }
+  function segBlocked(sx, sy, dx, dy, scale) { return segBlockedObs(sx, sy, dx, dy, antObstacles(scale)); }
+  function segBlockedQueen(sx, sy, dx, dy) { return segBlocked(sx, sy, dx, dy, 1); }
   function routeWithObstacles(sx, sy, dx, dy, obs) {
     var direct = [{ x: dx, y: dy }];
     var blocked = false, i, j;
@@ -514,16 +512,19 @@
     while (cur > 0) { path.unshift({ x: nodes[cur].x, y: nodes[cur].y }); cur = prev[cur]; }
     return path.length ? path : direct;
   }
-  if (typeof window !== 'undefined') { window.BASE_ROUTE = routeAround; window.BASE_ROUTE_QUEEN = routeQueen; } // cp6: accountant routes around items; the queen's own underground leg uses her body-footprint router
-  // ---- v113 (Chris, Dec 12): ants walk AROUND upstairs objects too ----
+  if (typeof window !== 'undefined') { window.BASE_ROUTE = routeAround; window.BASE_ROUTE_QUEEN = routeQueen; } // cp6: accountant routes around items body-and-all (grown-ant footprint); the queen's underground leg likewise
+  // ---- v113/v125 (Chris, Dec 12): ants walk AROUND upstairs objects ----
   // The ant mound, seeds and the seed money bank upstairs are obstacles,
-  // same visibility-graph routing as the underground items. Target
-  // exceptions: the mound HOLE is reached via the emerge spot just out of
-  // it (come around the mound to the hole, never cross the mound body);
-  // a SEED is approached to its edge; the BANK door/walk/hammer points are
-  // inside the bank box, so the bank is excluded for its own journeys
-  // (origin/target rule) while mound/seeds are still avoided. The locked
-  // checkpoint-5 squirrel scene is NOT routed (its path is approved art).
+  // expanded by the grown-ant body footprint like the underground items
+  // (v125 — v113 used the same 3.5-unit point margin). Target exceptions
+  // stay narrow: the mound HOLE is reached via the emerge spot just out
+  // of it, then out of the mound's body clearance (come around the
+  // mound to the hole, never cross the mound body); a SEED is approached
+  // to the edge of its body clearance, so the body clears the seed; the
+  // BANK door/walk/hammer points are inside the bank clearance, so the
+  // ant enters/leaves through its nearest edge (the front) and routes
+  // the middle of the walk around everything. The locked checkpoint-5
+  // squirrel scene is NOT routed (its path is approved art).
   // Mound body measured from the surface art (plain-image dome x110-410,
   // y460-720 mapped to world); the hole sits on its front-right face and
   // the emerge spot is just outside the box, south-east.
@@ -534,7 +535,7 @@
     return { x0: h.x - 46.8, x1: h.x + 4.2, y0: h.y - 38.3, y1: h.y + 7.7, kind: 'mound' };
   }
   function upObstacles() {
-    var out = [moundBox()], i, g, sm;
+    var out = [expandBox(moundBox(), 1)], i, g, sm;
     if (typeof SCOUT_GIANTS !== 'undefined' && SCOUT_GIANTS) for (i = 0; i < SCOUT_GIANTS.length; i++) {
       g = SCOUT_GIANTS[i];
       if (g.gone) continue;
@@ -543,26 +544,26 @@
       var found = false;
       if (typeof SUPPLY_SEEDS !== 'undefined' && SUPPLY_SEEDS) for (var j = 0; j < SUPPLY_SEEDS.length; j++) if (SUPPLY_SEEDS[j].id === g.id) found = true;
       if (!found && typeof scoutFogAt === 'function' && scoutFogAt(g.x, g.y) > 128) continue;
-      out.push({ x0: g.x - 62 - AVOID_MARGIN, x1: g.x + 62 + AVOID_MARGIN, y0: g.y - 46 - AVOID_MARGIN, y1: g.y + 46 + AVOID_MARGIN, kind: 'seed', id: g.id, cx: g.x, cy: g.y });
+      out.push(expandBox({ x0: g.x - 62, x1: g.x + 62, y0: g.y - 46, y1: g.y + 46, kind: 'seed', id: g.id, cx: g.x, cy: g.y }, 1));
     }
     if (typeof SCOUT_SMALL !== 'undefined' && SCOUT_SMALL) for (i = 0; i < SCOUT_SMALL.length; i++) {
       sm = SCOUT_SMALL[i];
       if (sm.taken) continue;
       if (typeof scoutFogAt === 'function' && scoutFogAt(sm.x, sm.y) > 128) continue;
-      out.push({ x0: sm.x - 7 - AVOID_MARGIN, x1: sm.x + 7 + AVOID_MARGIN, y0: sm.y - 5 - AVOID_MARGIN, y1: sm.y + 5 + AVOID_MARGIN, kind: 'seed', cx: sm.x, cy: sm.y });
+      out.push(expandBox({ x0: sm.x - 7, x1: sm.x + 7, y0: sm.y - 5, y1: sm.y + 5, kind: 'seed', cx: sm.x, cy: sm.y }, 1));
     }
     try {
       var bk = (typeof window !== 'undefined' && ((window.cp6 && window.cp6.bank) || (window.cp5 && window.cp5.bank))) || null;
       if (bk && (bk.built || bk.acorn) && bk.x > 0 && bk.y > 0)
-        out.push({ x0: bk.x - 57 - AVOID_MARGIN, x1: bk.x + 57 + AVOID_MARGIN, y0: bk.y - 47 - AVOID_MARGIN, y1: bk.y + 47 + AVOID_MARGIN, kind: 'bank', cx: bk.x, cy: bk.y });
+        out.push(expandBox({ x0: bk.x - 57, x1: bk.x + 57, y0: bk.y - 47, y1: bk.y + 47, kind: 'bank', cx: bk.x, cy: bk.y }, 1));
     } catch (e) {}
     return out;
   }
-  function boxEdgePoint(b, fx, fy) { // the point on box b's edge nearest the approach from (fx,fy), pushed a hair outside
-    var cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, dx = fx - cx, dy = fy - cy;
+  function boxEdgePoint(b, fx, fy) { // the point on box b's edge nearest the approach from (fx,fy), pushed a hair outside (ray from the object's own centre, so a seed approached from the side is met at its side)
+    var cx = (b.cx != null ? b.cx : (b.x0 + b.x1) / 2), cy = (b.cy != null ? b.cy : (b.y0 + b.y1) / 2), dx = fx - cx, dy = fy - cy;
     if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return { x: b.x1 + 1, y: cy };
-    var tx = Math.abs(dx) > 1e-6 ? ((b.x1 - b.x0) / 2 + 1) / Math.abs(dx) : Infinity;
-    var ty = Math.abs(dy) > 1e-6 ? ((b.y1 - b.y0) / 2 + 1) / Math.abs(dy) : Infinity;
+    var tx = Math.abs(dx) > 1e-6 ? ((dx > 0 ? b.x1 - cx : cx - b.x0) + 1) / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-6 ? ((dy > 0 ? b.y1 - cy : cy - b.y0) + 1) / Math.abs(dy) : Infinity;
     var t = Math.min(tx, ty);
     return { x: cx + dx * t, y: cy + dy * t };
   }
@@ -600,7 +601,18 @@
         dx = ep2.x; dy = ep2.y; break;
       }
     }
-    var use = obs.filter(function (o) { return !pointInBox(sx, sy, o) && !pointInBox(dx, dy, o); }); // origin/target exclusion (bank door, own seed edge...)
+    // v125: any other endpoint inside a body clearance (bank door/walk/
+    // hammer point, emerge spot inside the mound clearance, a patrol or
+    // follower point inside an object) leaves/arrives through the
+    // nearest clearance edge; the middle leg avoids every object. The
+    // old origin/target exclusion let the whole walk cross that object.
+    if (obs.some(function (o) { return pointInBox(sx, sy, o); }) && !obs.some(function (o) { return pointInBox(sx, sy, o) && pointInBox(dx, dy, o); })) {
+      var exitUp = pushOutsideBoxes(sx, sy, obs); pre.push(exitUp); sx = exitUp.x; sy = exitUp.y;
+    }
+    if (obs.some(function (o) { return pointInBox(dx, dy, o); }) && !obs.some(function (o) { return pointInBox(sx, sy, o) && pointInBox(dx, dy, o); })) {
+      var entryUp = pushOutsideBoxes(dx, dy, obs); post.unshift({ x: dx, y: dy }); dx = entryUp.x; dy = entryUp.y;
+    }
+    var use = obs.filter(function (o) { return !pointInBox(sx, sy, o) && !pointInBox(dx, dy, o); }); // endpoints still inside a clearance (packed objects) — never stuck
     var mid = (sx === dx && sy === dy) ? [] : routeWithObstacles(sx, sy, dx, dy, use);
     var path = pre.concat(mid, post), out = [];
     for (i = 0; i < path.length; i++) {
@@ -621,14 +633,7 @@
     }
     return out;
   }
-  function segBlockedUp(sx, sy, dx, dy) {
-    var obs = upObstacles();
-    for (var i = 0; i < obs.length; i++) {
-      if (pointInBox(sx, sy, obs[i]) || pointInBox(dx, dy, obs[i])) continue;
-      if (segHitsBox(sx, sy, dx, dy, obs[i])) return true;
-    }
-    return false;
-  }
+  function segBlockedUp(sx, sy, dx, dy) { return segBlockedObs(sx, sy, dx, dy, upObstacles()); } // v125: leaving a clearance is not a blockage; crossing/entering one is
   if (typeof window !== 'undefined') { window.BASE_ROUTE_UP = routeUp; window.BASE_ROUTE_UP_LEGS = routeUpLegs; } // cp6's upstairs journeys (queen to bank, accountant to door) route around mound/seeds/bank too
   function overlapsPlaced(cx, floorY, w, h) {
     var r = rectOf(cx, floorY, w, h);
@@ -1751,10 +1756,10 @@
     var a = { id: 'k' + (++antN), gen: g, x: x, y: y, state: 'idle', path: [], cb: null, wf: 0, flip: false, m: KID_SCALE, ph: Math.random() * 3, slot: null, arrT: null, growT0: null, hidden: false, rode: false, schooled: false, toSchool: false, schoolDesk: null, wanderAt: 0 };
     ANTS.push(a); g.kids.push(a); return a;
   }
-  function walkAnt(a, p, cb) { a.state = 'walk'; a.path = routeAround(a.x, a.y, p.x, p.y); a.routeDest = { x: p.x, y: p.y }; a.routeN = placed.length; a.cb = cb || null; } // v1 walkAnt; v112: routed around placed items
+  function walkAnt(a, p, cb) { a.state = 'walk'; a.path = routeAround(a.x, a.y, p.x, p.y, a.m); a.routeDest = { x: p.x, y: p.y }; a.routeN = placed.length; a.cb = cb || null; } // v1 walkAnt; v125: routed around placed items/room furniture with THIS ant's body clearance (kid half, grown full)
   function stepAnt(a, dt) { // v1 stepAnt (world coords)
     if (a.state !== 'walk') return;
-    if (a.path.length && a.routeDest && a.routeN !== placed.length) { a.routeN = placed.length; if (segBlocked(a.x, a.y, a.path[0].x, a.path[0].y)) a.path = routeAround(a.x, a.y, a.routeDest.x, a.routeDest.y); } // v112: re-route if an item was built in his path
+    if (a.path.length && a.routeDest && a.routeN !== placed.length) { a.routeN = placed.length; var px125 = a.x, py125 = a.y, blocked125 = false; for (var pi125 = 0; pi125 < a.path.length; pi125++) { var last125 = pi125 === a.path.length - 1; if (!(last125 && antObstacles(a.m).some(function (b) { return pointInBox(a.routeDest.x, a.routeDest.y, b); })) && segBlocked(px125, py125, a.path[pi125].x, a.path[pi125].y, a.m)) { blocked125 = true; break; } px125 = a.path[pi125].x; py125 = a.path[pi125].y; } if (blocked125) a.path = routeAround(a.x, a.y, a.routeDest.x, a.routeDest.y, a.m); } // v125: re-route around an item built anywhere in his remaining path, body and all
     // CHECKPOINT 4: a miner walks at MINER_SPEED (a.spd) to his hex — 3x
     // slower than a scout. Every other ant uses the v1 speed below.
     var sp = (a.spd != null) ? a.spd : (a.m <= KID_SCALE ? KID_SPEED : AD_SPEED * a.m);
@@ -2207,7 +2212,9 @@
       if (a.state !== 'idle' || a.slot || a.rode || a.m > KID_SCALE || a.schooled || a.toSchool) continue;
       if (QT < a.wanderAt) continue;
       a.wanderAt = QT + 4 + Math.random() * 4;
-      walkAnt(a, { x: bx + (Math.random() * 2 - 1) * 18, y: by + 6 + (Math.random() * 2 - 1) * 6 });
+      var wp125 = { x: bx + (Math.random() * 2 - 1) * 18, y: by + 6 + (Math.random() * 2 - 1) * 6 };
+      wp125 = pushOutsideBoxes(wp125.x, wp125.y, antObstacles(a.m)); // v125: a wander spot never sits inside an item
+      walkAnt(a, wp125);
     }
   }
   function checkSlidePass(g) {
@@ -2842,7 +2849,11 @@
   function nearestFogHex(cell, x, y) {
     // The nearest still-fogged fog-mask cell centre inside hexagon cell
     // (v1's nearestFog). Returns null when the hexagon's interior is fully
-    // revealed — that is the dig's completion, not a timer.
+    // revealed — that is the dig's completion, not a timer. v125: fog
+    // cells inside an item's body clearance are not dig targets (an item
+    // may overlap into the hexagon being dug; he digs around it and his
+    // clear radius lifts the fog behind it).
+    var obs125 = antObstacles(1);
     var R = HEXW / 2 + FOG_FEATHER, f2 = FOG_FEATHER / 2;
     var i0 = Math.max(0, Math.floor((cell.x - R) / FOG_FC)), i1 = Math.min(FOG_FW - 1, Math.ceil((cell.x + R) / FOG_FC));
     var j0 = Math.max(0, Math.floor((cell.y - R) / FOG_FC)), j1 = Math.min(FOG_FH - 1, Math.ceil((cell.y + R) / FOG_FC));
@@ -2853,6 +2864,9 @@
         if (hexDist(px, py, cell.x, cell.y, HEXW) >= -f2) continue;
         k = j * FOG_FW + i;
         if (fogMask[k] <= MINE_FOG_CLEAR) continue;
+        var inObs125 = false;
+        for (var oi125 = 0; oi125 < obs125.length; oi125++) if (pointInBox(px, py, obs125[oi125])) { inObs125 = true; break; }
+        if (inObs125) continue;
         dd = (px - x) * (px - x) + (py - y) * (py - y);
         if (dd < bd) { bd = dd; best = { x: px, y: py }; }
       }
@@ -3195,7 +3209,15 @@
   function scoutSmallSeedFound() { for (var i = 0; i < SCOUT_SMALL.length; i++) if (!SCOUT_SMALL[i].taken && scoutFogAt(SCOUT_SMALL[i].x, SCOUT_SMALL[i].y) <= SCOUT_FOG_CLEAR) return i; return -1; }
   // ---- the walk helpers (v1 walkSimple / trail) ----
   function scoutTrail(S, d) { S.wf += d / (KSTEP * K_SIDE_AD * KW); var L = S.trail, p = L[L.length - 1]; if (!p || Math.hypot(p.x - S.x, p.y - S.y) > 1.5) { L.push({ x: S.x, y: S.y }); if (L.length > 600) L.shift(); } }
+  function rerouteFirstLegUp(S) { // v125: an object revealed/built in his path mid-walk (seed uncovered by the scout, bank built) — detour around it to the same waypoint, body and all. A waypoint INSIDE a clearance is an entry/exit exception leg (emerge spot, bank entry, patrol point in a seed): never re-route it, or the entry leg loops forever.
+    if (!S.path || !S.path.length) return;
+    var wp = S.path[0], obs = upObstacles();
+    for (var i = 0; i < obs.length; i++) if (pointInBox(wp.x, wp.y, obs[i])) return;
+    if (segBlockedUp(S.x, S.y, wp.x, wp.y))
+      S.path = routeUp(S.x, S.y, wp.x, wp.y).concat(S.path.slice(1));
+  }
   function scoutWalkSimple(S, dt, speed, done) {
+    rerouteFirstLegUp(S);
     var left = speed * dt;
     while (left > 1e-9 && S.path.length) {
       var p = S.path[0], dx = p.x - S.x, dy = p.y - S.y, dd = Math.hypot(dx, dy);
@@ -3334,7 +3356,11 @@
       // choice and seed rules are unchanged.
       if (!S.upPath) S.upPath = routeUp(S.x, S.y, S.target.x, S.target.y, { stopAtEdge: true });
       var wp = S.upPath[0] || S.target;
-      if (segBlockedUp(S.x, S.y, wp.x, wp.y)) { S.upPath = routeUp(S.x, S.y, S.target.x, S.target.y, { stopAtEdge: true }); wp = S.upPath[0] || S.target; } // v113: a seed revealed by clearing fog mid-walk — re-route around it
+      // v125: re-route around a seed revealed mid-walk, but NEVER on an
+      // exception leg (waypoint inside a clearance — the emerge->hole
+      // leg to the tile centre): re-routing that leg reset the path
+      // every frame and the scout oscillated at the mound forever.
+      if (!upObstacles().some(function (o) { return pointInBox(wp.x, wp.y, o); }) && segBlockedUp(S.x, S.y, wp.x, wp.y)) { S.upPath = routeUp(S.x, S.y, S.target.x, S.target.y, { stopAtEdge: true }); wp = S.upPath[0] || S.target; }
       var dx = wp.x - S.x, dy = wp.y - S.y, dd = Math.hypot(dx, dy);
       if (dd > 1e-6) S.dir = Math.atan2(dy, dx);
       var st = Math.min(left, dd);
@@ -4005,12 +4031,20 @@
     // v112: if the bank is not built (or full), stepAccountantAnt sends him
     // walking the dug-out hexagons instead of standing frozen.
   }
-  function accountantWanderPoint() { // v112: a random spot inside a random dug-out (cleared) hexagon
+  function accountantWanderPoint() { // v112: a random spot inside a random dug-out (cleared) hexagon; v125: never inside an item's body clearance
     var cells = HEX_GRID.filter(function (cell) { return clearedCells[cell.k]; });
     if (!cells.length) return null;
-    var cell = cells[Math.floor(Math.random() * cells.length)];
-    var ang = Math.random() * Math.PI * 2, rad = Math.random() * HEXW * 0.3;
-    return { x: cell.x + Math.cos(ang) * rad, y: cell.y + Math.sin(ang) * rad * 0.8, cellK: cell.k };
+    var obs = antObstacles(1), p = null;
+    for (var tries = 0; tries < 12; tries++) {
+      var cell = cells[Math.floor(Math.random() * cells.length)];
+      var ang = Math.random() * Math.PI * 2, rad = Math.random() * HEXW * 0.3;
+      p = { x: cell.x + Math.cos(ang) * rad, y: cell.y + Math.sin(ang) * rad * 0.8, cellK: cell.k };
+      var inside = false;
+      for (var i = 0; i < obs.length; i++) if (pointInBox(p.x, p.y, obs[i])) { inside = true; break; }
+      if (!inside) return p;
+    }
+    var out = pushOutsideBoxes(p.x, p.y, obs);
+    return { x: out.x, y: out.y, cellK: p.cellK };
   }
   function stepAccountantAnt(a, dt) { // v112 (Chris, Dec 12): a trained accountant with no bank to work in WALKS the available dug-out hexagons until the bank is built (cp6 pulls him in then); a fifth accountant (bank full) wanders the same way. Visible the whole time.
     if (a.bank || a.train || a.tradeItem) return;
@@ -4072,6 +4106,7 @@
     if (!g) return;
     if (g.wait > 0) { g.wait -= dt; return; }
     g.alpha = clamp(g.alpha + dt / GUARD_FADE_S, 0, 1);
+    rerouteFirstLegUp(g); // v125: patrol detours around a seed/bank revealed in his leg
     var left = GUARD_SPEED * dt, n = 0;
     while (left > 1e-9 && n++ < 8) {
       if (!g.path.length) { g.rev = !g.rev; g.path = routeUpLegs(g.x, g.y, guardRoute(a, g.rev)); } // v113: patrol legs around mound/seeds/bank
@@ -4102,11 +4137,17 @@
         if (!m.target) {
           var n = nearestFogHex(cell, a.x, a.y);
           if (!n) { finishDig(a); }
-          else m.target = n;
+          else { m.target = n; m.path = null; }
         }
         if (a.state === 'dig' && m.target) {
+          // v125: dig-walk routes around items overlapping into the
+          // hexagon, body and all (fog targets inside an item's clearance
+          // are already skipped by nearestFogHex).
+          if (!m.path || !m.path.length) m.path = routeAround(a.x, a.y, m.target.x, m.target.y, 1);
+          else if (m.path.length > 1 && segBlocked(a.x, a.y, m.path[0].x, m.path[0].y, 1)) m.path = routeAround(a.x, a.y, m.target.x, m.target.y, 1); // final entry leg never re-routes (would loop)
+          var wp125 = m.path[0] || m.target;
           // walk toward the nearest fogged spot at the miner's dig speed
-          var dx = m.target.x - a.x, dy = m.target.y - a.y, d = Math.hypot(dx, dy);
+          var dx = wp125.x - a.x, dy = wp125.y - a.y, d = Math.hypot(dx, dy);
           var step = Math.min((m.spd || MINER_SPEED) * dt, d);
           if (d > 1e-6) {
             a.x += dx / d * step; a.y += dy / d * step;
@@ -4123,7 +4164,7 @@
           // the per-tick call was pure waste (fogLeft is only ever read
           // as a coarse progress measure); twice a second is plenty.
           if (QT - (m.lastSync || 0) >= 0.5) { m.lastSync = QT; fogMaskToCanvas(); m.fogLeft = countFogInHex(cell); }
-          if (step >= d - 1e-6) m.target = null; // reached the fogged spot; pick the next one
+          if (step >= d - 1e-6) { m.path.shift(); if (!m.path.length) { m.target = null; m.path = null; } } // reached the fogged spot; pick the next one
         }
         // safety net (fog mask empty/broken, v48 behaviour): if there was
         // no fog to clear at dig start, finish on the clock instead.
@@ -5459,7 +5500,7 @@
     _nextPrice: nextPrice, // v106: the next-copy price of any item (read-only, for the harness)
     _priceForCount: priceForCount, // v112: price ladder by copy count (read-only, for the harness)
     _isBuildable: isBuildable, _tradeGateOpen: tradeGateOpen, // v112: build-order gating (read-only, for the harness)
-    _routeAround: routeAround, _segBlocked: segBlocked, _routeQueen: routeQueen, _segBlockedQueen: segBlockedQueen, _queenObstacles: queenObstacles, // v112/v115: walk-around routing (read-only, for the harness)
+    _routeAround: routeAround, _segBlocked: segBlocked, _routeQueen: routeQueen, _segBlockedQueen: segBlockedQueen, _queenObstacles: queenObstacles, _antObstacles: antObstacles, // v112/v115/v125: walk-around routing, body clearance per ant size (read-only, for the harness)
     _routeUp: routeUp, _upObstacles: upObstacles, _segBlockedUp: segBlockedUp, get _moundBox() { return moundBox(); }, // v113: upstairs walk-around (read-only, for the harness)
     _easelSpec: function () { return { chalk: { w: itemById('easelchalk').w, h: itemById('easelchalk').w * 413 / 300, loopW: 300 * KS_CHALK_S, loopH: 413 * KS_CHALK_S }, map: { w: itemById('easelmap').w, h: itemById('easelmap').w * 343 / 300, loopW: 300 * KS_MAP_S, loopH: 343 * KS_MAP_S } }; }, // v112: placed easel size vs animation size
     _menuDrag: function () { return menuDrag ? { id: menuDrag.id, dragging: menuDrag.dragging, roomView: !!menuDrag.roomView } : null; }, // v107: the menu-card drag state (read-only, for the harness)
