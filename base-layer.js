@@ -119,10 +119,10 @@
   var TRADE_ITEMS = [
     { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
     { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree.png?v=110', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a weeder — he prunes the bonsai, then grows food in a garden' },
-    { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an accountant — he keeps the books and works in the seed money bank' },
+    { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an accountant — he keeps the books for the colony' },
     { id: 'easelmap',   name: 'Easel (map)',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
     { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
-    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 0, trade: 'runner', desc: 'Trains a runner — he carries seed pieces to the storage room' }
+    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 0, trade: 'runner', desc: 'Trains a runner — he carries seed pieces home' }
   ];
   // v101 (Chris, Dec 6): the scout's FREE item is the MAP easel — the
   // chalkboard is no longer a scout trainer at all (it is the supply chain
@@ -5443,8 +5443,8 @@
     if (storageUnlocked && !isBuilt('storageroom')) return 'You had an idea! Build a storage room on the cube tab to store seeds.'; // v106: the room comes from the 5-brain idea, not from the scout finding a seed
     if (!isBuilt('bonsai')) return 'Build the bonsai tree on the hammer tab to train a weeder — he grows food, water and seed money.';
     if (!isBuilt('garden')) return 'Build a Garden on the cube tab — up to four weeders can work its boxes.';
-    if (!isBuilt('easelchalk')) return 'Build the chalkboard on the hammer tab to train an accountant — he works in the seed money bank.';
-    if (!isBuilt('treadmill')) return 'Build the treadmill on the hammer tab to train a runner — he carries seed pieces to the storage room.';
+    if (!isBuilt('easelchalk')) return 'Build the chalkboard on the hammer tab to train an accountant — he keeps the books.'; // v114: never name a future idea/prize
+    if (!isBuilt('treadmill')) return 'Build the treadmill on the hammer tab to train a runner — he carries seed pieces home.';
     if (tradeWorkerCount('soldier') === 0) return 'Train a grown ant at the dumbbells to become a soldier — he patrols the mound and protects the colony.';
     return 'Your colony is growing — keep building, and watch the ants work. Tap any placed item to see what it does.';
   }
@@ -6070,7 +6070,7 @@
     if (a.job === 'scout') return a.scout ? (a.scout.carry ? 'Carrying a giant seed home' : 'Scouting') : 'Going to scout';
     if (a.job === 'soldier') return a.guard ? 'Patrolling upstairs' : 'Going to guard';
     if (a.job === 'weeder') return a.weed && a.weed.gardenUid ? 'Working in the garden' : a.weed && a.weed.plotId ? 'Raking his garden plot' : 'Waiting for a garden plot';
-    if (a.job === 'accountant') return a.bank && a.bank.state === 'in' ? 'Working in the seed money bank' : a.bank ? 'Going to the seed money bank' : 'Waiting for the seed money bank';
+    if (a.job === 'accountant') return a.bank && a.bank.state === 'in' ? 'Keeping the books' : a.bank ? 'Going to keep the books' : 'Waiting to keep the books'; // v114: roster must not name the unwon bank idea
     if (a.job === 'runner') { // the runner's round trip, in plain words
       var S = a.supply;
       if (!S) return 'Going to run seeds';
@@ -6240,15 +6240,16 @@
       hammer: BASE + 'assets/hammer-icon.svg', brain: BASE + 'assets/iBrain.webp', noIdea: BASE + 'assets/no-idea.svg', workbench: BASE + 'assets/worktable-chris.png',
       strength: BASE + 'assets/icon-strength.png', work: BASE + 'assets/icon-work.png', attack: BASE + 'assets/icon-attack.png',
       rally: BASE + 'assets/icon-rally.png', mine: BASE + 'assets/icon-mine.png', scout: BASE + 'assets/icon-scout.png',
+      spade: BASE + 'assets/icon-spade.png', calculator: BASE + 'assets/icon-calculator.png', runnerShoe: BASE + 'assets/icon-runner-shoe.png', // v114: job-reflecting card pictures
     };
     const TEMPLATE = {
       cardW: 114, cardH: 100,
       slots: [[10, 352], [138, 346], [266, 352], [10, 460], [138, 454], [266, 460]], // v62: up 18u — the brain meter below must clear the cards (Chris, Nov 22)
       stats: [
         { key: 'str', label: 'Soldier', art: 'strength', strip: '#8f5c25' },
-        { key: 'work', label: 'Weeder', art: 'work', strip: '#467d39' },
-        { key: 'atk', label: 'Accountant', art: 'hammer', strip: '#b9342b' },
-        { key: 'rally', label: 'Runner', art: 'rally', strip: 'linear-gradient(90deg,#c99a3c,#edbe62 50%,#c99a3c)' },
+        { key: 'work', label: 'Weeder', art: 'spade', strip: '#467d39' }, // v114 (Chris, Dec 12): garden spade — the picture must reflect the job (was a green gear)
+        { key: 'atk', label: 'Accountant', art: 'calculator', strip: '#b9342b' }, // v114 (Chris, Dec 12): calculator (was the hammer)
+        { key: 'rally', label: 'Runner', art: 'runnerShoe', strip: 'linear-gradient(90deg,#c99a3c,#edbe62 50%,#c99a3c)' },
         { key: 'mine', label: 'Minor', art: 'mine', strip: '#30609e' },
         { key: 'scout', label: 'Scout', art: 'scout', strip: '#60489e' },
       ],
@@ -6365,7 +6366,8 @@
     portraitAlbert: 'assets/brain-v3/bm_portraitAlbert.webp', portraitAllen: 'assets/brain-v3/bm_portraitAllen.webp',
     hammer: 'assets/items/hammer-tab.png', noIdea: 'assets/brain-v3/noIdea.webp', brain: 'assets/brain-v3/iBrain.webp', workbench: 'assets/brain-v3/wtChris.webp',
     strength: 'assets/brain-v3/bm3_strength.webp', work: 'assets/brain-v3/bm3_work.webp', attack: 'assets/brain-v3/bm3_attack.webp',
-    rally: 'assets/brain-v3/bm3_rally.webp', mine: 'assets/brain-v3/bm3_mine.webp', scout: 'assets/brain-v3/bm3_scout.webp'
+    rally: 'assets/brain-v3/bm3_rally.webp', mine: 'assets/brain-v3/bm3_mine.webp', scout: 'assets/brain-v3/bm3_scout.webp',
+    spade: 'assets/brain-v3/bm3_spade.webp?v=114', calculator: 'assets/brain-v3/bm3_calculator.webp?v=114', runnerShoe: 'assets/brain-v3/bm3_runner-shoe.webp?v=114' // v114 (Chris, Dec 12): Weeder=spade, Accountant=calculator, Runner=running shoe (was gear/hammer/flag)
   });
   BrainMenu3.mount(document.querySelector('#game'));
   (function () {
@@ -6413,7 +6415,7 @@
     var body = p.querySelector('.bm3-panel-body');
     while (body.children.length) body.removeChild(body.children[0]); // (no firstChild in the harness fake DOM)
     if (!rows.length) {
-      var e = document.createElement('div'); e.className = 'bm3-empty'; e.textContent = emptyText || 'Nothing here yet'; body.appendChild(e);
+      var et = (emptyText === undefined ? 'Nothing here yet' : emptyText); if (et) { var e = document.createElement('div'); e.className = 'bm3-empty'; e.textContent = et; body.appendChild(e); } // v114: emptyText '' = a truly empty list, nothing in it
     } else {
       rows.forEach(function (r) {
         var row = document.createElement('div'); row.className = 'bm3-row';
@@ -6426,16 +6428,17 @@
   }
   function openRoster() { openRosterWin(); }
   function openIdeas() {
-    // v106 (Chris, Dec 8): the FIRST idea is now the STORAGE ROOM at 5
-    // brains (was: the bank at 10 brains, checkpoint 6 — the bank is still
-    // the idea at 10). Show that honestly; do NOT start a mini-game. If
-    // brains are already past 5 with no storage idea (test shortcuts that
-    // jump to 8/9 brains — the idea only fires on the real 5th-brain tap),
-    // the next idea is the bank at 10, as before.
-    if (!storageUnlocked && BR.brains < 5) bmPanel('Ideas', [{ n: 'Idea 0', v: 'None yet — the queen has her next idea at 5 brains (storage room)' }], '');
-    else if (!storageUnlocked) bmPanel('Ideas', [{ n: 'Idea 0', v: 'None yet — the queen has her next idea at 10 brains (checkpoint 6)' }], '');
-    else if (!window.cp6 || !window.cp6.idea || !window.cp6.idea.bank) bmPanel('Ideas', [{ n: 'Storage room', v: 'Idea accepted — build it from the cube tab' }, { n: 'Idea 1', v: 'Next idea at 10 brains (seed money bank)' }], '');
-    else bmPanel('Ideas', [{ n: 'Storage room', v: 'Idea accepted — build it from the cube tab' }, { n: 'Seed Money Bank', v: 'Idea accepted — build it from the hammer tab' }], '');
+    // v114 (Chris, Dec 12): NEVER tell the player the future idea. The
+    // idea is the prize of the three-brain mini-game — naming it (or the
+    // brain count it comes at) before he plays spoils the win. The list
+    // shows ONLY ideas already won; if none has been won yet the list is
+    // EMPTY — no placeholder row, no hint, no prize name. (The old list
+    // named the prize and the brain count — the spoiler in Chris's
+    // Dec 12 screenshot.)
+    var rows = [];
+    if (storageUnlocked) rows.push({ n: 'Storage room', v: 'Idea accepted — build it from the cube tab' });
+    if (window.cp6 && window.cp6.idea && window.cp6.idea.bank) rows.push({ n: 'Seed Money Bank', v: 'Idea accepted — build it from the hammer tab' });
+    bmPanel('Ideas', rows, '');
   }
   // ---- v59: the DESIGNED roster button (NP5 #rosterBtn) — INSIDE the
   // brain menu only (Chris, Nov 21: "I only want that to be in the
