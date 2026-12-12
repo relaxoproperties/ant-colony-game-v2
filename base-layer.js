@@ -118,7 +118,7 @@
   // free stay free.)
   var TRADE_ITEMS = [
     { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
-    { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree.png?v=110', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a weeder — he prunes the bonsai, then grows food in a garden' },
+    { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree-v117.png?v=117', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a weeder — he prunes the bonsai, then grows food in a garden' },
     { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an accountant — he keeps the books for the colony' },
     { id: 'easelmap',   name: 'Easel (map)',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
     { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
@@ -308,10 +308,13 @@
   // basket free, then $2/$3/$4/$5 capped — so the player can afford more
   // baskets and hatch more ants. Leaf bed / fridge / water cooler stay
   // first-free +$5 a copy.
+  // v117 (Chris, Dec 12): the $2 basket was a mistake — the basket ladder
+  // is first free, then $3, then $5, then stays $5 (0/3/5/5 capped).
   function priceForCount(id, count) {
     if (id === 'storageroom') return count === 0 ? 0 : 10;
     if (id === 'garden') return 10;
     if (id === 'leafbed' || id === 'fridge' || id === 'watercooler') return count * 5;
+    if (id === 'eggbasket') return count === 0 ? 0 : count === 1 ? 3 : 5;
     var it = itemById(id), freeFirst = !it || !it.first;
     var paidIndex = freeFirst ? count - 1 : count; // 0 = first PAID copy
     if (paidIndex < 0) return 0;
@@ -1692,6 +1695,15 @@
     spinningcircle: [[13.84, 9.46]],
     teetertotter: [[3.69, 10.69], [30.92, 3.01]]
   };
+  // v117 (Chris, Dec 12): the swing rider looked like he was floating
+  // above the seat — lower ONLY the swing rider by 1/8 inch on his
+  // iPhone 17 Pro Max screen. At the start view (spp 720/168 = 4.2857
+  // canvas units/world, view.s 956/1280 = 0.7469) one world unit is
+  // 3.201 CSS px, and 1/8 inch at ~460 ppi is ~19.2 CSS px, so the
+  // offset is 19.2 / 3.201 = 6.0 world units. A fixed world offset keeps
+  // him seated on the swing at every zoom.
+  var SWING_RIDER_DY = 6.0;
+  function riderDrawY(piece, y) { return y + (piece === 'swingset' ? SWING_RIDER_DY : 0); }
   function rideSpot(p, id, k) {
     var off = (RIDE_OFF[id] || [[0, 0]])[k || 0];
     var it = itemById(id);
@@ -1839,11 +1851,11 @@
     }
     if (!feet) {
       var spot = rideSpot(p, s.piece, s.k);
-      drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', spot.x, spot.y, false, a.m);
+      drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', spot.x, riderDrawY(s.piece, spot.y), false, a.m);
       return;
     }
     var wx = tlx + (feet[0] - cfg.tl[0]) * KW;
-    var wy = tly + (feet[1] - cfg.tl[1]) * KW;
+    var wy = riderDrawY(s.piece, tly + (feet[1] - cfg.tl[1]) * KW);
     drawKidSprite(kidSrcName(src || 'idle_00.png'), wx, wy, flip, a.m);
   }
   // ---- playground slots (the placed park pieces are the slots) ----
@@ -3741,18 +3753,67 @@
     });
     return true;
   }
-  function assignWeeder(a, excludeGardenUid) {
-    if (!a || a.job !== 'weeder') return false;
+  function tryAssignWeederWork(a, excludeGardenUid) {
     var g = gardenWithSpace(excludeGardenUid);
     if (g) return assignGarden(a, g, gardenFreeBox(g));
-    if (claimWeedPlot(a, anyGardenBuilt(excludeGardenUid))) return true;
-    a.weed = { state: 'wait', plotId: null, gardenUid: null, box: null, t0: QT };
-    a.path = []; a.cb = null; a.state = 'idle';
+    return claimWeedPlot(a, anyGardenBuilt(excludeGardenUid));
+  }
+  function startWeedWander(a) { // v117 (Chris, Dec 12): nowhere to work yet — walk the dug-out hexagons exactly like the Accountant waiting for the bank (same wander points, same pause), visible the whole time, never standing still
+    if (!a.weed || a.weed.state !== 'wander' || a.state !== 'idle') return;
+    if (a.weed.pauseUntil && QT < a.weed.pauseUntil) return;
+    var p = accountantWanderPoint();
+    if (!p) return;
+    a.weed.cellK = p.cellK;
+    walkAnt(a, p, function () {
+      if (a.job === 'weeder' && a.weed && a.weed.state === 'wander') a.weed.pauseUntil = QT + 0.8 + Math.random() * 1.6;
+    });
+  }
+  function assignWeeder(a, excludeGardenUid) {
+    if (!a || a.job !== 'weeder') return false;
+    if (tryAssignWeederWork(a, excludeGardenUid)) return true;
+    var wasWandering = !!(a.weed && a.weed.state === 'wander');
+    if (!wasWandering) {
+      a.weed = { state: 'wander', plotId: null, gardenUid: null, box: null, t0: QT, cellK: null, pauseUntil: 0 };
+      a.path = []; a.cb = null; a.state = 'idle'; a.hidden = false;
+    }
+    startWeedWander(a);
     return false;
   }
   function startWeeding(a) { a.weed = { state: 'wait', plotId: null, gardenUid: null, box: null, t0: QT }; assignWeeder(a); }
+  function weedWorkPoint(a) { // v117: the next spot to rake around his own plot / Garden box
+    a.weed.moveN = (a.weed.moveN || 0) + 1;
+    var ang = a.weed.moveN * 2.399 + (a.ph || 0);
+    if (a.weed.plotId) {
+      var plot = weedPlotById(a.weed.plotId);
+      if (!plot || plot.fading) return null;
+      return { x: plot.x + Math.cos(ang) * 30, y: plot.y + 18 + Math.sin(ang) * 12 };
+    }
+    if (a.weed.gardenUid) {
+      var p = placedByUid(a.weed.gardenUid);
+      if (!p || p.id !== 'garden' || p.building) return null;
+      var c = gardenCenter(p), b = GARDEN_BOXES[a.weed.box] || GARDEN_BOXES[0];
+      var rx = a.weed.box < 2 ? 13 : 5, ry = a.weed.box < 2 ? 4 : 15; // back boxes: side to side; side boxes: up and down their length
+      return { x: c.x + b.workX + Math.cos(ang) * rx, y: c.y + b.workY + Math.sin(ang) * ry };
+    }
+    return null;
+  }
+  function stepWeederWorkMove(a) { // v117: while working he keeps moving around his plot/box raking — never frozen in one spot (the plot/Garden timers keep running: weed.state stays 'work')
+    if (a.state !== 'idle') return;
+    if (a.weed.pauseUntil && QT < a.weed.pauseUntil) return;
+    var p = weedWorkPoint(a);
+    if (!p) return;
+    var plotId = a.weed.plotId, gardenUid = a.weed.gardenUid, box = a.weed.box;
+    walkAnt(a, p, function () {
+      if (a.job === 'weeder' && a.weed && a.weed.state === 'work' && a.weed.plotId === plotId && a.weed.gardenUid === gardenUid && a.weed.box === box) a.weed.pauseUntil = QT + 0.6 + Math.random() * 1.2;
+    });
+  }
   function stepWeederAnt(a, dt) {
-    if (a.weed && a.weed.state === 'wait') assignWeeder(a); // a hexagon cleared / Garden space opened
+    if (!a.weed) return;
+    if (a.weed.state === 'wait' || a.weed.state === 'wander') {
+      if (tryAssignWeederWork(a)) return; // a hexagon cleared / Garden space opened — claim it at once, even mid-wander
+      a.weed.state = 'wander'; a.hidden = false;
+      startWeedWander(a);
+    } else if (a.weed.state === 'work') stepWeederWorkMove(a);
   }
   function onGardenBuilt(p) {
     ensureGarden(p);
@@ -3899,21 +3960,44 @@
       ctx.restore();
     });
   }
-  function drawBonsaiPrune(a, p) {
+  // v117 (Chris, Dec 12): NO scissors — the old crossed-lines snip read as
+  // a crazy-big X, and the shears baked into the old bonsai picture are
+  // gone too (bonsai-tree-v117.png, same canvas/tree/pot, shears erased).
+  // Instead the Weeder tends the bonsai the way the Minor acts at the
+  // globe: he walks from one side of the tree to the other and back,
+  // around the front of the pot, at queen walking size. Green leaf
+  // debris kicks up behind him like the Minor's rocks while digging, at
+  // about half the amount: the dig strip shows ~7 dirt clumps a frame,
+  // so 4 green leaves are in the air here (~50%).
+  var MINOR_DEBRIS_CLUMPS = 7, BONSAI_LEAF_DEBRIS = 4;
+  function bonsaiPruneSpec(elapsed, p) {
     var it = itemById('bonsai'), h = it ? itemH(it) : p.w * 0.77;
-    var bob = Math.sin((QT - (a.train ? a.train.t0 : 0)) * 7) * 0.7;
-    drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', p.cx - p.w * 0.34, p.floorY + 2 + bob, false, a.m);
-    var snip = Math.abs(Math.sin((QT - (a.train ? a.train.t0 : 0)) * 5));
-    var sx = p.cx + p.w * 0.08, sy = p.floorY - h * 0.62;
-    ctx.save(); ctx.strokeStyle = '#d7dde2'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(sx - 5, sy + 3); ctx.lineTo(sx + 5, sy - 2 - snip * 2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(sx - 5, sy - 3); ctx.lineTo(sx + 5, sy + 2 + snip * 2); ctx.stroke();
-    ctx.fillStyle = '#67b83e';
-    for (var i = 0; i < 4; i++) {
-      var ph = ((QT * 0.7 + i * 0.23) % 1);
-      ctx.beginPath(); ctx.ellipse(sx + 3 + Math.sin(i * 2.1) * 3, sy + ph * 13, 1.6, 0.9, ph * 3, 0, 7); ctx.fill();
+    var ph = ((elapsed % 4) + 4) % 4 / 4; // one side-to-side-and-back cycle = 4 s
+    var side = -Math.cos(ph * Math.PI * 2); // -1 left, 0 centre, +1 right, 0, -1
+    var dir = Math.sin(ph * Math.PI * 2) >= 0 ? 1 : -1; // walking direction
+    var x = p.cx + side * p.w * 0.36;
+    var y = p.floorY + 2 + (1 - Math.abs(side)) * 4; // swings around the FRONT of the pot at centre
+    var leaves = [];
+    for (var i = 0; i < BONSAI_LEAF_DEBRIS; i++) {
+      var lp = ((elapsed * 0.9 + i / BONSAI_LEAF_DEBRIS) % 1 + 1) % 1;
+      leaves.push({
+        x: x - dir * (4 + lp * 9) + Math.sin(i * 2.1 + lp * 5) * 1.6, // kicked up BEHIND him
+        y: p.floorY - h * (0.60 - 0.42 * lp), // pruned leaves drift down from the canopy
+        rx: 1.7, ry: 0.9, rot: lp * 3 + i, shade: i % 3
+      });
     }
+    return { x: x, y: y, side: side, dir: dir, flip: dir < 0, leaves: leaves, leafCount: BONSAI_LEAF_DEBRIS, minorDebris: MINOR_DEBRIS_CLUMPS };
+  }
+  function drawBonsaiPrune(a, p) {
+    var elapsed = QT - (a.train ? a.train.t0 : 0);
+    var spec = bonsaiPruneSpec(elapsed, p);
+    ctx.save();
+    spec.leaves.forEach(function (leaf) {
+      ctx.fillStyle = leaf.shade === 0 ? '#4d8f2f' : leaf.shade === 1 ? '#67b83e' : '#79c94d';
+      ctx.beginPath(); ctx.ellipse(leaf.x, leaf.y, leaf.rx, leaf.ry, leaf.rot, 0, 7); ctx.fill();
+    });
     ctx.restore();
+    drawKidWalk('side_' + pad2n(Math.floor(elapsed * 8) % 16) + '.png', spec.x, spec.y, spec.flip, a.m); // queen walking size, like the globe ant
   }
   function startAccountant(a) {
     a.accountant = { state: 'wait', hold: false };
@@ -5399,6 +5483,7 @@
     _acceptStorageIdea: acceptStorageIdea, // v106: harness scaffolding
     _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
     _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
+    _riderDrawY: riderDrawY, _swingRiderDy: SWING_RIDER_DY, _bonsaiPruneSpec: bonsaiPruneSpec, _stepWeederAnt: stepWeederAnt, // v117: swing seat offset, bonsai tending spec, weeder wander/work movement (harness)
     _availablePlotCells: availablePlotCells, _gardenReward: gardenReward, _onGardenBuilt: onGardenBuilt,
     _setWeedPlotT: function (id, t) { var p = weedPlotById(id); if (!p) return false; p.t = t; p.ready = t >= WEED_PLOT_S; p.growth = Math.min(1, 0.08 + 0.92 * t / WEED_PLOT_S); return true; },
     _setGardenT: function (uid, t) { var p = placedByUid(uid); if (!p || p.id !== 'garden') return false; var g = ensureGarden(p); g.t = t; g.ready = t >= GARDEN_S; g.growth = Math.min(1, 0.12 + 0.88 * t / GARDEN_S); return true; },
@@ -6220,7 +6305,7 @@
     if (a.job === 'miner') return a.mine ? 'Mining' : 'Going to mine';
     if (a.job === 'scout') return a.scout ? (a.scout.carry ? 'Carrying a giant seed home' : 'Scouting') : 'Going to scout';
     if (a.job === 'soldier') return a.guard ? 'Patrolling upstairs' : 'Going to guard';
-    if (a.job === 'weeder') return a.weed && a.weed.gardenUid ? 'Working in the garden' : a.weed && a.weed.plotId ? 'Raking his garden plot' : 'Waiting for a garden plot';
+    if (a.job === 'weeder') return a.weed && a.weed.gardenUid ? 'Working in the garden' : a.weed && a.weed.plotId ? 'Raking his garden plot' : 'Walking the dug-out hexagons';
     if (a.job === 'accountant') return a.bank && a.bank.state === 'in' ? 'Keeping the books' : a.bank ? 'Going to keep the books' : 'Waiting to keep the books'; // v114: roster must not name the unwon bank idea
     if (a.job === 'runner') { // the runner's round trip, in plain words
       var S = a.supply;
@@ -6747,6 +6832,7 @@
   window.BASE_TEST._placed = placed; // v97: the LIVE placed array (BASE_ITEMS.placed is a copy via slice(), so the harness cannot push fake items through it)
   window.BASE_TEST._ants = ANTS; // v116: the LIVE ants array (harness builds Chris's desk-assignment scenario, then removes it)
   window.BASE_TEST._gens = GENS; // v116: the LIVE generations array (same scenario)
+  window.BASE_TEST._hexGrid = HEX_GRID; window.BASE_TEST._clearedCells = clearedCells; window.BASE_TEST._weedPlots = WEED_PLOTS; // v117: LIVE hexagon/plot state (harness weeder-wander scenario, restored after)
   Object.defineProperty(window.BASE_TEST, '_qt', { get: function () { return QT; } }); // v116: the game clock (read-only, for the harness scenario)
   window.BASE_TEST._newGen = function (bx, by) { genN++; var g = { id: genN, stage: 'nursery', phase: 'idle', kids: [], until: 0, growEnd: 0, bx: bx, by: by }; GENS.push(g); return g; }; // v116: harness scenario scaffolding
   window.BASE_TEST._newKid = newKid; // v116: harness scenario scaffolding (real kid objects, removed after)
