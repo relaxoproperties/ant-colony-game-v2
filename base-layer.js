@@ -206,13 +206,16 @@
     // "Locked". v101: the chalkboard is NOT a scout trainer any more — it
     // is the supply chain trainer, offered FREE only once a storage room is
     // built (and only then).
-    // v112 (Chris, Dec 12 — flow control): ALL SIX trade cards are SHOWN
-    // once trade school opens ("always offer the player all the stuff"),
-    // but only the GLOBE (Minor) and MAP (Scout) are buildable first. The
-    // weights, bonsai, chalkboard and treadmill stay Locked (greyed, not
-    // buildable) until a Minor AND a Scout have both been fully trained —
-    // building everything at once left ants standing around doing nothing.
-    if (id === 'globe' || id === 'easelmap' || id === 'dumbbell' || id === 'bonsai' || id === 'easelchalk' || id === 'treadmill') return tradeUnlocked;
+    // v112 (Chris, Dec 12 — flow control): only the GLOBE (Minor) and MAP
+    // (Scout) are buildable first. The weights, bonsai, chalkboard and
+    // treadmill unlock once a Minor AND a Scout have both been fully
+    // trained — building everything at once left ants standing around
+    // doing nothing. v115 (Chris, Dec 12): until then those four cards are
+    // HIDDEN entirely, never shown as greyed "Locked" cards. When the gate
+    // opens they appear, and renderMenu's fresh-item diff auto-opens the
+    // trade tab so the player sees them arrive.
+    if (id === 'globe' || id === 'easelmap') return tradeUnlocked;
+    if (id === 'dumbbell' || id === 'bonsai' || id === 'easelchalk' || id === 'treadmill') return tradeUnlocked && tradeGateOpen();
     if (id === 'storageroom') return storageUnlocked;
     if (id === 'garden') return isBuilt('bonsai') || isBuilt('garden') || ANTS.some(function (a) { return a.job === 'weeder'; }); // v110: the weeder's room is offered once his training item is built
     return bedGate;
@@ -229,8 +232,7 @@
     }
     return miner && scout;
   }
-  function isBuildable(id) { // v112: shown-but-Locked trade items are not buildable until the gate opens; everything else follows visibility
-    if (id === 'dumbbell' || id === 'bonsai' || id === 'easelchalk' || id === 'treadmill') return tradeUnlocked && tradeGateOpen();
+  function isBuildable(id) { // v115: visible == buildable for every item; not-yet-available items are hidden, never "Locked"
     return isVisible(id);
   }
   function openPark() {
@@ -392,6 +394,84 @@
     return false;
   }
   function routeAround(sx, sy, dx, dy) { return routeWithObstacles(sx, sy, dx, dy, avoidObstacles(sx, sy, dx, dy)); }
+  // ---- v115 (Chris, Dec 12): the QUEEN walks around everything ----
+  // Root cause of the queen-through-the-slide: v112 routing treated the
+  // walker as a POINT with a 3.5-unit margin. The queen's feet could run
+  // along the slide's bottom clearance edge (floorY + 3.5) while her body
+  // — 17.86 wide x 11.85 high, drawn UP from her feet — overlapped the
+  // slide, so she visibly walked through it. Queen routing therefore
+  // expands every item box by her actual body footprint (Minkowski sum):
+  // body extends 10.48 to the side, 11.51 above her feet and 0.52 below
+  // (measured from queen-walk.webp alpha, drawn at QUEEN_UNDER_W), plus a
+  // 1-unit clearance. Her feet point must stay out of the expanded box
+  // for her BODY to clear the item. Build spots sit in front of an item
+  // (floorY + 6, inside the expanded box) and her bed spot is on the bed,
+  // so routeQueen approaches/leaves through the nearest edge point of the
+  // endpoint clearance — the only narrow origin/target exception — and
+  // routes the middle of the walk around every item, park items included.
+  var QUEEN_CLEAR_X = 11.5, QUEEN_CLEAR_TOP = 1.5, QUEEN_CLEAR_BOT = 12.5;
+  function queenAvoidBox(p) {
+    var im = IMGS[p.id];
+    var h = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
+    return { x0: p.cx - p.w / 2 - QUEEN_CLEAR_X, x1: p.cx + p.w / 2 + QUEEN_CLEAR_X, y0: p.floorY - h - QUEEN_CLEAR_TOP, y1: p.floorY + QUEEN_CLEAR_BOT, id: p.id, uid: p.uid };
+  }
+  function queenObstacles() {
+    var out = [];
+    for (var i = 0; i < placed.length; i++) {
+      if (isRoomItem(placed[i].id)) continue; // rooms are walked into, as in v112
+      out.push(queenAvoidBox(placed[i]));
+    }
+    return out;
+  }
+  function pushOutsideBoxes(x, y, obs) { // nearest way out of any clearance box containing (x,y)
+    // Nearest boundary, NOT the boundary toward the destination: a build
+    // spot sits just in front of (below) its item, so she steps out the
+    // bottom edge she came in by — pushing toward a destination beyond
+    // the item would send her straight through its body.
+    var px = x, py = y;
+    for (var iter = 0; iter < 12; iter++) {
+      var hit = null;
+      for (var i = 0; i < obs.length; i++) if (pointInBox(px, py, obs[i])) { hit = obs[i]; break; }
+      if (!hit) break;
+      var dl = px - hit.x0, dr = hit.x1 - px, dt = py - hit.y0, db = hit.y1 - py;
+      var m = Math.min(dl, dr, dt, db);
+      if (m === dl) px = hit.x0 - 1;
+      else if (m === dr) px = hit.x1 + 1;
+      else if (m === dt) py = hit.y0 - 1;
+      else py = hit.y1 + 1;
+    }
+    return { x: px, y: py };
+  }
+  function routeQueen(sx, sy, dx, dy) {
+    var obs = queenObstacles(), pre = [], post = [];
+    var startIn = obs.some(function (b) { return pointInBox(sx, sy, b); });
+    var destIn = obs.some(function (b) { return pointInBox(dx, dy, b); });
+    var sameBox = startIn && destIn && obs.some(function (b) { return pointInBox(sx, sy, b) && pointInBox(dx, dy, b); });
+    if (sameBox && Math.hypot(dx - sx, dy - sy) < 40) return [{ x: dx, y: dy }]; // already at/on the same item (e.g. reaction spot -> bed edge)
+    var mx = sx, my = sy, nx = dx, ny = dy;
+    if (startIn) { var exit = pushOutsideBoxes(sx, sy, obs); pre.push(exit); mx = exit.x; my = exit.y; }
+    if (destIn) { var entry = pushOutsideBoxes(dx, dy, obs); post.push({ x: dx, y: dy }); nx = entry.x; ny = entry.y; }
+    // Middle leg avoids every item. If an endpoint could not be pushed
+    // clear (items packed wall-to-wall), exclude only the boxes still
+    // containing that endpoint so she is never stuck; the walled-in direct
+    // fallback in routeWithObstacles remains the last resort.
+    var use = obs.filter(function (b) { return !pointInBox(mx, my, b) && !pointInBox(nx, ny, b); });
+    var mid = (Math.hypot(nx - mx, ny - my) < 0.01) ? [] : routeWithObstacles(mx, my, nx, ny, use);
+    var path = pre.concat(mid, post), out = [];
+    for (var i = 0; i < path.length; i++) {
+      var q = out[out.length - 1];
+      if (!q || Math.hypot(path[i].x - q.x, path[i].y - q.y) > 0.01) out.push({ x: path[i].x, y: path[i].y });
+    }
+    return out.length ? out : [{ x: dx, y: dy }];
+  }
+  function segBlockedQueen(sx, sy, dx, dy) { // re-route check: endpoint clearance (leaving bed / arriving at build spot) is not a blockage
+    var obs = queenObstacles();
+    for (var i = 0; i < obs.length; i++) {
+      if (pointInBox(sx, sy, obs[i]) || pointInBox(dx, dy, obs[i])) continue;
+      if (segHitsBox(sx, sy, dx, dy, obs[i])) return true;
+    }
+    return false;
+  }
   function routeWithObstacles(sx, sy, dx, dy, obs) {
     var direct = [{ x: dx, y: dy }];
     var blocked = false, i, j;
@@ -427,7 +507,7 @@
     while (cur > 0) { path.unshift({ x: nodes[cur].x, y: nodes[cur].y }); cur = prev[cur]; }
     return path.length ? path : direct;
   }
-  if (typeof window !== 'undefined') window.BASE_ROUTE = routeAround; // cp6's bank journey routes around items too
+  if (typeof window !== 'undefined') { window.BASE_ROUTE = routeAround; window.BASE_ROUTE_QUEEN = routeQueen; } // cp6: accountant routes around items; the queen's own underground leg uses her body-footprint router
   // ---- v113 (Chris, Dec 12): ants walk AROUND upstairs objects too ----
   // The ant mound, seeds and the seed money bank upstairs are obstacles,
   // same visibility-graph routing as the underground items. Target
@@ -602,7 +682,7 @@
   var queenFree = false;
   var runningScriptId = null;
   var pendingScripts = []; // {id, cx, floorY} — an item placed while she is busy waits its turn
-  function queenTo(wx, wy, cb) { QN.mode = 'walk'; QN.path = routeAround(queen.x, queen.y, wx, wy); QN.routeDest = { x: wx, y: wy }; QN.routeN = placed.length; QN.cb = cb || null; } // v112: she walks around items too
+  function queenTo(wx, wy, cb) { QN.mode = 'walk'; QN.path = routeQueen(queen.x, queen.y, wx, wy); QN.routeDest = { x: wx, y: wy }; QN.routeN = placed.length; QN.cb = cb || null; } // v115: she walks around EVERY item, body and all (build journeys, reactions, return to bed)
   function queenWait(s, cb) { QN.mode = 'act'; QN.until = QT + s; QN.cb = cb || null; }
   function queenHome(cb) {
     if (QN.home) queenTo(QN.home.x, QN.home.y, function () { QN.mode = 'idle'; cb && cb(); });
@@ -610,7 +690,7 @@
   }
   function stepQueen(dt) {
     if (QN.mode === 'walk') {
-      if (QN.path.length && QN.routeDest && QN.routeN !== placed.length) { QN.routeN = placed.length; if (segBlocked(queen.x, queen.y, QN.path[0].x, QN.path[0].y)) QN.path = routeAround(queen.x, queen.y, QN.routeDest.x, QN.routeDest.y); } // v112: an item built in her path — re-route
+      if (QN.path.length && QN.routeDest && QN.routeN !== placed.length) { QN.routeN = placed.length; if (segBlockedQueen(queen.x, queen.y, QN.path[0].x, QN.path[0].y)) QN.path = routeQueen(queen.x, queen.y, QN.routeDest.x, QN.routeDest.y); } // v115: an item built in her path — re-route around it
       var left = QSPD * dt;
       while (left > 0 && QN.path.length) {
         var p = QN.path[0], dx = p.x - queen.x, dy = p.y - queen.y, d = Math.hypot(dx, dy);
@@ -4931,7 +5011,7 @@
   function startSelect(id) {
     // Multiples: an already-placed type can be selected again for another copy.
     if (!isVisible(id)) return; // the bed gate: hidden items cannot be built
-    if (!isBuildable(id)) return; // v112: Locked trade items cannot be built until a Minor + Scout are trained
+    if (!isBuildable(id)) return; // v115: hidden trade items cannot be built until a Minor + Scout are trained
     if (typeof state !== 'undefined' && state !== 'underground' && state !== 'menu') return; // only downstairs
     hideBubble();
     mode = 'carrying'; carryId = id; moveFrom = null;
@@ -5074,7 +5154,7 @@
     },
     isPlaced: function (id) { return placed.some(function (p) { return p.id === id; }); },
     place: function (id, cx, floorY, moved) {
-      if ((!isVisible(id) || !isBuildable(id)) && !moved) return false; // the gate: a FRESH build needs the item visible AND buildable in the menu (v112: Locked trade items included) (a move re-place is always allowed). A type built once is NOT enough — the basket hides again when the fridge/cooler is erased, and a 2nd basket must not be placeable while it is hidden.
+      if ((!isVisible(id) || !isBuildable(id)) && !moved) return false; // the gate: a FRESH build needs the item visible AND buildable in the menu (v115: gated trade items are hidden until available) (a move re-place is always allowed). A type built once is NOT enough — the basket hides again when the fridge/cooler is erased, and a 2nd basket must not be placeable while it is hidden.
       var it = itemById(id);
       if (!it) return false;
       // CHECKPOINT 2: a placed position (from the ghost) wins; no position = the default spot (checkpoint 1).
@@ -5154,7 +5234,7 @@
         cleared: Object.keys(clearedCells).sort(),
         frontier: frontierCells().map(function (c) { return c.k; }),
         grid: HEX_GRID.map(function (c) { return { k: c.k, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100 }; }),
-        tradePrices: (function () { var out = {}; TRADE_ITEMS.forEach(function (it) { out[it.id] = { count: placedCount(it.id), next: nextPrice(it.id), visible: isVisible(it.id), buildable: isBuildable(it.id) }; }); return out; })(), // v112: buildable = not Locked
+        tradePrices: (function () { var out = {}; TRADE_ITEMS.forEach(function (it) { out[it.id] = { count: placedCount(it.id), next: nextPrice(it.id), visible: isVisible(it.id), buildable: isBuildable(it.id) }; }); return out; })(), // v115: gated trade items are hidden (visible=false) until available
         ants: ANTS.map(function (a) { return { id: a.id, job: a.job || null, state: a.state, tradeItem: a.tradeItem || null, train: a.train ? { trade: a.train.trade, t0: +a.train.t0.toFixed(2), until: +a.train.until.toFixed(2) } : null, mine: a.mine ? a.mine.cell.k : null, mineDur: a.mine ? (a.mine.dur != null ? a.mine.dur : null) : null, hidden: !!a.hidden, guard: a.guard ? { x: +a.guard.x.toFixed(1), y: +a.guard.y.toFixed(1), alpha: +a.guard.alpha.toFixed(2), rev: !!a.guard.rev, wait: +(a.guard.wait || 0).toFixed(2), path: a.guard.path.length } : null, supply: a.supply ? { seedId: a.supply.seedId, state: a.supply.state, carrying: !!a.supply.carrying, x: +a.supply.x.toFixed(1), y: +a.supply.y.toFixed(1) } : null, scout: a.scout ? { role: a.scout.role, state: a.scout.state, tile: a.scout.tile ? a.scout.tile.join(',') : null, x: +a.scout.x.toFixed(1), y: +a.scout.y.toFixed(1), carry: !!a.scout.carry } : (a.follow ? { role: 'follower', state: a.follow.state, tile: null, x: +a.follow.x.toFixed(1), y: +a.follow.x.toFixed(1), carry: false } : null) }; }),
         minerSpeed: MINER_SPEED, trainS: TRAIN_S, trainCount: { miner: TRAIN_COUNT.miner, scout: TRAIN_COUNT.scout, soldier: TRAIN_COUNT.soldier, weeder: TRAIN_COUNT.weeder, accountant: TRAIN_COUNT.accountant, runner: TRAIN_COUNT.runner }, rideCount: Object.assign({}, RIDE_COUNT), studyCount: STUDY_COUNT.desk, mineDiscoverS: MINE_DISCOVER_S, firstMineS: FIRST_MINE_S, minedCount: minedCount, guardSpeed: GUARD_SPEED, guardTile: scoutTileRect(0, 0), guardMargin: GUARD_TILE_MARGIN,
         walkF: WALK_F, queenWalkBodyW: QUEEN_WALK_BODY_W, queenWalkBodyH: QUEEN_WALK_BODY_H, minerPwS: MINER_PW_S, minerBodyW: MINER_BODY_W_PX, minerBodyH: MINER_BODY_H_PX, minerFeetRow: MINER_FEET_ROW
@@ -5221,7 +5301,7 @@
     _nextPrice: nextPrice, // v106: the next-copy price of any item (read-only, for the harness)
     _priceForCount: priceForCount, // v112: price ladder by copy count (read-only, for the harness)
     _isBuildable: isBuildable, _tradeGateOpen: tradeGateOpen, // v112: build-order gating (read-only, for the harness)
-    _routeAround: routeAround, _segBlocked: segBlocked, // v112: walk-around routing (read-only, for the harness)
+    _routeAround: routeAround, _segBlocked: segBlocked, _routeQueen: routeQueen, _segBlockedQueen: segBlockedQueen, _queenObstacles: queenObstacles, // v112/v115: walk-around routing (read-only, for the harness)
     _routeUp: routeUp, _upObstacles: upObstacles, _segBlockedUp: segBlockedUp, get _moundBox() { return moundBox(); }, // v113: upstairs walk-around (read-only, for the harness)
     _easelSpec: function () { return { chalk: { w: itemById('easelchalk').w, h: itemById('easelchalk').w * 413 / 300, loopW: 300 * KS_CHALK_S, loopH: 413 * KS_CHALK_S }, map: { w: itemById('easelmap').w, h: itemById('easelmap').w * 343 / 300, loopW: 300 * KS_MAP_S, loopH: 343 * KS_MAP_S } }; }, // v112: placed easel size vs animation size
     _menuDrag: function () { return menuDrag ? { id: menuDrag.id, dragging: menuDrag.dragging, roomView: !!menuDrag.roomView } : null; }, // v107: the menu-card drag state (read-only, for the harness)
@@ -5325,8 +5405,6 @@
     '.bl-price{position:absolute;top:36px;right:6px;color:#fff;font-weight:700;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.85)}' +
     '.bl-build{position:absolute;top:6px;right:6px;scroll-margin-top:44px;border:0;border-radius:9px;background:linear-gradient(180deg,#7fb069,#4c8a3f);color:#fff;font-size:13px;font-weight:700;padding:5px 9px;cursor:pointer}' + // v103: scroll-margin-top (same reason as .bl-sec — the v102 auto-scroll targets this button on single-row tabs, and it must clear the sticky header)
     '.bl-build.bl-cant{background:linear-gradient(180deg,#e74c3c,#c0392b);cursor:not-allowed}' +
-    '.bl-card.bl-locked{opacity:.55;filter:grayscale(.75)}' + // v112: Locked trade cards are greyed until a Minor + Scout are trained
-    '.bl-build.bl-lockedbtn{background:linear-gradient(180deg,#6b6259,#4c463f);color:#e8dcc8;cursor:not-allowed}' +
     '.bl-build:disabled{background:#5a5148;cursor:default}' +
     '.bl-cancel{background:linear-gradient(180deg,#a93226,#7e241b)}' +
     '.bl-tabs{display:flex;gap:8px;padding:0;align-items:flex-end;flex:1 1 auto;min-width:0}' +
@@ -5595,16 +5673,15 @@
       var price = nextPrice(it.id); // v112: $2/$3/$4/$5 capped ladder; rooms $10 flat
       var afford = canAfford(price); // green when he can build, red only when he cannot afford it
       var active = (mode !== 'idle' && carryId === it.id);
-      var locked = !isBuildable(it.id); // v112: shown but Locked until a Minor + Scout are trained
-      return '<div class="bl-card' + (locked ? ' bl-locked' : '') + '">' +
+      // v115: every rendered card is available — not-yet-unlocked items are
+      // filtered out by isVisible below and never render as "Locked".
+      return '<div class="bl-card">' +
         '<div class="bl-thumb" style="background-image:url(' + it.src + ');' + (it.thumb || '') + '"></div>' +
         '<div class="bl-name">' + it.name + '</div>' +
         (price === 0 ? '' : '<div class="bl-price">$' + price + '</div>') +
         (active
           ? '<button type="button" class="bl-build bl-cancel" data-cancel="' + it.id + '">\u2715 Cancel</button>'
-          : locked
-            ? '<button type="button" class="bl-build bl-lockedbtn" data-locked="' + it.id + '" disabled>Locked</button>'
-            : '<button type="button" class="bl-build' + (afford ? '' : ' bl-cant') + '" data-build="' + it.id + '">BUILD</button>') +
+          : '<button type="button" class="bl-build' + (afford ? '' : ' bl-cant') + '" data-build="' + it.id + '">BUILD</button>') +
         '</div>';
     }
     // v104 (Chris, Dec 7): every tab is ONE sideways-scrolling card row — the soother tab's Play/Study sections are gone (the word PLAY goes, and the Study section hid the desk below the fold). Park items first, then the desk, in the same row; the side arrow (›) is the cue that more cards sit to the right, exactly like the hammer tab.
