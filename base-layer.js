@@ -118,13 +118,11 @@
   // free stay free.)
   var TRADE_ITEMS = [
     { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
-    { id: 'microscope', name: 'Microscope',         src: 'assets/items/microscope.png?v=44',                                            cx: 2770, floorY: 5085, w: 14,   first: 5, trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
     { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree.png?v=110', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a weeder — he prunes the bonsai, then grows food in a garden' },
-    { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard.png?v=49', cx: 2812, floorY: 5085, w: 15, first: 0, trade: 'accountant', desc: 'Trains an accountant — he keeps the books and works in the seed money bank' },
-    { id: 'easelmap',   name: 'Easel (map)',        src: 'assets/items/easel-map.png?v=50', cx: 2860, floorY: 5085, w: 15, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
+    { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an accountant — he keeps the books and works in the seed money bank' },
+    { id: 'easelmap',   name: 'Easel (map)',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
     { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
-    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 0, trade: 'runner', desc: 'Trains a runner — he carries seed pieces to the storage room' },
-    { id: 'benchpress', name: 'Bench press',        src: 'assets/gym/bench_press/chris_ant_bench_press_empty_equipment.png?v=44',          cx: 2860, floorY: 5085, w: 36.8, first: 5, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' }
+    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 0, trade: 'runner', desc: 'Trains a runner — he carries seed pieces to the storage room' }
   ];
   // v101 (Chris, Dec 6): the scout's FREE item is the MAP easel — the
   // chalkboard is no longer a scout trainer at all (it is the supply chain
@@ -208,12 +206,32 @@
     // "Locked". v101: the chalkboard is NOT a scout trainer any more — it
     // is the supply chain trainer, offered FREE only once a storage room is
     // built (and only then).
-    if (id === 'globe' || id === 'microscope') return tradeUnlocked;
-    if (id === 'easelmap' || id === 'bonsai' || id === 'easelchalk') return tradeUnlocked && isBuilt('globe');
-    if (id === 'dumbbell' || id === 'treadmill' || id === 'benchpress') return tradeUnlocked && isBuilt('easelmap');
+    // v112 (Chris, Dec 12 — flow control): ALL SIX trade cards are SHOWN
+    // once trade school opens ("always offer the player all the stuff"),
+    // but only the GLOBE (Minor) and MAP (Scout) are buildable first. The
+    // weights, bonsai, chalkboard and treadmill stay Locked (greyed, not
+    // buildable) until a Minor AND a Scout have both been fully trained —
+    // building everything at once left ants standing around doing nothing.
+    if (id === 'globe' || id === 'easelmap' || id === 'dumbbell' || id === 'bonsai' || id === 'easelchalk' || id === 'treadmill') return tradeUnlocked;
     if (id === 'storageroom') return storageUnlocked;
     if (id === 'garden') return isBuilt('bonsai') || isBuilt('garden') || ANTS.some(function (a) { return a.job === 'weeder'; }); // v110: the weeder's room is offered once his training item is built
     return bedGate;
+  }
+  var TRAINED = { miner: false, scout: false }; // v112: set in finishTrain when training COMPLETES (job assigned at goToTrade is not trained yet)
+  function tradeGateOpen() { // v112: the other four training items unlock once a Minor AND a Scout are fully trained
+    if (TRAINED.miner && TRAINED.scout) return true;
+    if (typeof ANTS === 'undefined' || !ANTS) return false;
+    var miner = TRAINED.miner, scout = TRAINED.scout;
+    for (var i = 0; i < ANTS.length; i++) {
+      var a = ANTS[i];
+      if (a.job === 'miner' && a.mine) miner = true; // already digging = trained (preset/shortcut colonies)
+      if (a.job === 'scout' && (a.scout || a.follow)) scout = true;
+    }
+    return miner && scout;
+  }
+  function isBuildable(id) { // v112: shown-but-Locked trade items are not buildable until the gate opens; everything else follows visibility
+    if (id === 'dumbbell' || id === 'bonsai' || id === 'easelchalk' || id === 'treadmill') return tradeUnlocked && tradeGateOpen();
+    return isVisible(id);
   }
   function openPark() {
     if (parkUnlocked) return;
@@ -276,8 +294,25 @@
   // EXCEPTION (Chris Dec 8, confirmed): the STORAGE ROOM's escalation stays
   // $10 per copy — first FREE, second $10 (0/10/20...), even though every
   // other item dropped to $5.
-  function firstPrice(id) { var it = itemById(id); return (it && it.first) ? it.first : 0; }
-  function nextPrice(id) { var step = (id === 'storageroom') ? 10 : 5; return firstPrice(id) + placedCount(id) * step; }
+  // v112 (Chris, Dec 12): paid copies cost $2, then $3, then $4, then $5,
+  // then STAY at $5. First copies that were free stay free (slide, desk,
+  // globe, map, weights, bonsai, chalkboard, treadmill: 0/2/3/4/5/5...);
+  // items with no free first copy (swing, teeter, spinning circle) start
+  // at $2 (2/3/4/5/5...). ROOMS are fixed $10 flat each (first storage
+  // room still free from the 5-brain idea; every later storage room $10,
+  // every Garden $10 — no escalation). The queen items keep their old
+  // pricing (first free, +$5 a copy) — unchanged, as Chris asked.
+  function priceForCount(id, count) {
+    if (id === 'storageroom') return count === 0 ? 0 : 10;
+    if (id === 'garden') return 10;
+    if (id === 'leafbed' || id === 'eggbasket' || id === 'fridge' || id === 'watercooler') return count * 5;
+    var it = itemById(id), freeFirst = !it || !it.first;
+    var paidIndex = freeFirst ? count - 1 : count; // 0 = first PAID copy
+    if (paidIndex < 0) return 0;
+    return Math.min(5, 2 + paidIndex);
+  }
+  function firstPrice(id) { return priceForCount(id, 0); }
+  function nextPrice(id) { return priceForCount(id, placedCount(id)); }
   // Seed-money balance: the player starts with ZERO (Chris, Nov 16).
   // v89 (full-game playtest): the spendable balance is the total the game
   // already displays everywhere (brain-menu "seed money" pill, seed HUD):
@@ -315,6 +350,84 @@
   }
   function rectOf(cx, floorY, w, h) { return { x0: cx - w / 2, x1: cx + w / 2, y0: floorY - h, y1: floorY }; }
   function rectsOverlap(a, b) { return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0; }
+  // ---- v112 (Chris, Dec 12): ants walk AROUND items, not through them ----
+  // Visibility-graph routing over placed-item boxes (rooms excluded — their
+  // centres are meant to be walked into: seed pile, garden boxes). An item
+  // whose box (plus margin) contains the start or the destination is not an
+  // obstacle for that walk, so an ant can leave the desk he sat at and can
+  // arrive at the item he is going to use, and the queen can stand at her
+  // build spot. Corners are expanded by AVOID_MARGIN so feet clear the
+  // furniture. If no route exists (items walled in), the direct path is
+  // used — an ant must never get stuck.
+  var AVOID_MARGIN = 3.5;
+  function avoidBox(p) {
+    var im = IMGS[p.id];
+    var h = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
+    return { x0: p.cx - p.w / 2 - AVOID_MARGIN, x1: p.cx + p.w / 2 + AVOID_MARGIN, y0: p.floorY - h - AVOID_MARGIN, y1: p.floorY + AVOID_MARGIN };
+  }
+  function pointInBox(x, y, b) { return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; }
+  function segHitsBox(x0, y0, x1, y1, b) { // segment vs box INTERIOR (grazing an edge/corner is allowed)
+    var e = 0.02, lo = { x: b.x0 + e, y: b.y0 + e }, hi = { x: b.x1 - e, y: b.y1 - e };
+    var dx = x1 - x0, dy = y1 - y0, t0 = 0, t1 = 1, t;
+    if (Math.abs(dx) < 1e-9) { if (x0 <= lo.x || x0 >= hi.x) return false; }
+    else { var ta = (lo.x - x0) / dx, tb = (hi.x - x0) / dx; t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb)); }
+    if (Math.abs(dy) < 1e-9) { if (y0 <= lo.y || y0 >= hi.y) return false; }
+    else { var tc = (lo.y - y0) / dy, td = (hi.y - y0) / dy; t0 = Math.max(t0, Math.min(tc, td)); t1 = Math.min(t1, Math.max(tc, td)); }
+    return t1 > t0;
+  }
+  function avoidObstacles(sx, sy, dx, dy) {
+    var out = [];
+    for (var i = 0; i < placed.length; i++) {
+      var p = placed[i];
+      if (isRoomItem(p.id)) continue;
+      var b = avoidBox(p);
+      if (pointInBox(sx, sy, b) || pointInBox(dx, dy, b)) continue; // origin / target item
+      out.push(b);
+    }
+    return out;
+  }
+  function segBlocked(sx, sy, dx, dy) {
+    var obs = avoidObstacles(sx, sy, dx, dy);
+    for (var i = 0; i < obs.length; i++) if (segHitsBox(sx, sy, dx, dy, obs[i])) return true;
+    return false;
+  }
+  function routeAround(sx, sy, dx, dy) {
+    var direct = [{ x: dx, y: dy }];
+    var obs = avoidObstacles(sx, sy, dx, dy);
+    var blocked = false, i, j;
+    for (i = 0; i < obs.length; i++) if (segHitsBox(sx, sy, dx, dy, obs[i])) { blocked = true; break; }
+    if (!blocked) return direct;
+    // Only boxes near the walk corridor can matter for the detour.
+    var cx0 = Math.min(sx, dx) - 80, cx1 = Math.max(sx, dx) + 80, cy0 = Math.min(sy, dy) - 80, cy1 = Math.max(sy, dy) + 80;
+    var near = obs.filter(function (b) { return b.x1 >= cx0 && b.x0 <= cx1 && b.y1 >= cy0 && b.y0 <= cy1; });
+    var nodes = [{ x: sx, y: sy }, { x: dx, y: dy }];
+    near.forEach(function (b) {
+      nodes.push({ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y0 }, { x: b.x0, y: b.y1 }, { x: b.x1, y: b.y1 });
+    });
+    var N = nodes.length, dist = [], prev = [], done = [];
+    for (i = 0; i < N; i++) { dist[i] = Infinity; prev[i] = -1; done[i] = false; }
+    dist[0] = 0;
+    for (var iter = 0; iter < N; iter++) {
+      var u = -1, best = Infinity;
+      for (i = 0; i < N; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+      if (u < 0) break;
+      if (u === 1) break;
+      done[u] = true;
+      for (j = 0; j < N; j++) {
+        if (done[j] || j === u) continue;
+        var a = nodes[u], b2 = nodes[j], hit = false;
+        for (var k = 0; k < obs.length; k++) if (segHitsBox(a.x, a.y, b2.x, b2.y, obs[k])) { hit = true; break; }
+        if (hit) continue;
+        var w = Math.hypot(b2.x - a.x, b2.y - a.y);
+        if (dist[u] + w < dist[j]) { dist[j] = dist[u] + w; prev[j] = u; }
+      }
+    }
+    if (!isFinite(dist[1])) return direct; // walled in — never stuck
+    var path = [], cur = 1;
+    while (cur > 0) { path.unshift({ x: nodes[cur].x, y: nodes[cur].y }); cur = prev[cur]; }
+    return path.length ? path : direct;
+  }
+  if (typeof window !== 'undefined') window.BASE_ROUTE = routeAround; // cp6's bank journey routes around items too
   function overlapsPlaced(cx, floorY, w, h) {
     var r = rectOf(cx, floorY, w, h);
     return placed.some(function (p) {
@@ -374,7 +487,7 @@
   var queenFree = false;
   var runningScriptId = null;
   var pendingScripts = []; // {id, cx, floorY} — an item placed while she is busy waits its turn
-  function queenTo(wx, wy, cb) { QN.mode = 'walk'; QN.path = [{ x: wx, y: wy }]; QN.cb = cb || null; }
+  function queenTo(wx, wy, cb) { QN.mode = 'walk'; QN.path = routeAround(queen.x, queen.y, wx, wy); QN.routeDest = { x: wx, y: wy }; QN.routeN = placed.length; QN.cb = cb || null; } // v112: she walks around items too
   function queenWait(s, cb) { QN.mode = 'act'; QN.until = QT + s; QN.cb = cb || null; }
   function queenHome(cb) {
     if (QN.home) queenTo(QN.home.x, QN.home.y, function () { QN.mode = 'idle'; cb && cb(); });
@@ -382,6 +495,7 @@
   }
   function stepQueen(dt) {
     if (QN.mode === 'walk') {
+      if (QN.path.length && QN.routeDest && QN.routeN !== placed.length) { QN.routeN = placed.length; if (segBlocked(queen.x, queen.y, QN.path[0].x, QN.path[0].y)) QN.path = routeAround(queen.x, queen.y, QN.routeDest.x, QN.routeDest.y); } // v112: an item built in her path — re-route
       var left = QSPD * dt;
       while (left > 0 && QN.path.length) {
         var p = QN.path[0], dx = p.x - queen.x, dy = p.y - queen.y, d = Math.hypot(dx, dy);
@@ -1420,9 +1534,10 @@
     var a = { id: 'k' + (++antN), gen: g, x: x, y: y, state: 'idle', path: [], cb: null, wf: 0, flip: false, m: KID_SCALE, ph: Math.random() * 3, slot: null, arrT: null, growT0: null, hidden: false, rode: false, schooled: false, toSchool: false, schoolDesk: null, wanderAt: 0 };
     ANTS.push(a); g.kids.push(a); return a;
   }
-  function walkAnt(a, p, cb) { a.state = 'walk'; a.path = [{ x: p.x, y: p.y }]; a.cb = cb || null; } // v1 walkAnt
+  function walkAnt(a, p, cb) { a.state = 'walk'; a.path = routeAround(a.x, a.y, p.x, p.y); a.routeDest = { x: p.x, y: p.y }; a.routeN = placed.length; a.cb = cb || null; } // v1 walkAnt; v112: routed around placed items
   function stepAnt(a, dt) { // v1 stepAnt (world coords)
     if (a.state !== 'walk') return;
+    if (a.path.length && a.routeDest && a.routeN !== placed.length) { a.routeN = placed.length; if (segBlocked(a.x, a.y, a.path[0].x, a.path[0].y)) a.path = routeAround(a.x, a.y, a.routeDest.x, a.routeDest.y); } // v112: re-route if an item was built in his path
     // CHECKPOINT 4: a miner walks at MINER_SPEED (a.spd) to his hex — 3x
     // slower than a scout. Every other ant uses the v1 speed below.
     var sp = (a.spd != null) ? a.spd : (a.m <= KID_SCALE ? KID_SPEED : AD_SPEED * a.m);
@@ -2156,34 +2271,29 @@
   // shorter than the static one (chalk frame 21.0 tall vs static 25.8),
   // and the ant in the loop shrinks with it (~15.8 world vs a grown ant's
   // 23.5). The globe/microscope loops are untouched (not part of this fix).
+  // v112 (Chris, Dec 12): the placed easel pictures are now cut from these
+  // very loop frames (ant removed, canvas cropped to the anchor row:
+  // easel-chalkboard-v112.png 300x413, easel-map-v112.png 300x343) and the
+  // item widths are exactly frame-width x loop scale (14.64 / 14.76), so
+  // the placed easel and the training animation are the SAME rendered size
+  // at the same spot — no picture change when the animation begins.
   var KS_CHALK_S = 0.0488, KS_MAP_S = 0.0492;
   var KS_CHALK = loadLoopFrames({ dir: 'assets/items/ks-chalk-nostep/chris_ant_chalkboard_', n: 32, fps: 8, ax: 150, ay: 413, s: KS_CHALK_S });
   var KS_MAP = loadLoopFrames({ dir: 'assets/items/ks-map-nostep/chris_ant_point_map_', n: 24, fps: 8, ax: 150, ay: 343, s: KS_MAP_S });
   var KS_RAKE = loadLoopFrames({ dir: 'assets/garden/rake/chris_ant_garden_plow_hoe_v2_', n: 16, fps: 8, ax: 92, ay: 202, s: 0.115 }); // v110: existing garden plow/hoe loop, reused for the working weeder
   var KS_GYM = {
     treadmill: loadLoopFrames({ dir: 'assets/gym/treadmill_run/chris_ant_treadmill_run_', n: 16, fps: 16, ax: 220, ay: 394 }),
-    curls: loadLoopFrames({ dir: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_', n: 24, fps: 8, ax: 150, ay: 334 }),
-    bench: loadLoopFrames({ dir: 'assets/gym/bench_press/chris_ant_bench_press_', n: 24, fps: 8, ax: 230, ay: 308 })
+    curls: loadLoopFrames({ dir: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_', n: 24, fps: 8, ax: 150, ay: 334 }) // v112: bench press removed (Chris, Dec 12)
   };
-  // ---- the microscope training visual (created for checkpoint 4) ----
-  // The microscope picture itself is generated (assets/items/microscope.png
-  // — a microscope on a little counter desk). The training visual is a
-  // second generated picture (an ant looking through the microscope); it is
-  // ONE frame, not a loop — the microscope is not buildable in checkpoint 4,
-  // so no ant ever trains at it yet, and a full multi-frame loop was not
-  // warranted. It is drawn with a gentle idle bob while training, at the
-  // grown ant's size (the ant in the frame is 1133 px tall; the grown ant
-  // is 136*KW ≈ 23.5 world). Anchor = the desk's foot (0.72, 1.0 of the frame).
-  var IMIC_TRAIN = new Image(); IMIC_TRAIN.src = 'assets/items/microscope-train.png?v=44';
-  var MIC_TRAIN_S = 23.5 / 1133;
+  // v112 (Chris, Dec 12): the microscope is REMOVED entirely (it served no
+  // purpose) — item, training visual and menu card all gone.
   function trainLoopFor(itemId) {
     if (itemId === 'globe') return KS_GLOBE;
     if (itemId === 'easelchalk') return KS_CHALK;
     if (itemId === 'easelmap') return KS_MAP;
     if (itemId === 'dumbbell') return KS_GYM.curls;
     if (itemId === 'treadmill') return KS_GYM.treadmill;
-    if (itemId === 'benchpress') return KS_GYM.bench;
-    return null; // microscope: the single-frame visual above, not a loop
+    return null;
   }
   function drawTrainLoop(loop, d, t0) {
     var idx = Math.floor((QT - t0) * loop.fps) % loop.n;
@@ -2194,13 +2304,6 @@
     ctx.drawImage(im, d.cx - loop.ax * s, d.floorY - loop.ay * s, w, h);
     return true;
   }
-  function drawMicroscopeTrain(d) {
-    if (!IMIC_TRAIN.complete || !IMIC_TRAIN.naturalWidth) return false;
-    var s = MIC_TRAIN_S, w = IMIC_TRAIN.naturalWidth * s, h = IMIC_TRAIN.naturalHeight * s;
-    var bob = Math.sin(QT * 7) * 0.3; // gentle idle bob while he looks through the scope
-    ctx.drawImage(IMIC_TRAIN, d.cx - 0.72 * w, d.floorY - 1.0 * h + bob, w, h);
-    return true;
-  }
   function drawTrainAnt(a) {
     // v1 desk-swap pattern: while he trains, the static item is hidden and
     // the loop (ant + equipment together) plays at the item's spot instead.
@@ -2209,10 +2312,6 @@
     var p = placedByUid(tr.uid);
     if (!p) return;
     if (tr.itemId === 'bonsai') { drawBonsaiPrune(a, p); return; } // v110: the bonsai stays visible; the ant prunes it
-    if (tr.itemId === 'microscope') {
-      if (!drawMicroscopeTrain(p)) drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, false, a.m);
-      return;
-    }
     var loop = trainLoopFor(tr.itemId);
     if (loop) {
       if (!drawTrainLoop(loop, p, tr.t0)) drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, false, a.m);
@@ -2386,6 +2485,7 @@
     // live counts of ants on each task, not spendable points. Nothing here
     // grants points any more.
     if (!tr) return;
+    if (tr.trade === 'miner' || tr.trade === 'scout') { TRAINED[tr.trade] = true; renderMenu(); } // v112: fully trained — the other training items may unlock now
     if (tr.trade === 'miner') startMining(a);
     else if (tr.trade === 'scout') startScouting(a);
     else if (tr.trade === 'soldier') startGuarding(a);
@@ -2887,7 +2987,7 @@
       if (S.ph >= 0.6) {
         var drop = { x: BC.HOLE_W.x, y: BC.HOLE_W.y + 120 };
         S.state = 'down';
-        S.under = { x: BC.HOLE_W.x, y: BC.HOLE_W.y + 30, path: [drop], wf: 0, flip: false, trail: [] };
+        S.under = { x: BC.HOLE_W.x, y: BC.HOLE_W.y + 30, path: routeAround(BC.HOLE_W.x, BC.HOLE_W.y + 30, drop.x, drop.y), wf: 0, flip: false, trail: [] }; // v112: around items
         a.hidden = false; // drawn underground from here (drawKid, under pos)
       }
       return;
@@ -2904,7 +3004,7 @@
     if (S.state === 'rest') {
       if (scoutScoutsHome) { S.ph = 0; return; } // cp4: map done — he stays home for good (rest held)
       S.ph += dt;
-      if (S.ph >= 3) { S.state = 'downOut'; S.under.path = [{ x: BC.HOLE_W.x, y: BC.HOLE_W.y + 30 }]; }
+      if (S.ph >= 3) { S.state = 'downOut'; S.under.path = routeAround(S.under.x, S.under.y, BC.HOLE_W.x, BC.HOLE_W.y + 30); } // v112: around items
       return;
     }
     if (S.state === 'downOut') {
@@ -3531,6 +3631,28 @@
   function startAccountant(a) {
     a.accountant = { state: 'wait', hold: false };
     try { if (window.cp6 && cp6.debug && cp6.debug.acceptAccountant) cp6.debug.acceptAccountant(a); } catch (e) {}
+    // v112: if the bank is not built (or full), stepAccountantAnt sends him
+    // walking the dug-out hexagons instead of standing frozen.
+  }
+  function accountantWanderPoint() { // v112: a random spot inside a random dug-out (cleared) hexagon
+    var cells = HEX_GRID.filter(function (cell) { return clearedCells[cell.k]; });
+    if (!cells.length) return null;
+    var cell = cells[Math.floor(Math.random() * cells.length)];
+    var ang = Math.random() * Math.PI * 2, rad = Math.random() * HEXW * 0.3;
+    return { x: cell.x + Math.cos(ang) * rad, y: cell.y + Math.sin(ang) * rad * 0.8, cellK: cell.k };
+  }
+  function stepAccountantAnt(a, dt) { // v112 (Chris, Dec 12): a trained accountant with no bank to work in WALKS the available dug-out hexagons until the bank is built (cp6 pulls him in then); a fifth accountant (bank full) wanders the same way. Visible the whole time.
+    if (a.bank || a.train || a.tradeItem) return;
+    if (!a.accountant) a.accountant = { state: 'wait', hold: false };
+    if (a.state !== 'idle') return;
+    if (a.accountant.pauseUntil && QT < a.accountant.pauseUntil) return;
+    var p = accountantWanderPoint();
+    if (!p) return;
+    a.accountant.state = 'wander';
+    a.accountant.cellK = p.cellK;
+    walkAnt(a, p, function () {
+      if (a.job === 'accountant' && a.accountant && !a.bank) { a.accountant.state = 'wander'; a.accountant.pauseUntil = QT + 0.8 + Math.random() * 1.6; }
+    });
   }
 
   // ---- the soldier's job (Chris, Nov 17) ----
@@ -3641,6 +3763,7 @@
       else if (a.job === 'soldier' && a.guard) stepSoldierUp(a, dt); // v92: the soldier patrols UPSTAIRS around the full home tile (v52 was the tight arc at the hole)
       else if (a.job === 'runner' && a.supply) stepSupplyAnt(a, dt); // v110: the runner ferries seed pieces (seed <-> storage room)
       else if (a.job === 'weeder') stepWeederAnt(a, dt); // v110: retry a waiting weeder when a plot/garden space opens
+      else if (a.job === 'accountant') stepAccountantAnt(a, dt); // v112: wander the dug-out hexagons until the bank takes him
     }
     stepWeedJobs(dt); // v110: plot/Garden timers + vegetation growth
     tryAssignTrades();
@@ -3814,7 +3937,7 @@
           if (g.stage === 'playground' && g.phase === 'wait') goToSchool(g);
         }
       });
-    } else if (id === 'globe' || id === 'microscope' || id === 'bonsai' || id === 'easelchalk' || id === 'easelmap' || id === 'dumbbell' || id === 'treadmill' || id === 'benchpress') {
+    } else if (id === 'globe' || id === 'bonsai' || id === 'easelchalk' || id === 'easelmap' || id === 'dumbbell' || id === 'treadmill') {
       // CHECKPOINT 4 (v1): the queen has no reaction to trade school — the
       // GROWN ANTS go there. She walks to the spot, then returns home; a
       // grown ant waiting at a desk is sent to the new trade item.
@@ -4675,6 +4798,7 @@
   function startSelect(id) {
     // Multiples: an already-placed type can be selected again for another copy.
     if (!isVisible(id)) return; // the bed gate: hidden items cannot be built
+    if (!isBuildable(id)) return; // v112: Locked trade items cannot be built until a Minor + Scout are trained
     if (typeof state !== 'undefined' && state !== 'underground' && state !== 'menu') return; // only downstairs
     hideBubble();
     mode = 'carrying'; carryId = id; moveFrom = null;
@@ -4817,7 +4941,7 @@
     },
     isPlaced: function (id) { return placed.some(function (p) { return p.id === id; }); },
     place: function (id, cx, floorY, moved) {
-      if (!isVisible(id) && !moved) return false; // the gate: a FRESH build needs the item visible in the menu (a move re-place is always allowed). A type built once is NOT enough — the basket hides again when the fridge/cooler is erased, and a 2nd basket must not be placeable while it is hidden.
+      if ((!isVisible(id) || !isBuildable(id)) && !moved) return false; // the gate: a FRESH build needs the item visible AND buildable in the menu (v112: Locked trade items included) (a move re-place is always allowed). A type built once is NOT enough — the basket hides again when the fridge/cooler is erased, and a 2nd basket must not be placeable while it is hidden.
       var it = itemById(id);
       if (!it) return false;
       // CHECKPOINT 2: a placed position (from the ghost) wins; no position = the default spot (checkpoint 1).
@@ -4897,7 +5021,7 @@
         cleared: Object.keys(clearedCells).sort(),
         frontier: frontierCells().map(function (c) { return c.k; }),
         grid: HEX_GRID.map(function (c) { return { k: c.k, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100 }; }),
-        tradePrices: (function () { var out = {}; TRADE_ITEMS.forEach(function (it) { out[it.id] = { count: placedCount(it.id), next: nextPrice(it.id), visible: isVisible(it.id) }; }); return out; })(),
+        tradePrices: (function () { var out = {}; TRADE_ITEMS.forEach(function (it) { out[it.id] = { count: placedCount(it.id), next: nextPrice(it.id), visible: isVisible(it.id), buildable: isBuildable(it.id) }; }); return out; })(), // v112: buildable = not Locked
         ants: ANTS.map(function (a) { return { id: a.id, job: a.job || null, state: a.state, tradeItem: a.tradeItem || null, train: a.train ? { trade: a.train.trade, t0: +a.train.t0.toFixed(2), until: +a.train.until.toFixed(2) } : null, mine: a.mine ? a.mine.cell.k : null, mineDur: a.mine ? (a.mine.dur != null ? a.mine.dur : null) : null, hidden: !!a.hidden, guard: a.guard ? { x: +a.guard.x.toFixed(1), y: +a.guard.y.toFixed(1), alpha: +a.guard.alpha.toFixed(2), rev: !!a.guard.rev, wait: +(a.guard.wait || 0).toFixed(2), path: a.guard.path.length } : null, supply: a.supply ? { seedId: a.supply.seedId, state: a.supply.state, carrying: !!a.supply.carrying, x: +a.supply.x.toFixed(1), y: +a.supply.y.toFixed(1) } : null, scout: a.scout ? { role: a.scout.role, state: a.scout.state, tile: a.scout.tile ? a.scout.tile.join(',') : null, x: +a.scout.x.toFixed(1), y: +a.scout.y.toFixed(1), carry: !!a.scout.carry } : (a.follow ? { role: 'follower', state: a.follow.state, tile: null, x: +a.follow.x.toFixed(1), y: +a.follow.x.toFixed(1), carry: false } : null) }; }),
         minerSpeed: MINER_SPEED, trainS: TRAIN_S, trainCount: { miner: TRAIN_COUNT.miner, scout: TRAIN_COUNT.scout, soldier: TRAIN_COUNT.soldier, weeder: TRAIN_COUNT.weeder, accountant: TRAIN_COUNT.accountant, runner: TRAIN_COUNT.runner }, rideCount: Object.assign({}, RIDE_COUNT), studyCount: STUDY_COUNT.desk, mineDiscoverS: MINE_DISCOVER_S, firstMineS: FIRST_MINE_S, minedCount: minedCount, guardSpeed: GUARD_SPEED, guardTile: scoutTileRect(0, 0), guardMargin: GUARD_TILE_MARGIN,
         walkF: WALK_F, queenWalkBodyW: QUEEN_WALK_BODY_W, queenWalkBodyH: QUEEN_WALK_BODY_H, minerPwS: MINER_PW_S, minerBodyW: MINER_BODY_W_PX, minerBodyH: MINER_BODY_H_PX, minerFeetRow: MINER_FEET_ROW
@@ -4962,6 +5086,10 @@
     _supplyRoomWithSpace: supplyRoomWithSpace,
     _openStorage: openStorage,
     _nextPrice: nextPrice, // v106: the next-copy price of any item (read-only, for the harness)
+    _priceForCount: priceForCount, // v112: price ladder by copy count (read-only, for the harness)
+    _isBuildable: isBuildable, _tradeGateOpen: tradeGateOpen, // v112: build-order gating (read-only, for the harness)
+    _routeAround: routeAround, _segBlocked: segBlocked, // v112: walk-around routing (read-only, for the harness)
+    _easelSpec: function () { return { chalk: { w: itemById('easelchalk').w, h: itemById('easelchalk').w * 413 / 300, loopW: 300 * KS_CHALK_S, loopH: 413 * KS_CHALK_S }, map: { w: itemById('easelmap').w, h: itemById('easelmap').w * 343 / 300, loopW: 300 * KS_MAP_S, loopH: 343 * KS_MAP_S } }; }, // v112: placed easel size vs animation size
     _menuDrag: function () { return menuDrag ? { id: menuDrag.id, dragging: menuDrag.dragging, roomView: !!menuDrag.roomView } : null; }, // v107: the menu-card drag state (read-only, for the harness)
     _nearestClearedCell: nearestClearedCell, // v107: the whole-hexagon snap target for a room drag (read-only, for the harness)
     _nearestAvailableCell: nearestAvailableCell, // v111: nearest cleared hexagon with no room already on it
@@ -5063,6 +5191,8 @@
     '.bl-price{position:absolute;top:36px;right:6px;color:#fff;font-weight:700;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.85)}' +
     '.bl-build{position:absolute;top:6px;right:6px;scroll-margin-top:44px;border:0;border-radius:9px;background:linear-gradient(180deg,#7fb069,#4c8a3f);color:#fff;font-size:13px;font-weight:700;padding:5px 9px;cursor:pointer}' + // v103: scroll-margin-top (same reason as .bl-sec — the v102 auto-scroll targets this button on single-row tabs, and it must clear the sticky header)
     '.bl-build.bl-cant{background:linear-gradient(180deg,#e74c3c,#c0392b);cursor:not-allowed}' +
+    '.bl-card.bl-locked{opacity:.55;filter:grayscale(.75)}' + // v112: Locked trade cards are greyed until a Minor + Scout are trained
+    '.bl-build.bl-lockedbtn{background:linear-gradient(180deg,#6b6259,#4c463f);color:#e8dcc8;cursor:not-allowed}' +
     '.bl-build:disabled{background:#5a5148;cursor:default}' +
     '.bl-cancel{background:linear-gradient(180deg,#a93226,#7e241b)}' +
     '.bl-tabs{display:flex;gap:8px;padding:0;align-items:flex-end;flex:1 1 auto;min-width:0}' +
@@ -5328,16 +5458,19 @@
       '<button type="button" class="bl-info" id="blInfo" aria-label="What do I do next?">i</button>' + // v101: the info button ("i" in a circle) — shows the next-step clue; beside the bulldozer, as Chris asked
       '<button type="button" class="bl-dozer' + (eraseMode ? ' on' : '') + '" id="blDozer" aria-label="Bulldozer: remove a placed item"><img alt="" draggable="false" src="' + BULLDOZER_SRC + '"></button></div>';
     function cardHtml(it) {
-      var price = nextPrice(it.id); // the NEXT copy: firstPrice + 5 per copy already placed (per type; the storage room keeps +10 — v106)
+      var price = nextPrice(it.id); // v112: $2/$3/$4/$5 capped ladder; rooms $10 flat
       var afford = canAfford(price); // green when he can build, red only when he cannot afford it
       var active = (mode !== 'idle' && carryId === it.id);
-      return '<div class="bl-card">' +
+      var locked = !isBuildable(it.id); // v112: shown but Locked until a Minor + Scout are trained
+      return '<div class="bl-card' + (locked ? ' bl-locked' : '') + '">' +
         '<div class="bl-thumb" style="background-image:url(' + it.src + ');' + (it.thumb || '') + '"></div>' +
         '<div class="bl-name">' + it.name + '</div>' +
         (price === 0 ? '' : '<div class="bl-price">$' + price + '</div>') +
         (active
           ? '<button type="button" class="bl-build bl-cancel" data-cancel="' + it.id + '">\u2715 Cancel</button>'
-          : '<button type="button" class="bl-build' + (afford ? '' : ' bl-cant') + '" data-build="' + it.id + '">BUILD</button>') +
+          : locked
+            ? '<button type="button" class="bl-build bl-lockedbtn" data-locked="' + it.id + '" disabled>Locked</button>'
+            : '<button type="button" class="bl-build' + (afford ? '' : ' bl-cant') + '" data-build="' + it.id + '">BUILD</button>') +
         '</div>';
     }
     // v104 (Chris, Dec 7): every tab is ONE sideways-scrolling card row — the soother tab's Play/Study sections are gone (the word PLAY goes, and the Study section hid the desk below the fold). Park items first, then the desk, in the same row; the side arrow (›) is the cue that more cards sit to the right, exactly like the hammer tab.
