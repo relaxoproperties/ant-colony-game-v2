@@ -162,6 +162,13 @@ function bankPt(k){const S=BANK.S,x0=BANK.x-.52*S,y0=BANK.y-.52*S;
 function bankAtWorld(w){if(!BANK.built)return false;return Math.hypot((w.x-BANK.x-4)/(BANK.S*.36),(w.y-BANK.y-2)/(BANK.S*.3))<=1}
 function queenUp(){return QB.step==='up'||QB.step==='hammer'||QB.step==='back'}
 function bankIn(){return C6.inside}
+// v110 (Chris, Dec 11): ACCOUNTANTS work in the bank, max 4. Base bank is
+// flat $5 every 120 s. Each accountant inside adds +$5 and shortens the
+// interval by 15 s: 0=$5/120s, 1=$10/105s, 2=$15/90s, 3=$20/75s, 4=$25/60s.
+function accountantCount(){return C6.inside.filter(function(a){return a&&a.job==='accountant'}).length}
+function bankSpec(n){const c=Math.max(0,Math.min(CAP_BANK,n==null?accountantCount():n));return {accountants:c,payout:BANK.PER_ANT+5*c,interval:BANK.EVERY_S-15*c}}
+function bankInterval(){return bankSpec().interval}
+function bankPayout(){return bankSpec().payout}
 function qSheetS(){return (typeof QUEEN_DOWN_W==='number'?QUEEN_DOWN_W:27.5)*(104/200)/207}
 function qUnderW(){return (typeof QUEEN_UNDER_W==='number'?QUEEN_UNDER_W:34.36)}
 function dustK(){const HT=HEX.w*Math.sqrt(3)/4;return 2*HT*1.05/147}
@@ -294,7 +301,7 @@ function drawBank(now){if(!imOk(BANK_IM))return;const S=BANK.S;let a=1;
  ctx.save();ctx.globalAlpha*=a;ctx.drawImage(BANK_IM,BANK.x-.52*S,BANK.y-.52*S,S,S);ctx.restore()}
 // v77 (Chris Dec 1): flat $5 every 120 s — no ants needed. The assign
 // feature stays, but it no longer gates the timer or the payout.
-function stepBank(dt){if(!BANK.built||BANK.ready)return;BANK.t+=dt;if(BANK.t>=BANK.EVERY_S){BANK.t=0;BANK.ready=BANK.PER_ANT}}
+function stepBank(dt){if(!BANK.built||BANK.ready)return;BANK.t+=dt;const spec=bankSpec();if(BANK.t>=spec.interval){BANK.t=0;BANK.ready=spec.payout}}
 function collectBank(){if(!BANK.ready)return 0;const v=BANK.ready;BANK.ready=0;BANK.t=0;
  try{C6.money+=v;flashSeed();syncBrainPill();
   const p=bankPt('bub');floatCoin(p.x,p.y); // v97: GREEN $ above the bank — it earned $5 (replaces the gold "+$5", the seed HUD still flashes the new total)
@@ -371,19 +378,32 @@ function bulldozeBank(){if(!BANK.built)return false;if(QB.step||C6.picking||C6.g
 // 'walk' with a path + cb, and fires the cb on arrival. cp6 only sets those
 // fields (and the drawer-rule desk free, like goToTrade).
 function freeAntCandidates(){return kids().filter(function(a){return a&&a.m>0.5&&a.schooled&&a.state==='idle'&&!a.job&&!a.train&&!a.slot&&!a.bank})}
-function assignAnt(){if(!BANK.built||C6.inside.length>=CAP_BANK)return null;
- const a=freeAntCandidates()[0];if(!a){toast('No grown ant is free yet');return null}
- a.schoolDesk=null;a.toSchool=false; // leaving the desk frees it (drawer rule)
- a.job='bank';a.bank={state:'toPipe',t:0};C6.transit.push(a);
+function waitingAccountants(){return kids().filter(function(a){return a&&a.job==='accountant'&&!a.bank&&a.state==='idle'&&!(a.accountant&&a.accountant.hold)})}
+function startBankJourney(a){
+ if(!a||C6.inside.indexOf(a)>=0||C6.transit.indexOf(a)>=0)return false;
+ a.schoolDesk=null;a.toSchool=false;a.hidden=false;
+ a.bank={state:'toPipe',t:0};C6.transit.push(a);
+ if(a.job==='accountant'){a.accountant=a.accountant||{state:'wait',hold:false};a.accountant.state='toBank';a.accountant.hold=false}
  const ap=appearPt();a.state='walk';a.path=[{x:ap.x,y:ap.y}];a.cb=function(){antAtPipe(a)};
- plog('assign ant '+a.id+' to bank');return a}
+ plog('ant '+a.id+' ('+(a.job||'bank')+') heading to bank');return true}
+function acceptAccountant(a){ // v110: chalkboard graduate; waits sensibly if bank unbuilt/full
+ if(!a||a.job!=='accountant')return false;
+ a.accountant=a.accountant||{state:'wait',hold:false};
+ if(a.bank||C6.inside.indexOf(a)>=0||C6.transit.indexOf(a)>=0)return true;
+ if(!BANK.built||C6.inside.length+C6.transit.length>=CAP_BANK){a.accountant.state='wait';a.state='idle';a.path=[];a.cb=null;return false}
+ return startBankJourney(a)}
+function pullWaitingAccountants(){if(!BANK.built)return;const waiting=waitingAccountants();for(let i=0;i<waiting.length&&C6.inside.length+C6.transit.length<CAP_BANK;i++)acceptAccountant(waiting[i])}
+function assignAnt(){if(!BANK.built||C6.inside.length+C6.transit.length>=CAP_BANK)return null;
+ const acct=waitingAccountants()[0];if(acct){acct.accountant.hold=false;return acceptAccountant(acct)?acct:null}
+ const a=freeAntCandidates()[0];if(!a){toast('No grown ant is free yet');return null}
+ a.job='bank';startBankJourney(a);return a}
 function antAtPipe(a){if(!a.bank||a.bank.state!=='toPipe')return;a.hidden=true;a.bank.state='pipe';a.bank.t=0;a.state='idle';a.path=[];a.cb=null}
 function antPipeDone(a){const hole=holeUp();a.x=hole.x;a.y=hole.y;a.hidden=false;a.bank.state='up';
  const w=bankPt('walk');a.state='walk';a.path=[{x:w.x,y:w.y}];a.cb=function(){antAtWalk(a)}}
 function antAtWalk(a){if(!a.bank||a.bank.state!=='up')return;a.bank.state='door';
  const d=bankPt('door');a.state='walk';a.path=[{x:d.x,y:d.y}];a.cb=function(){antAtDoor(a)}}
 function antAtDoor(a){if(!a.bank||a.bank.state!=='door')return;a.hidden=true;a.state='gone';a.path=[];a.cb=null;a.bank.state='in';
- const ti=C6.transit.indexOf(a);if(ti>=0)C6.transit.splice(ti,1);if(C6.inside.indexOf(a)<0)C6.inside.push(a);plog('ant '+a.id+' inside bank ('+C6.inside.length+'/'+CAP_BANK+')')}
+ const ti=C6.transit.indexOf(a);if(ti>=0)C6.transit.splice(ti,1);if(C6.inside.indexOf(a)<0)C6.inside.push(a);if(a.job==='accountant'&&a.accountant)a.accountant.state='in';plog('ant '+a.id+' inside bank ('+C6.inside.length+'/'+CAP_BANK+', accountants '+accountantCount()+')')}
 function sendAntHome(a){if(!a||!a.bank)return false;const ix=C6.inside.indexOf(a);if(ix>=0)C6.inside.splice(ix,1);
  // v76 fix: he left C6.transit at the door (antAtDoor moved him to inside),
  // so put him back in transit for the way home — stepBankAnts only ticks
@@ -391,14 +411,15 @@ function sendAntHome(a){if(!a||!a.bank)return false;const ix=C6.inside.indexOf(a
  // transit ('out' leg). Dropping him from transit here stranded him in
  // pipeHome with job 'bank' forever (he could never be re-assigned).
  if(C6.transit.indexOf(a)<0)C6.transit.push(a);
+ if(a.job==='accountant'){a.accountant=a.accountant||{state:'wait',hold:true};a.accountant.state='wait';a.accountant.hold=true} // sent home: stays an accountant, does not auto-return until assigned again
  a.hidden=false;const d=bankPt('door');a.x=d.x;a.y=d.y;a.bank.state='out';
  const hole=holeUp();a.state='walk';a.path=[{x:hole.x,y:hole.y}];a.cb=function(){antOutAtHole(a)};plog('ant '+a.id+' sent home');return true}
 function antOutAtHole(a){if(!a.bank||a.bank.state!=='out')return;a.hidden=true;a.bank.state='pipeHome';a.bank.t=0;a.state='idle';a.path=[];a.cb=null}
-function antHomeDone(a){const ap=appearPt();a.x=ap.x;a.y=ap.y;a.hidden=false;a.state='idle';a.job=null;a.bank=null;a.path=[];a.cb=null;
+function antHomeDone(a){const ap=appearPt();a.x=ap.x;a.y=ap.y;a.hidden=false;a.state='idle';if(a.job!=='accountant')a.job=null;else if(a.accountant){a.accountant.state='wait'}a.bank=null;a.path=[];a.cb=null;
  const ti=C6.transit.indexOf(a);if(ti>=0)C6.transit.splice(ti,1);plog('ant '+a.id+' home')}
 function releaseAntHome(a,instant){if(!a)return;const ix=C6.inside.indexOf(a);if(ix>=0)C6.inside.splice(ix,1);
  const ti=C6.transit.indexOf(a);if(ti>=0)C6.transit.splice(ti,1);
- const ap=appearPt();a.x=ap.x;a.y=ap.y;a.hidden=false;a.state='idle';a.job=null;a.bank=null;a.path=[];a.cb=null}
+ const ap=appearPt();a.x=ap.x;a.y=ap.y;a.hidden=false;a.state='idle';if(a.job!=='accountant')a.job=null;else{a.accountant=a.accountant||{state:'wait',hold:false};a.accountant.state='wait';a.accountant.hold=false}a.bank=null;a.path=[];a.cb=null}
 function stepBankAnts(dt){for(let i=C6.transit.length-1;i>=0;i--){const a=C6.transit[i];
  if(!a.bank)continue;
  if(a.bank.state==='pipe'||a.bank.state==='pipeHome'){a.bank.t+=dt;if(a.bank.t>=GONE_S){if(a.bank.state==='pipe')antPipeDone(a);else antHomeDone(a)}}}}
@@ -417,16 +438,16 @@ function renderBankPanel(){if(!C6.panel||!BANK.built)return;const g=(typeof game
  const mk=function(tag,txt,cls){const d=document.createElement(tag);if(cls)d.className=cls;if(txt!=null)d.textContent=txt;el.appendChild(d);return d};
  mk('div','Seed Money Bank','bl-bname');
  const L=bankIn();
- const sub=BANK.ready?'$'+BANK.ready+' ready to collect':'Next $'+BANK.PER_ANT+' in '+mmss(BANK.EVERY_S-BANK.t)+(L.length?' ('+L.length+'/'+CAP_BANK+' ants)':'');
+ const spec=bankSpec();const sub=BANK.ready?'$'+BANK.ready+' ready to collect':'Next $'+spec.payout+' in '+mmss(spec.interval-BANK.t)+' ('+spec.accountants+'/'+CAP_BANK+' accountants)';
  mk('div',sub,'bl-bq');
  L.forEach(function(a,i){const row=document.createElement('div');row.className='bm3-row';row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0';
-  const b=document.createElement('b');b.textContent='Ant '+(i+1);row.appendChild(b);
+  const b=document.createElement('b');b.textContent=(a.job==='accountant'?'Accountant ':'Ant ')+(i+1);row.appendChild(b);
   const s=document.createElement('span');s.textContent='Inside';row.appendChild(s);
   const h=document.createElement('button');h.type='button';h.textContent='Send home';h.style.cssText='border:0;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:700;background:#5a5148;color:#e8dcc8;cursor:pointer';
   h.addEventListener('click',function(e){e.stopPropagation();sendAntHome(a);renderBankPanel()});row.appendChild(h);el.appendChild(row)});
  const brow=document.createElement('div');brow.className='bl-brow';el.appendChild(brow);
- const ab=document.createElement('button');ab.type='button';ab.className='bl-bmove';ab.textContent='Assign ant';
- ab.disabled=L.length>=CAP_BANK||!freeAntCandidates().length;ab.style.opacity=ab.disabled?'0.45':'1';
+ const ab=document.createElement('button');ab.type='button';ab.className='bl-bmove';ab.textContent=waitingAccountants().length?'Assign accountant':'Assign ant';
+ ab.disabled=L.length+C6.transit.length>=CAP_BANK||(!waitingAccountants().length&&!freeAntCandidates().length);ab.style.opacity=ab.disabled?'0.45':'1';
  ab.addEventListener('click',function(e){e.stopPropagation();if(assignAnt())renderBankPanel();else renderBankPanel()});brow.appendChild(ab);
  const dz=document.createElement('button');dz.type='button';dz.className='bl-berase';dz.textContent=C6.panelArmed?'Sure?':'Destroy';
  dz.addEventListener('click',function(e){e.stopPropagation();if(!C6.panelArmed){C6.panelArmed=true;renderBankPanel();return}bulldozeBank()});brow.appendChild(dz);
@@ -519,7 +540,7 @@ function hitBankBub(w){const b=C6._bankB;return !!(BANK.ready&&b&&Math.hypot(w.x
 // ready the timer reads 00:00 (the game's stay-visible-at-00:00
 // convention) and the $ bubble appears below it, clear of it.
 function drawBankTimer(now){if(!BANK.built)return;if(typeof state==='string'&&state!=='entered')return;
- const S=BANK.S,y0=BANK.y-.52*S,txt=mmss(BANK.ready?0:BANK.EVERY_S-BANK.t);
+ const S=BANK.S,y0=BANK.y-.52*S,txt=mmss(BANK.ready?0:bankInterval()-BANK.t);
  const m=ctx.getTransform(),X=m.a*BANK.x+m.c*(y0-8)+m.e,Y=m.b*BANK.x+m.d*(y0-8)+m.f,d=(typeof view!=='undefined'&&view&&view.d)||1;
  ctx.save();ctx.setTransform(1,0,0,1,0,0);
  ctx.font='700 '+(11*d)+"px 'BM3 Sans','DejaVu Sans',sans-serif";
@@ -544,7 +565,7 @@ function cp6Tick(dt,now){if(!C6.ready)return;
  const b=brains();
  if(b>=10&&!C6.idea.bank&&!BANK.built&&!C6.game&&!C6.sched){C6.sched=true;setTimeout(function(){C6.sched=false;startIdeaGame()},500)}
  if(C6.seenBrains!==b)C6.seenBrains=b;
- stepBank(dt);stepMenuWait();stepBankAnts(dt);syncBrainPill();
+ stepBank(dt);stepMenuWait();stepBankAnts(dt);pullWaitingAccountants();syncBrainPill();
  if(C6.idea.bank&&!BANK.built&&!C6.builtOnce)injectBankCard();
  if(C6.panel&&BANK.built)renderBankPanel();
  stepCp6Shortcut(now)}
@@ -616,12 +637,12 @@ function init(){if(C6.ready)return;
 // a priced build charges brain coins first, then bank money. Additive only
 // (same pattern as v84's queenHome exposure); collectBank/totalMoney unchanged.
 window.cp6={init:guard('init',init),get ready(){return C6.ready},idea:C6.idea,QB,bank:BANK,
- debug:{C6,QB,BANK,QH,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,sendAntHome,totalMoney,spendBank(n){var s=Math.min(C6.money,Math.max(0,n|0));C6.money-=s;return s},flashSeed,injectBankCard,showBankCard,
+ debug:{C6,QB,BANK,QH,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,acceptAccountant,bankSpec,accountantCount,waitingAccountants,sendAntHome,totalMoney,spendBank(n){var s=Math.min(C6.money,Math.max(0,n|0));C6.money-=s;return s},flashSeed,injectBankCard,showBankCard,
   stockBank(n){C6.inside.length=0;for(let i=0;i<Math.max(1,n||1);i++)C6.inside.push({id:'bankant'+i,bank:{state:'in',stub:true}});return C6.inside.length},
   setBrains(n){plog('setBrains is a no-op in cp6 (BR is read-only from here)');return brains()},
   goUpstairs(){try{if(typeof begin==='function'&&state!=='entered')begin('entered');const h=BANK.hex||[2,-2],c=hexCenter(h[0],h[1]);if(window.openingDemo&&openingDemo.setView)openingDemo.setView({spp:Math.min((typeof MAX_SPP==='number'?MAX_SPP:4),2.4),lookX:c.cx,lookY:c.cy})}catch(e){}},
   get log(){return C6.log},get errs(){return Object.keys(C6.errs)},
-  state:function(){const trayEl=document.querySelector('#emptyTray');return {brains:brains(),brainCoins:brainCoins(),bankMoney:C6.money,total:totalMoney(),idea:!!C6.idea.bank,builtOnce:!!C6.builtOnce,picking:!!C6.picking,qb:QB.step,acorn:!!BANK.acorn,built:!!BANK.built,ready:BANK.ready,hex:BANK.hex,x:BANK.x,y:BANK.y,inside:C6.inside.length,transit:C6.transit.length,tray:!!(document.querySelector('[data-cp6-build="bank"]')||(trayEl&&trayEl.querySelector('[data-cp6-build="bank"]'))),panel:!!C6.panel,game:!!C6.game}},
+  state:function(){const trayEl=document.querySelector('#emptyTray');return {brains:brains(),brainCoins:brainCoins(),bankMoney:C6.money,total:totalMoney(),idea:!!C6.idea.bank,builtOnce:!!C6.builtOnce,picking:!!C6.picking,qb:QB.step,acorn:!!BANK.acorn,built:!!BANK.built,ready:BANK.ready,hex:BANK.hex,x:BANK.x,y:BANK.y,inside:C6.inside.length,accountants:accountantCount(),bankSpec:bankSpec(),transit:C6.transit.length,tray:!!(document.querySelector('[data-cp6-build="bank"]')||(trayEl&&trayEl.querySelector('[data-cp6-build="bank"]'))),panel:!!C6.panel,game:!!C6.game}},
   eval:function(s){return eval(s)}}};
 init();
 })();
