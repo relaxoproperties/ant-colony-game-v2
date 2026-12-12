@@ -195,7 +195,12 @@
   var storageIdeaSched = false;
   var STORAGE_PIC = 'assets/items/storage-room.png?v=108'; // the reveal picture — the picked brain grows into the storage room at the centre (same src as the ROOM_ITEMS card, so the browser reuses it)
   function isVisible(id) {
-    if (id === 'leafbed') return true;
+    // v126 (Chris, Dec 12): there is only one queen, so only ONE leaf bed.
+    // Once a bed exists (built, building, or being moved) its build card is
+    // gone — hidden, never greyed. Move the bed instead; bulldoze it and
+    // the card comes back so the player can build a replacement.
+    if (id === 'leafbed') return !placed.some(function (p) { return p.id === 'leafbed'; }) &&
+      !(typeof moveFrom !== 'undefined' && moveFrom && moveFrom.id === 'leafbed');
     if (id === 'eggbasket') return bedGate;
     if (id === 'fridge' || id === 'watercooler') return bedGate && isBuilt('eggbasket');
     if (id === 'desk') return parkUnlocked && firstSlidePass;
@@ -977,53 +982,71 @@
   // now (food/water at the top), but there is no drain, so the timer never
   // starves.
   var ROOM_STALL_S = { fridge: 300, watercooler: 300 }; // v101: both 5:00 (v1 kitchen 300, water was 420)
-  var roomTimers = {}; // id -> {start, ready} in queen-clock (QT) seconds
+  // v126 (Chris, Dec 12): "Same if I add a fridge, it's supposed to act
+  // just like a fridge, and same with the water cooler." Timers are PER
+  // COPY (keyed by uid): each fridge/cooler has its own 5:00 countdown,
+  // its own bubble, its own eat/drink. Before v126 there was one timer
+  // per TYPE over the first copy only, and building a second fridge
+  // restarted the first one's wait.
+  var roomTimers = {}; // uid -> {id, start, ready} in queen-clock (QT) seconds
   var ILEAF = new Image(); ILEAF.src = 'assets/icons/fi_leaf.webp';
   var IDROP = new Image(); IDROP.src = 'assets/icons/icon_water_droplet.png';
-  function startRoomTimer(id) {
+  function startRoomTimer(id, uid) {
     if (!ROOM_STALL_S[id]) return;
-    roomTimers[id] = { start: QT, ready: false };
+    if (uid == null) { var p0 = null; for (var i = 0; i < placed.length; i++) if (placed[i].id === id) { p0 = placed[i]; break; } if (!p0) return; uid = p0.uid; }
+    roomTimers[uid] = { id: id, start: QT, ready: false };
   }
-  function clearRoomTimer(id) { delete roomTimers[id]; }
-  function roomTimerLeft(id) {
-    var rt = roomTimers[id];
+  function clearRoomTimer(uid) { delete roomTimers[uid]; }
+  function roomTimerLeft(uid) {
+    var rt = roomTimers[uid];
     if (!rt) return null;
-    return Math.max(0, rt.start + ROOM_STALL_S[id] - QT);
+    return Math.max(0, rt.start + ROOM_STALL_S[rt.id] - QT);
   }
   function stepRoomTimers() {
-    for (var id in roomTimers) {
-      var rt = roomTimers[id];
-      if (!rt.ready && roomTimerLeft(id) <= 0) rt.ready = true; // 00:00: bubble appears
+    for (var uid in roomTimers) {
+      var rt = roomTimers[uid];
+      if (!rt.ready && roomTimerLeft(uid) <= 0) rt.ready = true; // 00:00: bubble appears
     }
   }
-  function roomTimerBubble(id) {
-    var rt = roomTimers[id];
-    if (!rt || !rt.ready || mode === 'carrying') return null;
-    var p = null;
-    for (var i = 0; i < placed.length; i++) if (placed[i].id === id) { p = placed[i]; break; }
-    if (!p) return null;
-    var r = bubbleR();
-    var im = IMGS[p.id];
-    var h = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
-    return { kind: id === 'fridge' ? 'eat' : 'drink', id: id, x: p.cx, y: p.floorY - h - r * 2.2, r: r };
-  }
-  function drawRoomTimerBubbles(now) {
-    var ids = ['fridge', 'watercooler'];
-    for (var i = 0; i < ids.length; i++) {
-      var id = ids[i];
-      var p = null;
-      for (var j = 0; j < placed.length; j++) if (placed[j].id === id) { p = placed[j]; break; }
-      if (!p) continue;
+  function roomTimerBubble(id, uid) { // one copy's bubble (uid), or the first ready copy of the type
+    if (mode === 'carrying') return null;
+    for (var i = 0; i < placed.length; i++) {
+      var p = placed[i];
+      if (p.id !== id || p.building) continue;
+      if (uid != null && p.uid !== uid) continue;
+      var rt = roomTimers[p.uid];
+      if (!rt || !rt.ready) { if (uid != null) return null; continue; }
+      var r = bubbleR();
       var im = IMGS[p.id];
       var h = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
-      var left = roomTimerLeft(id);
+      return { kind: id === 'fridge' ? 'eat' : 'drink', id: id, uid: p.uid, x: p.cx, y: p.floorY - h - r * 2.2, r: r };
+    }
+    return null;
+  }
+  function roomTimerBubbles() { // v126: every ready fridge/cooler bubble
+    var out = [], ids = ['fridge', 'watercooler'];
+    for (var k = 0; k < ids.length; k++)
+      for (var i = 0; i < placed.length; i++) {
+        if (placed[i].id !== ids[k]) continue;
+        var b = roomTimerBubble(ids[k], placed[i].uid);
+        if (b) out.push(b);
+      }
+    return out;
+  }
+  function drawRoomTimerBubbles(now) {
+    for (var i = 0; i < placed.length; i++) { // v126: each copy draws its own
+      var p = placed[i], id = p.id;
+      if ((id !== 'fridge' && id !== 'watercooler') || p.building) continue;
+      var im = IMGS[p.id];
+      var h = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
+      var left = roomTimerLeft(p.uid);
       // Countdown over the item while the timer runs: v1's drawTag (NP5),
       // zero-padded mmss, white with a dark outline — same as the brain counter.
       if (left !== null && left > 0) {
         drawTag(p.cx, p.floorY - h - 8, brainMmss(left), 1, 0);
       }
       // Leaf / drop bubble at 00:00 (v1's eat/drink bubble, same bubble style).
-      var b = roomTimerBubble(id);
+      var b = roomTimerBubble(id, p.uid);
       if (b) {
         var k = 1 + .06 * Math.sin(now / 200), Rr = b.r * k, lw = 3 / (spp * view.s);
         var ic = (b.kind === 'eat') ? ILEAF : IDROP;
@@ -1107,12 +1130,12 @@
     // v1 R3-5: tap = queue; when she is free she walks there and eats/drinks, timer restarts.
     var id = b.id;
     var p = null;
-    for (var j = 0; j < placed.length; j++) if (placed[j].id === id) { p = placed[j]; break; }
+    for (var j = 0; j < placed.length; j++) if (placed[j].id === id && (b.uid == null || placed[j].uid === b.uid)) { p = placed[j]; break; } // v126: the tapped copy
     if (!p) return;
-    startRoomTimer(id); // restart the countdown now (v1 restarts it when she goes)
+    startRoomTimer(id, p.uid); // restart THIS copy's countdown now (v1 restarts it when she goes)
     if (QN.busy) {
       for (var i = 0; i < pendingScripts.length; i++) {
-        if (pendingScripts[i].id === id) { pendingScripts[i].uid = p.uid; pendingScripts[i].cx = p.cx; pendingScripts[i].floorY = p.floorY; return; }
+        if (pendingScripts[i].uid === p.uid) { pendingScripts[i].cx = p.cx; pendingScripts[i].floorY = p.floorY; return; }
       }
       pendingScripts.push({ uid: p.uid, id: id, cx: p.cx, floorY: p.floorY });
       return;
@@ -1129,7 +1152,12 @@
   // queen makes one fewer tend trip and there is one fewer 120 s spoil
   // window that could spoil the basket. The number of kids per basket (2)
   // and the grow (1.2 s) are unchanged.
-  // The basket is the ONE placed egg basket (not v1's 4 nursery baskets).
+  // v126 (Chris, Dec 12): "any new basket that I add is supposed to act
+  // with the same rules that my egg basket usually has." Every placed egg
+  // basket runs this cycle INDEPENDENTLY (its own eggs, tend bubble,
+  // spoil window, hatch, timer). Before v126 every egg function used
+  // basketPlaced() — the FIRST basket only — so a second basket never
+  // got eggs, a bubble, or a timer and could never hatch.
   // Lay: she walks to the basket, waits 2s, two eggs appear, the cycle starts.
   // Tend: at each tend time a bubble (egg cutout + heart) appears over the basket;
   // tap = she walks over, tends 2s, the next tend is due (or the hatch is set).
@@ -1207,13 +1235,22 @@
     ctx.lineTo(200 + off.x, -300); ctx.closePath(); ctx.clip();
   }
   var basketJob = null; // 'tend' | 'remove' | 'lay' while she is doing a basket job
-  var basketQueue = []; // kinds waiting while she is busy
+  var basketQueue = []; // {kind, uid} jobs waiting while she is busy (v126: per basket)
   function basketPlaced() {
     for (var i = 0; i < placed.length; i++) if (placed[i].id === 'eggbasket') return placed[i];
     return null;
   }
-  function layEggs() {
-    var p = basketPlaced();
+  function basketsPlaced() { // v126: EVERY placed egg basket, in placement order
+    var out = [];
+    for (var i = 0; i < placed.length; i++) if (placed[i].id === 'eggbasket') out.push(placed[i]);
+    return out;
+  }
+  function basketByUid(uid) {
+    for (var i = 0; i < placed.length; i++) if (placed[i].id === 'eggbasket' && placed[i].uid === uid) return placed[i];
+    return null;
+  }
+  function layEggs(p) { // v126: lays in THE basket given (default: the first)
+    if (!p) p = basketPlaced();
     if (!p) return;
     p.egg = {
       state: 'two', laidAt: QT, tendsDone: 0, tapped: false,
@@ -1225,9 +1262,9 @@
   // player sees a hatch fast the first time. Only ever runs once per session.
   var firstPlayHatch = false;
   var FIRST_PLAY_HATCH_S = 15;
-  function armFirstPlayHatch() {
+  function armFirstPlayHatch(p) { // v126: arms on the basket just laid in
     if (firstPlayHatch) return;
-    var p = basketPlaced();
+    if (!p) p = basketPlaced();
     if (!p || !p.egg) return; // no eggs laid (basket erased mid-walk) — flag stays for the next lay
     firstPlayHatch = true;
     var e = p.egg;
@@ -1251,7 +1288,10 @@
     return e.hatchAt - QT;
   }
   function stepEggs() {
-    var p = basketPlaced();
+    var all = basketsPlaced(); // v126: each basket's cycle steps on its own
+    for (var i = 0; i < all.length; i++) stepBasketEggs(all[i]);
+  }
+  function stepBasketEggs(p) {
     if (!p || !p.egg) return;
     var e = p.egg;
     if (e.state === 'hatch') { stepHatch(p); return; }
@@ -1411,8 +1451,8 @@
     };
     if (inBowl) { drawKidLocal(); drawShells(); } else { drawShells(); drawKidLocal(); }
   }
-  function runBasketJob(kind) {
-    var p = basketPlaced();
+  function runBasketJob(kind, uid) { // v126: uid = the basket this job belongs to
+    var p = uid != null ? basketByUid(uid) : basketPlaced();
     if (!p) return;
     if (kind === 'lay') {
       // v41: re-lay (v1 doLay interact path, index.html:623) — no gate, no
@@ -1420,14 +1460,14 @@
       // queues it like any other basket job. armFirstPlayHatch is a no-op
       // after the first lay, so a re-lay runs the normal cycle.
       if (p.egg) return;
-      if (QN.busy) { if (basketQueue.indexOf(kind) < 0) basketQueue.push(kind); return; }
+      if (QN.busy) { queueBasketJob(kind, p.uid); return; }
       basketJob = kind;
       runningScriptId = p.uid;
       var spot = itemSpot('eggbasket', p.cx, p.floorY);
       QN.busy = true;
       queenTo(spot.x, spot.y, function () {
         queenWait(LAY_WAIT_S, function () {
-          layEggs();
+          layEggs(basketByUid(p.uid)); // v126: eggs go in THIS basket
           basketJob = null; runningScriptId = null;
           queenHome(function () { QN.busy = false; armFirstPlayHatch(); runBasketPending(); });
         });
@@ -1435,7 +1475,7 @@
       return;
     }
     if (!p.egg) return;
-    if (QN.busy) { if (basketQueue.indexOf(kind) < 0) basketQueue.push(kind); return; }
+    if (QN.busy) { queueBasketJob(kind, p.uid); return; }
     basketJob = kind;
     runningScriptId = p.uid; // the basket she is working on (for multiples)
     var spot = itemSpot('eggbasket', p.cx, p.floorY);
@@ -1443,7 +1483,7 @@
     queenTo(spot.x, spot.y, function () {
       if (kind === 'tend') {
         queenWait(EGG_CYCLE.TEND_LOOK_S, function () {
-          var pp = basketPlaced();
+          var pp = basketByUid(p.uid); // v126: tend THIS basket
           if (pp && pp.egg && pp.egg.state === 'two' && pp.egg.tendAppearedAt != null) {
             markTend(pp);
             floatTxt('\u2665', pp.cx, pp.floorY - 10); // v1 doTend heart
@@ -1453,7 +1493,7 @@
         });
       } else { // remove
         queenWait(EGG_CYCLE.SPOIL_REMOVE_S, function () {
-          var pp = basketPlaced();
+          var pp = basketByUid(p.uid); // v126: empty THIS basket
           if (pp && pp.egg && pp.egg.state === 'spoiled') pp.egg = null;
           basketJob = null; runningScriptId = null;
           queenHome(function () { QN.busy = false; runBasketPending(); });
@@ -1461,20 +1501,27 @@
       }
     });
   }
+  function queueBasketJob(kind, uid) { // v126: one queued job per kind PER BASKET
+    for (var i = 0; i < basketQueue.length; i++) if (basketQueue[i].kind === kind && basketQueue[i].uid === uid) return;
+    basketQueue.push({ kind: kind, uid: uid });
+  }
   function runBasketPending() {
     if (QN.busy) return;
-    var kind = basketQueue.shift();
-    if (kind) runBasketJob(kind);
+    var job = basketQueue.shift();
+    if (job) runBasketJob(job.kind, job.uid);
     else runPending();
   }
   function basketBubbles() {
-    var p = basketPlaced();
-    if (!p || mode === 'carrying') return [];
+    if (mode === 'carrying') return [];
+    var out = [], all = basketsPlaced(); // v126: every basket shows its own bubble
+    for (var bi = 0; bi < all.length; bi++) basketBubbleFor(all[bi], out);
+    return out;
+  }
+  function basketBubbleFor(p, out) {
     var r = bubbleR();
     var im = IMGS[p.id];
     var h = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
     var bx = p.cx, by = p.floorY - h - r;
-    var out = [];
     if (!p.egg) {
       // v41: the basket is EMPTY — v1 lay bubble (pacifier), the re-lay
       // trigger (v1 index.html:851). A spoiled basket still has p.egg, so it
@@ -1489,17 +1536,16 @@
       // bulldozed and spoiled before any hatch leaves an empty basket with
       // no bubble — recover by bulldozing and rebuilding (the build script
       // lays automatically).
-      if (parkUnlocked) out.push({ kind: 'lay', x: bx, y: by, r: r });
-      return out;
+      if (parkUnlocked) out.push({ kind: 'lay', uid: p.uid, x: bx, y: by, r: r });
+      return;
     }
     var e = p.egg;
     if (e.state === 'two' && e.tendAppearedAt != null && !e.tapped) {
-      out.push({ kind: 'tend', x: bx, y: by, r: r });
+      out.push({ kind: 'tend', uid: p.uid, x: bx, y: by, r: r });
     }
     if (e.state === 'spoiled') {
-      out.push({ kind: 'spoil', x: bx, y: by, r: r });
+      out.push({ kind: 'spoil', uid: p.uid, x: bx, y: by, r: r });
     }
-    return out;
   }
   function drawBasketBubbles(now) {
     var list = basketBubbles();
@@ -1547,26 +1593,29 @@
     }
     // Countdown over the basket (v1 basketTimer, seconds left): v1's drawTag
     // (NP5), zero-padded mmss, white with a dark outline — same as the brain counter.
-    var p = basketPlaced();
-    if (p && p.egg && p.egg.state === 'two') {
-      var left = basketTimer(p);
-      if (left !== null && left > 0) {
-        var im2 = IMGS[p.id];
-        var h2 = (im2 && im2.naturalWidth) ? p.w * im2.naturalHeight / im2.naturalWidth : p.w * 0.8;
-        drawTag(p.cx, p.floorY - h2 - 8, brainMmss(left), 1, 0);
+    var allB = basketsPlaced(); // v126: a countdown over each basket with eggs
+    for (var ti = 0; ti < allB.length; ti++) {
+      var p = allB[ti];
+      if (p.egg && p.egg.state === 'two') {
+        var left = basketTimer(p);
+        if (left !== null && left > 0) {
+          var im2 = IMGS[p.id];
+          var h2 = (im2 && im2.naturalWidth) ? p.w * im2.naturalHeight / im2.naturalWidth : p.w * 0.8;
+          drawTag(p.cx, p.floorY - h2 - 8, brainMmss(left), 1, 0);
+        }
       }
     }
   }
   function tapBasketBubble(b) {
-    var p = basketPlaced();
+    var p = b.uid != null ? basketByUid(b.uid) : basketPlaced(); // v126: the tapped basket
     if (!p) return;
-    if (b.kind === 'lay') { runBasketJob('lay'); return; } // v41: re-lay from the empty basket's pacifier bubble
+    if (b.kind === 'lay') { runBasketJob('lay', p.uid); return; } // v41: re-lay from the empty basket's pacifier bubble
     if (!p.egg) return;
     if (b.kind === 'tend') {
       p.egg.tapped = true; // v1: the tap counts as the tend in time (spoil clock stops)
-      runBasketJob('tend');
+      runBasketJob('tend', p.uid);
     } else if (b.kind === 'spoil') {
-      runBasketJob('remove');
+      runBasketJob('remove', p.uid);
     }
   }
 
@@ -4314,8 +4363,9 @@
       QN.busy = true;
       queenTo(spot.x, spot.y, function () {
         queenWait(LAY_WAIT_S, function () {
-          layEggs();
-          queenHome(function () { QN.busy = false; runningScriptId = null; armFirstPlayHatch(); runPending(); });
+          var bp = uid != null ? basketByUid(uid) : basketPlaced(); // v126: the basket just built
+          if (bp && !bp.egg) layEggs(bp);
+          queenHome(function () { QN.busy = false; runningScriptId = null; armFirstPlayHatch(bp); runPending(); });
         });
       });
     } else if (id === 'slide' || id === 'swingset' || id === 'teetertotter' || id === 'spinningcircle') {
@@ -4389,7 +4439,7 @@
     // to the builds below instead of stalling them.
     var k = basketQueue.shift();
     if (k) {
-      runBasketJob(k);
+      runBasketJob(k.kind, k.uid);
       if (QN.busy) return; // the basket job started; it drains the rest when done
     }
     var b = buildQueue.shift();
@@ -4452,7 +4502,7 @@
         if (job.id === 'garden') onGardenBuilt(pp); // v110: plot weeders move in, plots fade
         // The timer starts ONLY after the item is built (cloud gone), never
         // while the cloud is still going.
-        if (job.id === 'fridge' || job.id === 'watercooler') startRoomTimer(job.id);
+        if ((job.id === 'fridge' || job.id === 'watercooler') && !roomTimers[job.uid]) startRoomTimer(job.id, job.uid); // v126: the new copy's own timer (a moved copy keeps its running timer)
         runItemScript(job.id, job.cx, job.floorY, job.uid); // her reaction, then the unlock chain
       });
     });
@@ -4478,8 +4528,8 @@
       if (remaining) { pendingScripts[i].uid = remaining.uid; pendingScripts[i].cx = remaining.cx; pendingScripts[i].floorY = remaining.floorY; }
       else pendingScripts.splice(i, 1);
     }
-    for (var j = basketQueue.length - 1; j >= 0; j--) basketQueue.splice(j, 1);
-    if ((id === 'fridge' || id === 'watercooler') && !remaining) clearRoomTimer(id);
+    for (var j = basketQueue.length - 1; j >= 0; j--) if (basketQueue[j].uid === p.uid) basketQueue.splice(j, 1); // v126: only this basket's jobs
+    if (id === 'fridge' || id === 'watercooler') clearRoomTimer(p.uid); // v126: only this copy's timer
     if (id === 'eggbasket' && !remaining) basketJob = null;
     if (id === 'slide' || id === 'swingset' || id === 'teetertotter' || id === 'spinningcircle' || id === 'desk') releaseKidsFor(p); // CHECKPOINT 3: free any kid riding it / at school there
     if (itemById(id) && itemById(id).trade) releaseTradeFor(p); // free any ant walking to train / training there
@@ -5368,7 +5418,7 @@
       // v1: the item is added with t0 = DIG_PEND (not dug yet — no cloud,
       // invisible). The queen walks to the spot first; the cloud starts only
       // when she arrives; the timer starts only after the item is built.
-      var newPlaced = { uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost, uses: moved ? (moved.uses || 0) : 0, pieces: moved ? (moved.pieces || 0) : 0, garden: moved ? moved.garden : null };
+      var newPlaced = { uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost, uses: moved ? (moved.uses || 0) : 0, pieces: moved ? (moved.pieces || 0) : 0, garden: moved ? moved.garden : null, egg: moved ? (moved.egg || null) : null }; // v126: a moved basket keeps its eggs
       placed.push(newPlaced);
       if (it.id === 'garden') ensureGarden(newPlaced);
       else if (!moved) fadePlotsTouchedBy(newPlaced); // v110: building on a weeder plot fades it and moves the weeder // v39: no `used` flag — a park piece / desk is occupied while a kid is on it (slotTaken / toSchool) and FREED when he leaves; a waiting kid takes a freed one (Chris's capacity rule). The v32 "used forever" rule is gone. v97: uses = times this ITEM INSTANCE has been used (the escalation and first-use showcase are per instance, not per type — a newly-built item starts fresh at the base time). v101: pieces = seed pieces stored (storage room only, 0-100; 0 for every other item, never read).
@@ -5408,12 +5458,25 @@
     get build() { return { active: activeBuild ? { id: activeBuild.id, cx: activeBuild.cx, floorY: activeBuild.floorY } : null, queued: buildQueue.length, meters: { food: MV.food, water: MV.water, foodDrain: METERS.food.drainPerMin, waterDrain: METERS.water.drainPerMin } }; },
     get room() {
       var out = {};
-      for (var id in roomTimers) out[id] = { left: roomTimerLeft(id), ready: roomTimers[id].ready };
+      for (var uid in roomTimers) { var rt = roomTimers[uid]; if (!out[rt.id]) out[rt.id] = { left: roomTimerLeft(uid), ready: rt.ready }; }
       return out;
+    },
+    get roomAll() { // v126: every fridge/cooler timer (read-only, for the harness)
+      return placed.filter(function (p) { return p.id === 'fridge' || p.id === 'watercooler'; }).map(function (p) {
+        var rt = roomTimers[p.uid];
+        return { uid: p.uid, id: p.id, building: !!p.building, left: rt ? roomTimerLeft(p.uid) : null, ready: !!(rt && rt.ready) };
+      });
     },
     get basket() {
       var p = basketPlaced();
       return p && p.egg ? { state: p.egg.state, tendsDone: p.egg.tendsDone, left: basketTimer(p) } : null;
+    },
+    get baskets() { // v126: every basket's egg state (read-only, for the harness)
+      return basketsPlaced().map(function (p) {
+        return { uid: p.uid, cx: p.cx, floorY: p.floorY, building: !!p.building,
+          egg: p.egg ? { state: p.egg.state, tendsDone: p.egg.tendsDone, left: basketTimer(p),
+            tendAppeared: p.egg.tendAppearedAt != null, tapped: !!p.egg.tapped } : null };
+      });
     },
     get queen() { return { x: queen.x, y: queen.y, mode: QN.mode, busy: QN.busy, settled: QN.settled, home: QN.home }; },
     get kids() { // CHECKPOINT 3: the kids, generations, and the park/desk gates
@@ -6155,8 +6218,8 @@
     var list = [];
     var bb = brainBubble();
     if (bb) list.push(bb);
-    var eb = roomTimerBubble('fridge'); if (eb) list.push(eb);
-    var db = roomTimerBubble('watercooler'); if (db) list.push(db);
+    var rbs = roomTimerBubbles(); // v126: every ready fridge/cooler
+    for (var ri = 0; ri < rbs.length; ri++) list.push(rbs[ri]);
     var tb = basketBubbles();
     for (var i = 0; i < tb.length; i++) list.push(tb[i]);
     var wb = weedBubbles();
