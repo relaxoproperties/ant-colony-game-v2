@@ -5422,34 +5422,34 @@
     }
     return rec;
   }
-  // ---- v55: job counts for the S.W.A.R.M.S. cards (one ant, one card, except
-  // Soldier — see below). Live from ANTS, refreshed while the menu is open.
+  // ---- v55: job counts for the S.W.A.R.M.S. cards (one ant, one card).
+  // Live from ANTS, refreshed while the menu is open.
   //   Minor    = ants with job 'miner' (training at the globe/microscope, or mining)
   //   Scout    = ants with job 'scout' (training at an easel, or scouting)
-  //   Attack   = ants with job 'soldier' (training in the gym, or patrolling)
-  //   Worker   = grown, schooled ants with NO trade job yet AND actually
+  //   Soldier  = ants with job 'soldier' (training in the gym, or patrolling)
+  //   Weaver   = grown, schooled ants with NO trade job yet AND actually
   //              free — not in trade training (a.train) and not sitting at
   //              a school desk (a.schoolDesk). v60 (Chris, Nov 21): the
   //              three grown ants in the ?checkpoint=5 shortcut sit at
-  //              desks waiting — students, not workers — so Worker read 3
+  //              desks waiting — students, not weavers — so Weaver read 3
   //              and he said it should not be there. A desk-sitter or a
   //              trainee is not available workforce; a freed ant (trade
   //              item destroyed, no desk, no train, no job) still counts.
   //              v101: a SUPPLY CHAIN ant (job 'supply') also counts on
-  //              Worker — he is a working ant, and the six S.W.A.R.M.S.
+  //              Weaver — he is a working ant, and the six S.W.A.R.M.S.
   //              slots are fixed (there is no seventh card), so the supply
   //              chain shows in the colony total here; the roster line says
   //              exactly what he is doing. (Judgment call — see REPORT-v101.)
-  //   Soldier  = ants carrying a giant seed home (a scout on the carry counts
-  //              on Scout AND on Soldier — he is doing both at once)
-  //   Rally    = 0, honestly: there is no rally system in checkpoints 1-5.
+  //   Architect = 0 and Rancher = 0 for now: Chris renamed the A/R cards
+  //              on Dec 11, but those jobs have no mechanics yet. A scout
+  //              carrying a giant seed counts on Scout only — he is not a soldier.
   // Kids still in the nursery / at school are not on any card — they show in
   // the roster instead.
   // v97 (Chris, Dec 6): the counts include EVERY living ant on a job —
   // the scout out exploring ('out', hidden) and the soldier guarding
   // upstairs ('gone', hidden) ARE counted. 'hidden' only means "not drawn
   // underground" (he is upstairs), not "does not exist". The old
-  // 'gone'/hidden skip made the Scout and Soldier/Attack cards read 0
+  // 'gone'/hidden skip made the Scout and Soldier cards read 0
   // while the miner (underground, drawn) read 1 — Chris had 1 miner, 1
   // scout, 1 soldier and the menu only showed the 1 minor.
   function colonyCounts() {
@@ -5458,9 +5458,9 @@
       var a = ANTS[i];
       if (!a) continue;
       if (a.job === 'miner') c.mine++;
-      else if (a.job === 'scout') { c.scout++; if (a.scout && a.scout.carry) c.str++; }
-      else if (a.job === 'soldier') c.atk++;
-      else if (a.job === 'supply') c.work++; // v101: a supply chain ant counts on Worker (see the header comment — the six slots are fixed)
+      else if (a.job === 'scout') c.scout++;
+      else if (a.job === 'soldier') c.str++;
+      else if (a.job === 'supply') c.work++; // v101: a supply chain ant counts on Weaver (see the header comment — the six slots are fixed)
       else if (a.m > KID_SCALE && a.schooled && !a.train && !a.schoolDesk) c.work++;
     }
     return c;
@@ -5647,9 +5647,9 @@
       slots: [[10, 352], [138, 346], [266, 352], [10, 460], [138, 454], [266, 460]], // v62: up 18u — the brain meter below must clear the cards (Chris, Nov 22)
       stats: [
         { key: 'str', label: 'Soldier', art: 'strength', strip: '#8f5c25' },
-        { key: 'work', label: 'Worker', art: 'work', strip: '#467d39' },
-        { key: 'atk', label: 'Attack', art: 'attack', strip: '#b9342b' },
-        { key: 'rally', label: 'Rally', art: 'rally', strip: 'linear-gradient(90deg,#c99a3c,#edbe62 50%,#c99a3c)' },
+        { key: 'work', label: 'Weaver', art: 'work', strip: '#467d39' },
+        { key: 'atk', label: 'Architect', art: 'hammer', strip: '#b9342b' },
+        { key: 'rally', label: 'Rancher', art: 'rally', strip: 'linear-gradient(90deg,#c99a3c,#edbe62 50%,#c99a3c)' },
         { key: 'mine', label: 'Minor', art: 'mine', strip: '#30609e' },
         { key: 'scout', label: 'Scout', art: 'scout', strip: '#60489e' },
       ],
