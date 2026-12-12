@@ -659,14 +659,25 @@
     }
     return false;
   }
-  function roomHexOccupied(cell) { // v111 (Chris, Dec 12): ONLY a hexagon already holding a room is unavailable for another room. Items built nearby, or slightly overlapping into the hexagon, never block room placement.
+  function roomHexHasRoom(cell) { // v127: a room occupies the hexagon its CENTRE sits in (its floorY anchor is at/below the hexagon's bottom edge)
     for (var i = 0; i < placed.length; i++) {
       var p = placed[i];
       if (!isRoomItem(p.id)) continue;
       var it = itemById(p.id), cy = p.floorY - (it ? itemH(it) : p.w * 0.8) / 2;
-      if (Math.hypot(p.cx - cell.x, cy - cell.y) < HEXW / 2) return true;
+      if (hexDist(p.cx, cy, cell.x, cell.y, HEXW) <= 0) return true;
     }
     return false;
+  }
+  function roomHexDirectItems(cell) { // v127 (Chris, Dec 12): an ordinary item counts as placed DIRECTLY on a hexagon only when its placement anchor — the bottom-centre point (cx, floorY) where the player set it down — lies inside that hexagon (edge counts). An item anchored in a neighbouring hexagon whose box merely overhangs across the line does NOT count.
+    for (var i = 0; i < placed.length; i++) {
+      var p = placed[i];
+      if (isRoomItem(p.id)) continue;
+      if (hexDist(p.cx, p.floorY, cell.x, cell.y, HEXW) <= 0) return true;
+    }
+    return false;
+  }
+  function roomHexOccupied(cell) { // v127 (Chris, Dec 12, correcting v111): RED/not buildable when the hexagon already holds a room OR has items placed directly on it. GREEN/buildable when cleared with no direct items, even if neighbouring items slightly overhang its edge.
+    return roomHexHasRoom(cell) || roomHexDirectItems(cell);
   }
   function placedItemAt(wx, wy) {
     for (var i = placed.length - 1; i >= 0; i--) {
@@ -1764,6 +1775,108 @@
     var h = it ? itemH(it) : p.w * 0.8;
     return { x: p.cx - p.w / 2 + off[0], y: p.floorY - h + off[1] };
   }
+  // v127 (Chris, Dec 12): the park EQUIPMENT moves with the ant. The
+  // teeter plank rocks about its fulcrum instead of the ant bouncing on a
+  // still plank like a trampoline, and the occupied swing's seat + chains
+  // swing with the rider (the frame and empty seat stay still). This uses
+  // the game's own layered Playground A art (same pictures, same size and
+  // footprint — the flattened item picture is those layers composited)
+  // and the exact pivots/angles from the kid-play timing files:
+  // swing ±10° over 2 s about the chain-top pivot; seesaw plank 0° to
+  // -28° and back over 4 s about the fulcrum bolt. The pose is taken at
+  // the rider's current timeline frame, so equipment and ant stay in step.
+  var PARK_EQUIP = {
+    swingset: {
+      sourceW: 150, sourceH: 118, splitX: 75, // empty swing left of x=75, occupied (right) swing right of it — the layer's alpha columns are empty at x=72..78
+      pivot: [97.2, 14.4], seat: [97.4, 75.1], emptyPivot: [51.0, 15.2], emptySeat: [51.6, 78.1],
+      layers: {
+        frame: 'assets/furniture/playground-A/playground-A-swing-set-twig-aframe-frame.png?v=127',
+        moving: 'assets/furniture/playground-A/playground-A-swing-set-twig-aframe-moving-swings.png?v=127'
+      }
+    },
+    teetertotter: {
+      sourceW: 200, sourceH: 96,
+      pivot: [115.0, 51.2], seat: [21.3, 61.8],
+      layers: {
+        back: 'assets/furniture/playground-A/playground-A-seesaw-leaf-seats-frame-back.png?v=127',
+        plank: 'assets/furniture/playground-A/playground-A-seesaw-leaf-seats-moving-plank.png?v=127',
+        front: 'assets/furniture/playground-A/playground-A-seesaw-leaf-seats-frame-front.png?v=127'
+      }
+    }
+  };
+  var PARK_LAYER_IMGS = {};
+  Object.keys(PARK_EQUIP).forEach(function (piece) {
+    PARK_LAYER_IMGS[piece] = {};
+    Object.keys(PARK_EQUIP[piece].layers).forEach(function (name) {
+      var im = new Image();
+      im.src = PARK_EQUIP[piece].layers[name];
+      PARK_LAYER_IMGS[piece][name] = im;
+    });
+  });
+  function parkEquipmentPose(piece, elapsed) {
+    var cfg = PLAY_LOOP[piece], spec = PARK_EQUIP[piece];
+    if (!cfg || !spec) return null;
+    var t = Math.max(0, elapsed || 0);
+    var idx = Math.floor(t * cfg.fps) % cfg.frames;
+    var ft = idx / cfg.fps; // the rider timeline's current frame time
+    var angleDeg = (piece === 'swingset')
+      ? 10 * Math.sin(Math.PI * ft) // ±10°, 2 s period (kid-swing-timing.json)
+      : -14 + 14 * Math.cos(Math.PI * ft / 2); // 0° -> -28° -> 0°, 4 s (kid-seesaw-timing.json)
+    var canvasRad = -angleDeg * Math.PI / 180; // timeline angles are counter-clockwise-positive; canvas rotation is clockwise-positive
+    var dx = spec.seat[0] - spec.pivot[0], dy = spec.seat[1] - spec.pivot[1];
+    var cos = Math.cos(canvasRad), sin = Math.sin(canvasRad);
+    return {
+      piece: piece, frame: idx, angleDeg: angleDeg, canvasRad: canvasRad,
+      pivot: spec.pivot.slice(), seatRest: spec.seat.slice(),
+      seat: [spec.pivot[0] + dx * cos - dy * sin, spec.pivot[1] + dx * sin + dy * cos],
+      emptyAngleDeg: (piece === 'swingset' ? 0 : null) // the empty swing never moves
+    };
+  }
+  function activeParkRider(p) {
+    for (var i = 0; i < ANTS.length; i++) {
+      var a = ANTS[i];
+      if (a.state === 'ride' && a.slot && a.slot.p && a.slot.p.uid === p.uid) return a;
+    }
+    return null;
+  }
+  function drawParkLayer(im, p, h, alpha, spec, srcRect, pose) {
+    var fullX = p.cx - p.w / 2, fullY = p.floorY - h;
+    var sx = srcRect ? srcRect[0] : 0, sw = srcRect ? srcRect[2] : spec.sourceW;
+    var dx = fullX + p.w * sx / spec.sourceW, dw = p.w * sw / spec.sourceW;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (pose) {
+      var px = fullX + p.w * pose.pivot[0] / spec.sourceW;
+      var py = fullY + h * pose.pivot[1] / spec.sourceH;
+      ctx.translate(px, py);
+      ctx.rotate(pose.canvasRad);
+      ctx.drawImage(im, sx, 0, sw, spec.sourceH, dx - px, fullY - py, dw, h);
+    } else {
+      ctx.drawImage(im, sx, 0, sw, spec.sourceH, dx, fullY, dw, h);
+    }
+    ctx.restore();
+  }
+  function drawParkEquipment(p, h, alpha) { // true when the moving-equipment layers were drawn (rider present + layers loaded)
+    var spec = PARK_EQUIP[p.id];
+    if (!spec) return false;
+    var rider = activeParkRider(p);
+    if (!rider) return false; // nobody riding: the static flattened picture, exactly as before
+    var imgs = PARK_LAYER_IMGS[p.id];
+    for (var name in imgs) {
+      if (!imgs[name] || !imgs[name].complete || !imgs[name].naturalWidth) return false; // layers not ready: static picture rather than a partial piece
+    }
+    var pose = parkEquipmentPose(p.id, QT - (rider.arrT != null ? rider.arrT : QT));
+    if (p.id === 'swingset') {
+      drawParkLayer(imgs.frame, p, h, alpha, spec, null, null); // A-frame still
+      drawParkLayer(imgs.moving, p, h, alpha, spec, [0, 0, spec.splitX, spec.sourceH], null); // empty swing still
+      drawParkLayer(imgs.moving, p, h, alpha, spec, [spec.splitX, 0, spec.sourceW - spec.splitX, spec.sourceH], pose); // occupied seat + chains swing with the ant
+    } else {
+      drawParkLayer(imgs.back, p, h, alpha, spec, null, null); // fulcrum stand still
+      drawParkLayer(imgs.plank, p, h, alpha, spec, null, pose); // plank rocks about the fulcrum bolt, ant seated on it
+      drawParkLayer(imgs.front, p, h, alpha, spec, null, null); // front bracket over the plank
+    }
+    return true;
+  }
   var KIDIMG = {};
   function kidImg(name) {
     var src = (name.indexOf('wdo') === 0 || name.indexOf('wu') === 0)
@@ -1885,10 +1998,10 @@
   }
   function drawRider(a) {
     // v1 drawRider: the rider's position + sprite come from the play loop's
-    // current frame (feet + src), relative to the placed piece. The piece
-    // image itself is static in checkpoint 3 (v1's moving swing/plank/top
-    // are not ported yet); the rider animates. The slide is static in v1
-    // too (only the kid moves), so the slide ride is complete.
+    // current frame (feet + src), relative to the placed piece. v127: the
+    // swing seat/chains and teeter plank move with him (drawParkEquipment,
+    // same timeline frame); the slide is static in v1 too (only the kid
+    // moves), so the slide ride is complete.
     var s = a.slot;
     if (!s) return;
     var cfg = PLAY_LOOP[s.piece];
@@ -1904,6 +2017,14 @@
       if (fr && fr.kid && fr.kid[s.k]) { feet = fr.kid[s.k].feet; src = fr.kid[s.k].src; flip = !!fr.kid[s.k].flip; }
     }
     if (!feet) {
+      var pose127 = parkEquipmentPose(s.piece, QT - (a.arrT != null ? a.arrT : QT));
+      if (pose127) { // timing JSON not loaded yet: sit him on the moving seat/plank from the same pose math
+        var spec127 = PARK_EQUIP[s.piece];
+        drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png',
+          tlx + p.w * pose127.seat[0] / spec127.sourceW,
+          riderDrawY(s.piece, tly + h * pose127.seat[1] / spec127.sourceH), false, a.m);
+        return;
+      }
       var spot = rideSpot(p, s.piece, s.k);
       drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', spot.x, riderDrawY(s.piece, spot.y), false, a.m);
       return;
@@ -5086,7 +5207,7 @@
     var it = itemById(carryId);
     if (!it) return false;
     var h = itemH(it);
-    if (isRoomItem(carryId)) { // v111: a room fills one cleared hexagon exactly; only a hexagon already holding a room blocks it (item overhang never does)
+    if (isRoomItem(carryId)) { // v127: a room fills one cleared GREEN hexagon exactly; a room already there or items placed directly on it make it RED (neighbour overhang alone does not)
       var cy = ghost.floorY - h / 2, cell = ghost.cellK ? hexCellByKey(ghost.cellK) : null;
       if (!cell || Math.hypot(cell.x - ghost.cx, cell.y - cy) >= 1) return false;
       return !!clearedCells[cell.k] && !roomHexOccupied(cell);
@@ -5121,7 +5242,7 @@
     }
     return best;
   }
-  function nearestAvailableCell(x, y, forId) { // v111 (Chris, Dec 12): the nearest CLEARED hexagon with no room already on it — items overlapping into it do not block a room.
+  function nearestAvailableCell(x, y, forId) { // v127 (Chris, Dec 12): the nearest GREEN hexagon — cleared, no room on it, and no items placed directly on it (neighbour overhang is fine).
     var best = null, bd = Infinity;
     for (var i = 0; i < HEX_GRID.length; i++) {
       var cell = HEX_GRID[i];
@@ -5144,7 +5265,7 @@
     var w = toWorld(e);
     if (isRoomItem(id)) {
       // Snap only to the actual CLEARED hexagon under/near the finger
-      // (green when available, red when it already holds a room). Far
+      // (green when available, red when a room or direct items block it). Far
       // away over fog the ghost follows the finger raw with NO hexagon
       // outline, so a shifted outline can never look like another
       // hexagon's ceiling (v111).
@@ -5265,7 +5386,7 @@
     hideBubble();
     mode = 'carrying'; carryId = id; moveFrom = null;
     ghost = { cx: ENTRANCE.x, floorY: ENTRANCE.y, cellK: null };
-    if (isRoomItem(id)) { // v111: start centred on a real cleared hexagon, never offset like a ceiling outline
+    if (isRoomItem(id)) { // v127: start centred on a real GREEN hexagon when one exists, never offset like a ceiling outline
       var cell = nearestAvailableCell(ENTRANCE.x, ENTRANCE.y, id) || nearestClearedCell(ENTRANCE.x, ENTRANCE.y);
       if (cell) snapGhostToCell(id, cell);
     }
@@ -5319,9 +5440,9 @@
         // CHECKPOINT 4: the outline follows the CLEARED hexagons — the
         // entrance, plus every hexagon the miner has cleared (more cleared
         // hexagons = more room to build). Green OUTLINE only, never a fill.
-        // v111 (Chris, Dec 12): while carrying a ROOM, only a cleared
-        // hexagon already holding a room is RED. Every other cleared
-        // hexagon is GREEN, even if items overlap into it. Outlines are
+        // v127 (Chris, Dec 12): while carrying a ROOM, a cleared hexagon
+        // holding a room or items placed directly on it is RED. A cleared
+        // hexagon with only neighbour overhang is GREEN. Outlines are
         // drawn only on actual cleared hexagons — never a ceiling outline.
         // Regular items keep the all-green outline.
         ctx.save();
@@ -5358,9 +5479,11 @@
           alpha = buildCover(tt).room;
           if (alpha <= 0) return;
         }
-        ctx.save(); ctx.globalAlpha = alpha;
-        ctx.drawImage(im, p.cx - p.w / 2, p.floorY - h, p.w, h);
-        ctx.restore();
+        if (!drawParkEquipment(p, h, alpha)) { // v127: swing/teeter equipment moves with its rider; everything else (and unridden pieces) draws the static picture
+          ctx.save(); ctx.globalAlpha = alpha;
+          ctx.drawImage(im, p.cx - p.w / 2, p.floorY - h, p.w, h);
+          ctx.restore();
+        }
         if (p.id === 'storageroom') drawSupplyPile(p); // v101: the pile of seed balls growing in the room's centre
         if (p.id === 'garden') drawGardenVegetation(p); // v110: vegetation growing in the four boxes
       });
@@ -5408,6 +5531,10 @@
       if (!it) return false;
       // CHECKPOINT 2: a placed position (from the ghost) wins; no position = the default spot (checkpoint 1).
       var pcx = (typeof cx === 'number' ? cx : it.cx), pfy = (typeof floorY === 'number' ? floorY : it.floorY);
+      if (isRoomItem(id)) { // v127: no input path can put a room on a RED hexagon — it must be centred exactly on a cleared GREEN hexagon (no room, no direct items; neighbour overhang is fine)
+        var roomCy = pfy - itemH(it) / 2, roomCell = nearestClearedCell(pcx, roomCy);
+        if (!roomCell || Math.hypot(roomCell.x - pcx, roomCell.y - roomCy) >= 1 || roomHexOccupied(roomCell)) return false;
+      }
       // Multiples (Chris, Nov 15): any number of copies of one type. The 1st
       // is FREE, then 10, 20, 30... seed money per type. A moved copy keeps
       // the uid and the cost it was built for — moving is not a new purchase.
@@ -5568,10 +5695,12 @@
     _easelSpec: function () { return { chalk: { w: itemById('easelchalk').w, h: itemById('easelchalk').w * 413 / 300, loopW: 300 * KS_CHALK_S, loopH: 413 * KS_CHALK_S }, map: { w: itemById('easelmap').w, h: itemById('easelmap').w * 343 / 300, loopW: 300 * KS_MAP_S, loopH: 343 * KS_MAP_S } }; }, // v112: placed easel size vs animation size
     _menuDrag: function () { return menuDrag ? { id: menuDrag.id, dragging: menuDrag.dragging, roomView: !!menuDrag.roomView } : null; }, // v107: the menu-card drag state (read-only, for the harness)
     _nearestClearedCell: nearestClearedCell, // v107: the whole-hexagon snap target for a room drag (read-only, for the harness)
-    _nearestAvailableCell: nearestAvailableCell, // v111: nearest cleared hexagon with no room already on it
+    _nearestAvailableCell: nearestAvailableCell, // v127: nearest GREEN hexagon (cleared, no room, no direct items)
     _hexOccupied: function (k) { var c = hexCellByKey(k); return c ? hexOccupied(c) : false; }, // Weeder-plot occupancy (item box touching), retained for plot claiming
-    _roomHexOccupied: function (k) { var c = hexCellByKey(k); return c ? roomHexOccupied(c) : false; }, // v111: room-placement occupancy — only an existing room blocks
-    _hexAvailable: function (k, forId) { var c = hexCellByKey(k); return !!c && !!clearedCells[k] && !roomHexOccupied(c); }, // v111: GREEN room hexagon = cleared + no room already there
+    _roomHexOccupied: function (k) { var c = hexCellByKey(k); return c ? roomHexOccupied(c) : false; }, // v127: room-placement occupancy — existing room OR direct items block
+    _roomHexHasRoom: function (k) { var c = hexCellByKey(k); return c ? roomHexHasRoom(c) : false; }, // v127: hexagon already holds a room
+    _roomHexDirectItems: function (k) { var c = hexCellByKey(k); return c ? roomHexDirectItems(c) : false; }, // v127: items anchored directly on the hexagon
+    _hexAvailable: function (k, forId) { var c = hexCellByKey(k); return !!c && !!clearedCells[k] && !roomHexOccupied(c); }, // v127: GREEN room hexagon = cleared + no room + no direct items
     _ghostShape: function () { if (!ghost || !carryId) return null; return isRoomItem(carryId) ? 'hex' : 'rect'; }, // v108: the carried ghost's shape — a room previews as a HEXAGON, other items as a rectangle (read-only, for the harness)
     _ghostOK: ghostOK, // v111: current ghost validity (read-only, for the harness)
     _escalatedDur: escalatedDur, // v111: activity escalation sequence (read-only, for the harness)
@@ -5588,6 +5717,7 @@
     _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
     _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
     _riderDrawY: riderDrawY, _swingRiderDy: SWING_RIDER_DY, _bonsaiPruneSpec: bonsaiPruneSpec, _stepWeederAnt: stepWeederAnt, // v117: swing seat offset, bonsai tending spec, weeder wander/work movement (harness)
+    _parkEquipmentPose: parkEquipmentPose, _parkEquipSpec: PARK_EQUIP, get _QT() { return QT; }, // v127: swing seat/plank pose at a ride elapsed time (harness)
     _availablePlotCells: availablePlotCells, _gardenReward: gardenReward, _onGardenBuilt: onGardenBuilt,
     _setWeedPlotT: function (id, t) { var p = weedPlotById(id); if (!p) return false; p.t = t; p.ready = t >= WEED_PLOT_S; p.growth = Math.min(1, 0.08 + 0.92 * t / WEED_PLOT_S); return true; },
     _setGardenT: function (uid, t) { var p = placedByUid(uid); if (!p || p.id !== 'garden') return false; var g = ensureGarden(p); g.t = t; g.ready = t >= GARDEN_S; g.growth = Math.min(1, 0.12 + 0.88 * t / GARDEN_S); return true; },
