@@ -6764,7 +6764,7 @@
     // bmWasOpen is still recorded here (harmless) but no longer gates.
     bmWasOpen = !!(bm && bm.classList.contains('open')) && !bmAutoOpened;
     if (bm) bm.classList.remove('open');
-    if (typeof state !== 'undefined' && state === 'menu') { state = 'underground'; /* v119: no pan=0 snap — index.html stepPan eases the tray-lift pan back to 0 and back up on restore, so the scene never jumps */ if (typeof syncFloors === 'function') syncFloors(); }
+    if (typeof state !== 'undefined' && state === 'menu') { state = 'underground'; /* v120: pan is pinned 0 in index.html (no tray lift) — closing/restoring menus never moves the scene; the floor-change dip is the resting framing */ if (typeof syncFloors === 'function') syncFloors(); }
   }
   function restoreBuildMenu() {
     // v98 (Chris, Dec 6): when you exit the Queen menu, the build menu
