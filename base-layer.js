@@ -3317,13 +3317,14 @@
     // fully discovered). v48: no dustAt cloud (Chris — it looked like a
     // little tornado); the strip's own dirt dots are the whole effect.
     // The discovery is 120 s first/fast-join, then the team duration (v128).
-    // v58 (Chris, Nov 21): the arms ARE re-posed now — the front leg is
-    // re-drawn frame by frame in plain-work-arms.webp (new file; the v57
-    // cleaned strip is the source, original untouched). Hip fixed at
-    // (46,33); the foot scrapes forward to x54, drags back, lifts, and
-    // plants again — measured foot-tip x per frame [52,54,50,49,52,53],
-    // max 5 px from the old static toe (49,39); v57 measured 0 px. Only
-    // the leg patch (x44-56, y33-41) differs from the cleaned strip.
+    // v132 (Chris, Dec 12): the v58 re-posed front leg read as an extra
+    // "hockey stick" leg under his two front arms. plain-work-arms-v132.webp
+    // removes that diagonal leg entirely and animates only the two existing
+    // front arms up and down together from their shoulders (angles
+    // -36/-18/+10/+36/+18/-10 degrees over the 6 frames). Source is the v57
+    // cleaned strip; originals untouched, body/dirt/size/facing unchanged.
+    // The queen's dig is the separate front queen-dig.webp strip and does
+    // not share this flaw.
     var strip = art.plainWork;
     if (!strip || !strip.complete || !strip.naturalWidth) {
       drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, false, a.m);
