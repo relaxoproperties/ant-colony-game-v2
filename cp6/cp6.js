@@ -159,6 +159,7 @@ function bankPt(k){const S=BANK.S,x0=BANK.x-.52*S,y0=BANK.y-.52*S;
  if(k==='hammer')return {x:x0+300/1024*S,y:y0+760/1024*S};
  if(k==='bub')return {x:BANK.x+6,y:y0+250/1024*S};
  return {x:BANK.x,y:BANK.y}}
+function routeUpCp6(sx,sy,dx,dy){return (typeof window!=='undefined'&&window.BASE_ROUTE_UP)?window.BASE_ROUTE_UP(sx,sy,dx,dy):[{x:dx,y:dy}]} // v113: upstairs journeys walk around the mound/seeds/bank (base-layer router; bank excluded for its own door/walk/hammer targets)
 function bankAtWorld(w){if(!BANK.built)return false;return Math.hypot((w.x-BANK.x-4)/(BANK.S*.36),(w.y-BANK.y-2)/(BANK.S*.3))<=1}
 function queenUp(){return QB.step==='up'||QB.step==='hammer'||QB.step==='back'}
 function bankIn(){return C6.inside}
@@ -258,16 +259,16 @@ function qWalk(dt,done){let left=QW.SPEED*dt;while(left>1e-9&&QB.path.length){co
 function startQueenBank(){if(QB.step||BANK.built)return false;
  if(!BANK.hex){const h=sharedHex(),c=hexCenter(h[0],h[1]);BANK.hex=h.slice();BANK.x=c.cx;BANK.y=c.cy}
  const hole=holeUp(),appear=appearPt(),up=typeof state==='string'&&(state==='entered'||state==='ascending');
- if(up){queen.x=hole.x;queen.y=hole.y;QB.step='up';QB.t=0;const em=emergeUp();QB.path=[{x:em.x,y:em.y},bankPt('hammer')]}
+ if(up){queen.x=hole.x;queen.y=hole.y;QB.step='up';QB.t=0;const hp=bankPt('hammer');QB.path=routeUpCp6(hole.x,hole.y,hp.x,hp.y)} // v113: out around the mound to the acorn
  else{QB.step='toPipe';QB.t=0;QB.path=[{x:appear.x,y:appear.y}]}
  plog('queenBank hex='+(BANK.hex&&BANK.hex.join(',')));return true}
 
 function stepQueenBank(dt,now){if(!QB.step)return;QB.t+=dt;
  const hole=holeUp(),emerge=emergeUp();
  if(QB.step==='toPipe'){qWalk(dt,function(){QB.step='gone';QB.t=0})}
- else if(QB.step==='gone'){if(QB.t>=GONE_S){queen.x=hole.x;queen.y=hole.y;QB.step='up';QB.t=0;QB.path=[{x:emerge.x,y:emerge.y},bankPt('hammer')]}}
+ else if(QB.step==='gone'){if(QB.t>=GONE_S){queen.x=hole.x;queen.y=hole.y;QB.step='up';QB.t=0;const hp=bankPt('hammer');QB.path=routeUpCp6(hole.x,hole.y,hp.x,hp.y)}} // v113
  else if(QB.step==='up')qWalk(dt,function(){QB.step='hammer';QB.t=0;QB.ht0=now;QB.face=1});
- else if(QB.step==='hammer'){if(QB.t>=BUILD_S){BANK.built=true;BANK.builtT=now-900;BANK.acorn=false;markBuilt();QB.step='back';QB.t=0;QB.path=[bankPt('walk'),{x:hole.x,y:hole.y}];plog('bankBuilt on hex '+(BANK.hex&&BANK.hex.join(',')))}} // v79: builtT is 900 ms in the past — the bank already faded in under the cloud during the last 1.7 s of the hammer, so the post-build fade is done.
+ else if(QB.step==='hammer'){if(QB.t>=BUILD_S){BANK.built=true;BANK.builtT=now-900;BANK.acorn=false;markBuilt();QB.step='back';QB.t=0;const wp=bankPt('walk');QB.path=[wp].concat(routeUpCp6(wp.x,wp.y,hole.x,hole.y));plog('bankBuilt on hex '+(BANK.hex&&BANK.hex.join(',')))}} // v79: builtT is 900 ms in the past — the bank already faded in under the cloud during the last 1.7 s of the hammer, so the post-build fade is done.
  else if(QB.step==='back')qWalk(dt,function(){QB.step='down';QB.t=0});
  else if(QB.step==='down'){if(QB.t>=GONE_S){const appear=appearPt();queen.x=appear.x;queen.y=appear.y;QB.step=null;
   // v84 (Chris Dec 2 — "How come the queen doesn't go back in the bed after building the seed money bank?"): the bank build never sent her home — she just stood at the entrance, and the brain timer only runs while she rests idle on the bed, so she could never earn another brain. Every other queen action ends with the base layer's queenHome(), so she walks back to the leaf bed and settles on it. queenHome is the base layer's own mechanism (queenTo + stepQueen + QN.cb); cp6 only calls it — it does not walk her itself and never sets queen.x/y for the walk home. (queenHome lives inside the base-layer IIFE, so v84 exposes it on window.BASE_QUEEN — one additive line, no behaviour change for checkpoints 1-5.)
@@ -399,7 +400,7 @@ function assignAnt(){if(!BANK.built||C6.inside.length+C6.transit.length>=CAP_BAN
  a.job='bank';startBankJourney(a);return a}
 function antAtPipe(a){if(!a.bank||a.bank.state!=='toPipe')return;a.hidden=true;a.bank.state='pipe';a.bank.t=0;a.state='idle';a.path=[];a.cb=null}
 function antPipeDone(a){const hole=holeUp();a.x=hole.x;a.y=hole.y;a.hidden=false;a.bank.state='up';
- const w=bankPt('walk');a.state='walk';a.path=[{x:w.x,y:w.y}];a.cb=function(){antAtWalk(a)}}
+ const w=bankPt('walk');a.state='walk';a.path=routeUpCp6(hole.x,hole.y,w.x,w.y);a.cb=function(){antAtWalk(a)}} // v113: out around the mound to the bank
 function antAtWalk(a){if(!a.bank||a.bank.state!=='up')return;a.bank.state='door';
  const d=bankPt('door');a.state='walk';a.path=[{x:d.x,y:d.y}];a.cb=function(){antAtDoor(a)}}
 function antAtDoor(a){if(!a.bank||a.bank.state!=='door')return;a.hidden=true;a.state='gone';a.path=[];a.cb=null;a.bank.state='in';
@@ -413,7 +414,7 @@ function sendAntHome(a){if(!a||!a.bank)return false;const ix=C6.inside.indexOf(a
  if(C6.transit.indexOf(a)<0)C6.transit.push(a);
  if(a.job==='accountant'){a.accountant=a.accountant||{state:'wait',hold:true};a.accountant.state='wait';a.accountant.hold=true} // sent home: stays an accountant, does not auto-return until assigned again
  a.hidden=false;const d=bankPt('door');a.x=d.x;a.y=d.y;a.bank.state='out';
- const hole=holeUp();a.state='walk';a.path=[{x:hole.x,y:hole.y}];a.cb=function(){antOutAtHole(a)};plog('ant '+a.id+' sent home');return true}
+ const hole=holeUp();a.state='walk';a.path=routeUpCp6(d.x,d.y,hole.x,hole.y);a.cb=function(){antOutAtHole(a)};plog('ant '+a.id+' sent home');return true} // v113: around the mound, in at the hole
 function antOutAtHole(a){if(!a.bank||a.bank.state!=='out')return;a.hidden=true;a.bank.state='pipeHome';a.bank.t=0;a.state='idle';a.path=[];a.cb=null}
 function antHomeDone(a){const ap=appearPt();a.x=ap.x;a.y=ap.y;a.hidden=false;a.state='idle';if(a.job!=='accountant')a.job=null;else if(a.accountant){a.accountant.state='wait'}a.bank=null;a.path=[];a.cb=null;
  const ti=C6.transit.indexOf(a);if(ti>=0)C6.transit.splice(ti,1);plog('ant '+a.id+' home')}
