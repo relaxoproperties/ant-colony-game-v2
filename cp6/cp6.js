@@ -617,19 +617,11 @@ function init(){if(C6.ready)return;
    if(C6.picking){onPickHex(w);return}
    if(st==='entered'&&!QB.step&&!document.getElementById('cineBlock')){if(BANK.built&&!BANK.ready&&bankAtWorld(w)){openBankPanel();return}if(hitAcorn(w)){openBuildMenuFromAcorn();return}}
    if(st==='entered'&&BANK.ready&&hitBankBub(w)){collectBank()}}catch(err){}},true)}
- // BrainMenu3 Idea button: after the bank is built, the Ideas panel shows
- // the bank instead of the stale "next idea at 10 brains" line (the idea
- // game itself never re-triggers — see cp6Tick).
- try{if(window.BrainMenu3&&BrainMenu3.on)BrainMenu3.on(function(t){if(t!=='idea')return;
-  if(!C6.idea.bank&&!BANK.built)return;
-  setTimeout(function(){try{const p=BrainMenu3.root.querySelector('.bm3-panel');if(!p)return;
-   const ti=p.querySelector('.bm3-panel-title');if(ti)ti.textContent='Ideas';
-   const body=p.querySelector('.bm3-panel-body');if(!body)return;while(body.children.length)body.removeChild(body.children[0]);
-   const row=document.createElement('div');row.className='bm3-row';
-   const b=document.createElement('b');b.textContent='Seed Money Bank';row.appendChild(b);
-   const s=document.createElement('span');
-   s.textContent=BANK.built?(BANK.ready?'$'+BANK.ready+' ready to collect':'Built — '+(bankIn().length)+'/'+CAP_BANK+' ants inside'):'Idea accepted — build it from the queen\'s tray';
-   row.appendChild(s);body.appendChild(row);p.hidden=false}catch(e){}},0)})}catch(e){}
+ // v114 (Chris, Dec 12): the Ideas panel is the base layer's alone now.
+ // It lists ONLY ideas already won (storage room and/or this bank) and is
+ // empty before any win — never a future idea. The old cp6 override that
+ // replaced the panel with a bank-only row is gone, so a won storage-room
+ // idea stays listed next to the bank.
  // ?checkpoint=6: never replay the squirrel — the scene is already done.
  try{if(URLQ.get('checkpoint')==='6'&&window.cp5&&cp5.debug&&cp5.debug.C5)cp5.debug.C5.done=true}catch(e){}
  C6.ready=true;plog('cp6 ready (10th brain idea; bank from the build menu on the acorn hex)');
