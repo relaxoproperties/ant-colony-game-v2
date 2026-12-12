@@ -6240,7 +6240,7 @@
   //    portrait already wears her crown, so no crown overlay is drawn.
   var bmRefreshT = 0; // v55: last time the open brain menu refreshed (stepFrame throttle)
   var ANT_NAMES = ['ALBERT', 'ALLEN', 'ANDY', 'ANNA', 'AMOS', 'AVA']; // NP5 line 697
-  var QUEEN_ANT = { id: 'queen', queen: true, name: 'QUEEN', portrait: 'assets/brain-v3/queen-brain-portrait-v116.webp?v=116', lvl: 1, ideas: 0 }; // v116 (Chris, Dec 12): crown lowered 1/8 inch on screen (17 image px) so it sits ON Albert's head, not floating above it — same composite, crown pixels moved down by code, vacated area filled from bm_portraitAlbert (aligned background plate)
+  var QUEEN_ANT = { id: 'queen', queen: true, name: 'QUEEN', portrait: 'assets/brain-v3/queen-brain-portrait-v118.webp?v=118', lvl: 1, ideas: 0 }; // v118 (Chris, Dec 12): crown exactly halfway between the original floating position (+0 image px) and v116's 1/8-inch lowering (+17 image px), so +8.5 image px — exact baked crown pixels composited by code, vacated area filled from bm_portraitAlbert (aligned background plate)
   var brainById = {}; // ant id -> roster record (name + portrait only now)
   var brainNameN = 0;
   function brainFor(a) {
