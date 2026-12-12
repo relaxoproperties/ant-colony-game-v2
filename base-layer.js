@@ -119,10 +119,11 @@
   var TRADE_ITEMS = [
     { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
     { id: 'microscope', name: 'Microscope',         src: 'assets/items/microscope.png?v=44',                                            cx: 2770, floorY: 5085, w: 14,   first: 5, trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
-    { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard.png?v=49', cx: 2812, floorY: 5085, w: 15, first: 0, trade: 'supply', desc: 'Trains a supply chain ant — he carries seeds to the storage room' },
+    { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree.png?v=110', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a weeder — he prunes the bonsai, then grows food in a garden' },
+    { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard.png?v=49', cx: 2812, floorY: 5085, w: 15, first: 0, trade: 'accountant', desc: 'Trains an accountant — he keeps the books and works in the seed money bank' },
     { id: 'easelmap',   name: 'Easel (map)',        src: 'assets/items/easel-map.png?v=50', cx: 2860, floorY: 5085, w: 15, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
     { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
-    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 5, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' },
+    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 0, trade: 'runner', desc: 'Trains a runner — he carries seed pieces to the storage room' },
     { id: 'benchpress', name: 'Bench press',        src: 'assets/gym/bench_press/chris_ant_bench_press_empty_equipment.png?v=44',          cx: 2860, floorY: 5085, w: 36.8, first: 5, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' }
   ];
   // v101 (Chris, Dec 6): the scout's FREE item is the MAP easel — the
@@ -140,7 +141,8 @@
   // storage room. (v101 unlocked it when the scout found his first seed —
   // SUPERSEDED.)
   var ROOM_ITEMS = [
-    { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room.png?v=108', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — supply chain ants pile seed balls here' }
+    { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room.png?v=108', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — runners pile seed balls here' },
+    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room.png?v=110', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Four garden boxes — weeders grow food, water and seed money here' }
   ];
   var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS, ROOM_ITEMS);
   var IMGS = {};
@@ -151,6 +153,7 @@
     it.h = it.w * 0.8; // replaced on load with the true aspect
     im.onload = function () { if (im.naturalHeight) it.h = it.w * im.naturalHeight / im.naturalWidth; };
   });
+  function isRoomItem(id) { return id === 'storageroom' || id === 'garden'; } // v110: both rooms fill a whole hexagon and use the v108 room placement
   function itemById(id) { var found = null; ALL_ITEMS.forEach(function (x) { if (x.id === id) found = x; }); return found; } // CHECKPOINT 3: park + desk live in ALL_ITEMS too (queen-only search broke their prices and place())
   function placedByUid(uid) { for (var i = 0; i < placed.length; i++) if (placed[i].uid === uid) return placed[i]; return null; } // v39: find a placed item by uid (the ksDesk loop draws at its desk's position)
   function itemH(it) { var im = IMGS[it.id]; return (im && im.naturalWidth) ? it.w * im.naturalHeight / im.naturalWidth : it.w * 0.8; }
@@ -206,10 +209,10 @@
     // is the supply chain trainer, offered FREE only once a storage room is
     // built (and only then).
     if (id === 'globe' || id === 'microscope') return tradeUnlocked;
-    if (id === 'easelmap') return tradeUnlocked && isBuilt('globe');
-    if (id === 'easelchalk') return isBuilt('storageroom');
+    if (id === 'easelmap' || id === 'bonsai' || id === 'easelchalk') return tradeUnlocked && isBuilt('globe');
     if (id === 'dumbbell' || id === 'treadmill' || id === 'benchpress') return tradeUnlocked && isBuilt('easelmap');
     if (id === 'storageroom') return storageUnlocked;
+    if (id === 'garden') return isBuilt('bonsai') || isBuilt('garden') || ANTS.some(function (a) { return a.job === 'weeder'; }); // v110: the weeder's room is offered once his training item is built
     return bedGate;
   }
   function openPark() {
@@ -320,11 +323,14 @@
       return rectsOverlap(r, rectOf(p.cx, p.floorY, p.w, ph));
     });
   }
-  function hexOccupied(cell) { // v108 (Chris, Dec 9): a cleared hexagon is OCCUPIED when a placed item's box touches it — a room needs a whole EMPTY hexagon, so an occupied one is not available
+  function hexOccupied(cell, forId) { // v108 (Chris, Dec 9): a cleared hexagon is OCCUPIED when a placed item's box touches it — a room needs a whole EMPTY hexagon, so an occupied one is not available. v110: a weeder's auto-plot also claims its hexagon, except the Garden itself may be built there (the plot then fades, Chris Dec 11).
     for (var i = 0; i < placed.length; i++) {
       var p = placed[i], im = IMGS[p.id];
       var ph = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
       if (rectTouchesHex(p.cx, p.floorY, p.w, ph, cell.x, cell.y)) return true;
+    }
+    if (forId !== 'garden' && typeof WEED_PLOTS !== 'undefined' && WEED_PLOTS) {
+      for (var j = 0; j < WEED_PLOTS.length; j++) if (WEED_PLOTS[j].cellK === cell.k && !WEED_PLOTS[j].fading) return true;
     }
     return false;
   }
@@ -448,7 +454,7 @@
     // the timer only restarts to 0 after a brain is earned (tapBrainBubble).
     var brainIdle = QN.mode === 'idle' && !QN.busy && mode !== 'carrying' &&
       (typeof state === 'undefined' || state === 'underground' || state === 'menu') && atHome();
-    if (mode !== 'carrying' && brainIdle && !BR.ready && BR.brains < BRAIN_CAP) {
+    if (mode !== 'carrying' && brainIdle && !BR.ready) { // v110 (Chris, Dec 11): no brain limit — brains accumulate
       BR.t += dt;
       if (BR.t >= BRAIN_EVERY) BR.ready = true;
     }
@@ -481,6 +487,7 @@
     drawBrainBubble(now);
     drawRoomTimerBubbles(now);
     drawBasketBubbles(now);
+    drawWeedBubbles(now); // v110: plot/Garden countdowns + harvest bubbles
     drawPlaygroundStageTimer(now); // v40 fix 2: the slide ride's timer ABOVE the slide
     drawSchoolStageTimer(now); // v40 fix 4: the desk timer ABOVE the desk (grow when it finishes)
     drawTradeTrainTimer(now); // CHECKPOINT 4: the 8s training countdown ABOVE the trade item being trained at
@@ -506,7 +513,7 @@
   // restarts to 0 after a brain is earned (tapBrainBubble).
   var BRAIN_EVERY = 120; // v1 CHAMBER_BUB.EVERY_S
   var BRAIN_COINS = [2, 3]; // v1
-  var BRAIN_CAP = 10; // CHECKPOINT 6 ends at 10 brains (v1's idea game at 10 — the seed money bank; checkpoint 5 ended at 9, where the squirrel comes)
+  // v110 (Chris, Dec 11): NO BRAIN LIMIT. The 5-brain storage idea and 10-brain bank idea remain milestones; earning continues past both.
   var BR = { t: 0, ready: false, brains: 0, coins: 0 };
   function queenHeadW() { return { x: queen.x, y: queen.y - QUEEN_UNDER_W * 0.58 }; } // v1
   function atHome() {
@@ -573,7 +580,7 @@
     }
     // v1 brain counter (see above): counts down BRAIN_EVERY-BR.t above her head.
     // Checkpoint 6 stops at 10 brains: no counter once she has 10.
-    if (BR.brains < BRAIN_CAP && !BR.ready && atHome() && QN.mode === 'idle' && !QN.busy) {
+    if (!BR.ready && atHome() && QN.mode === 'idle' && !QN.busy) {
       drawTag(queen.x, queen.y - QUEEN_UNDER_W * 0.62, brainMmss(BRAIN_EVERY - BR.t), 0, 0);
     }
   }
@@ -612,7 +619,7 @@
     setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1000);
   }
   function tapBrainBubble(b) {
-    BR.ready = false; BR.t = 0; BR.brains = Math.min(BRAIN_CAP, BR.brains + 1); // checkpoint 6 stops at 10 brains
+    BR.ready = false; BR.t = 0; BR.brains += 1; // v110: no cap — brains keep counting past 10
     // v106 (Chris, Dec 8): the 5th brain gives the STORAGE ROOM idea — the
     // three-brain minigame, 500 ms later (mirrors cp6's 10th-brain bank
     // game). Only on the exact 5th tap (BR.brains === 5): a shortcut that
@@ -1453,6 +1460,7 @@
     // like the ksDesk loop), not the idle sprite — and a digging miner is
     // the dig strip. Both replace the ant's own sprite while they run.
     if (a.state === 'train') { drawTrainAnt(a); return; }
+    if (a.job === 'weeder' && a.weed && a.weed.state === 'work') { if (!drawTrainLoop(KS_RAKE, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, false, a.m); return; } // v110: raking his plot / garden box
     if (a.state === 'dig') { drawMinerDig(a); return; }
     // v51: a scout carrying/delivering downstairs (v1 'down' / 'rest' /
     // 'downOut') is drawn underground at his under position, walking or
@@ -2055,7 +2063,7 @@
   // the eggs good") and the grow (1.2s) does not escalate either — it is a
   // 1.2s transition, not a step the ant "does".
   function escalatedDur(baseS, count) { return count === 0 ? baseS : 60 * count; }
-  var TRAIN_COUNT = { miner: 0, scout: 0, soldier: 0, supply: 0 }; // trainings so far, per trade (v101: supply joins the trades)
+  var TRAIN_COUNT = { miner: 0, scout: 0, soldier: 0, weeder: 0, accountant: 0, runner: 0 }; // trainings so far, per trade (v110: checkpoint 7 jobs)
   var RIDE_COUNT = {}; // rides so far, per park piece id (slide/swingset/spinningcircle/teetertotter)
   var STUDY_COUNT = { desk: 0 }; // school stages so far (one desk type; the kids study together)
   var MINER_SPEED = (40 * 69 * 0.175 / 26.1) / 3; // v1's live scoutSpeed (SCOUT_WALK) / 3 = ~6.17 world/s — slow, 3x slower than a scout
@@ -2104,7 +2112,7 @@
   var GUARD_GONE_S = 0.6, GUARD_FADE_S = 0.4; // v1 cp4 GUARD.GONE_S / FADE_S (emerge pause + fade-in)
   var GUARD_STEP_R = 8; // v1 cp4 GUARD.STEP_R (each extra soldier patrols one ring further out)
   var LOOP_S = 0.45296 * KW; // v1 SC (130/287): the training loops are drawn at this scale for a grown ant, as in v1
-  var TRADE_ORDER = ['miner', 'scout', 'soldier', 'supply']; // v101: supply chain joins the trade order (trained on the chalkboard, after a storage room is built)
+  var TRADE_ORDER = ['miner', 'weeder', 'accountant', 'runner', 'scout', 'soldier']; // v110: all six S.W.A.R.M.S. trades; least-crowded preference still decides
   // ---- the training loops (v1, copied unchanged — never rewritten) ----
   // ksGlobe / ksChalk / ksMap: port-b.js NP5 loops (anchor = the scene's
   // floor contact). Gym: cp3's loops (treadmill 16f @ 16 fps, curls and
@@ -2146,6 +2154,7 @@
   var KS_CHALK_S = 0.0488, KS_MAP_S = 0.0492;
   var KS_CHALK = loadLoopFrames({ dir: 'assets/items/ks-chalk-nostep/chris_ant_chalkboard_', n: 32, fps: 8, ax: 150, ay: 413, s: KS_CHALK_S });
   var KS_MAP = loadLoopFrames({ dir: 'assets/items/ks-map-nostep/chris_ant_point_map_', n: 24, fps: 8, ax: 150, ay: 343, s: KS_MAP_S });
+  var KS_RAKE = loadLoopFrames({ dir: 'assets/garden/rake/chris_ant_garden_plow_hoe_v2_', n: 16, fps: 8, ax: 92, ay: 202, s: 0.115 }); // v110: existing garden plow/hoe loop, reused for the working weeder
   var KS_GYM = {
     treadmill: loadLoopFrames({ dir: 'assets/gym/treadmill_run/chris_ant_treadmill_run_', n: 16, fps: 16, ax: 220, ay: 394 }),
     curls: loadLoopFrames({ dir: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_', n: 24, fps: 8, ax: 150, ay: 334 }),
@@ -2194,6 +2203,7 @@
     if (!tr) return;
     var p = placedByUid(tr.uid);
     if (!p) return;
+    if (tr.itemId === 'bonsai') { drawBonsaiPrune(a, p); return; } // v110: the bonsai stays visible; the ant prunes it
     if (tr.itemId === 'microscope') {
       if (!drawMicroscopeTrain(p)) drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, false, a.m);
       return;
@@ -2374,7 +2384,9 @@
     if (tr.trade === 'miner') startMining(a);
     else if (tr.trade === 'scout') startScouting(a);
     else if (tr.trade === 'soldier') startGuarding(a);
-    else if (tr.trade === 'supply') startSupply(a); // v101: the chalkboard graduate becomes a supply chain ant
+    else if (tr.trade === 'weeder') startWeeding(a); // v110: bonsai graduate
+    else if (tr.trade === 'accountant') startAccountant(a); // v110: chalkboard graduate
+    else if (tr.trade === 'runner') startSupply(a); // v110: treadmill graduate runs the supply chain
   }
   // ---- the miner's job (Chris, Nov 17) ----
   // After training he mines the brown rock fog ONE hexagon at a time, SLOW.
@@ -3017,7 +3029,7 @@
     }
     for (var sj = 0; sj < ANTS.length; sj++) { // v101: the supply chain ants, walking the surface between the mound hole and their seed (drawn like the scouts, grown-ant size)
       var sa2 = ANTS[sj];
-      if (sa2.job !== 'supply' || !sa2.supply || !sa2.hidden) continue;
+      if (sa2.job !== 'runner' || !sa2.supply || !sa2.hidden) continue;
       var SP = sa2.supply;
       if (['toSeed', 'load', 'toHoleUp', 'down', 'wander'].indexOf(SP.state) < 0) continue; // v108: a wandering ant (no chain) walks his tile outside too
       var moving = SP.state === 'toSeed' || SP.state === 'toHoleUp' || SP.state === 'wander';
@@ -3099,7 +3111,7 @@
     // assigned too, and resumes the supply on the new seed.
     for (var j = 0; j < ANTS.length; j++) {
       var a = ANTS[j];
-      if (a.job === 'supply' && a.supply && !a.supply.seedId && (a.supply.state === 'wait' || a.supply.state === 'wander') && assignSupplySeed(a)) supplyToSeed(a);
+      if (a.job === 'runner' && a.supply && !a.supply.seedId && (a.supply.state === 'wait' || a.supply.state === 'wander') && assignSupplySeed(a)) supplyToSeed(a);
     }
     return rec;
   }
@@ -3262,6 +3274,260 @@
     }
     ctx.restore();
   }
+  // ---- CHECKPOINT 7: WEEDER + GARDEN + ACCOUNTANT (Chris, Dec 11) ----
+  // Weeder: bonsai-trained. With no Garden space he auto-claims the next
+  // available hexagon (cleared AND empty), rakes it while vegetation grows,
+  // and every 5 minutes a bubble gives food + water + money. Garden room:
+  // $10, player-chosen hexagon (v108 room placement), 4 boxes, max 4
+  // weeders, bubble every 2 minutes, reward scales with working ants.
+  // Building a Garden pulls plot weeders into its boxes and their plots
+  // fade; a full Garden sends a new weeder to a random available plot.
+  // Chosen reward numbers (Chris can tune): plot +5 food/+5 water/+$3;
+  // Garden per working ant +3 food/+3 water/+$2.
+  var WEED_PLOT_S = 300, GARDEN_S = 120, GARDEN_MAX = 4;
+  var WEED_PLOT_REWARD = { food: 5, water: 5, money: 3 };
+  var GARDEN_REWARD_PER_ANT = { food: 3, water: 3, money: 2 };
+  var WEED_PLOTS = []; // {id, antId, cellK, x, y, t, ready, growth, fading, fade}
+  var weedPlotN = 0;
+  // Box centres / soil / work spots relative to the room centre, matching
+  // garden-room.png (two boxes along the back, one on each side, centre
+  // and front clear). World units; room width is HEXW.
+  var GARDEN_BOXES = [
+    { x: -26.3, y: -43.5, soilX: -26.3, soilY: -47, soilW: 42, soilH: 9, workX: -26.3, workY: -27 },
+    { x: 26.3, y: -43.5, soilX: 26.3, soilY: -47, soilW: 42, soilH: 9, workX: 26.3, workY: -27 },
+    { x: -45.1, y: 1.6, soilX: -45.1, soilY: -3, soilW: 17, soilH: 38, workX: -28, workY: 9 },
+    { x: 45.1, y: 1.6, soilX: 45.1, soilY: -3, soilW: 17, soilH: 38, workX: 28, workY: 9 }
+  ];
+  function gardenCenter(p) { var it = itemById(p.id); return { x: p.cx, y: p.floorY - (it ? itemH(it) : p.w * 0.8) / 2 }; }
+  function ensureGarden(p) { if (!p.garden) p.garden = { t: 0, ready: false, growth: 0.12, lastWorkers: 0 }; return p.garden; }
+  function gardenWorkers(uid) { return ANTS.filter(function (a) { return a.job === 'weeder' && a.weed && a.weed.gardenUid === uid; }); }
+  function gardenWorking(uid) { return gardenWorkers(uid).filter(function (a) { return a.weed.state === 'work'; }).length; }
+  function gardenFreeBox(p) {
+    var used = {};
+    gardenWorkers(p.uid).forEach(function (a) { used[a.weed.box] = true; });
+    for (var i = 0; i < GARDEN_MAX; i++) if (!used[i]) return i;
+    return -1;
+  }
+  function gardenWithSpace(excludeUid) {
+    for (var i = 0; i < placed.length; i++) {
+      var p = placed[i];
+      if (p.id === 'garden' && !p.building && p.uid !== excludeUid && gardenFreeBox(p) >= 0) return p;
+    }
+    return null;
+  }
+  function anyGardenBuilt(excludeUid) { return placed.some(function (p) { return p.id === 'garden' && !p.building && p.uid !== excludeUid; }); }
+  function availablePlotCells() {
+    return HEX_GRID.filter(function (cell) { return clearedCells[cell.k] && !hexOccupied(cell); });
+  }
+  function weedPlotById(id) { for (var i = 0; i < WEED_PLOTS.length; i++) if (WEED_PLOTS[i].id === id) return WEED_PLOTS[i]; return null; }
+  function fadeWeedPlot(plot) {
+    if (!plot || plot.fading) return;
+    plot.fading = true; plot.fade = 0; plot.ready = false;
+    var a = null;
+    for (var i = 0; i < ANTS.length; i++) if (ANTS[i].id === plot.antId) a = ANTS[i];
+    if (a && a.weed && a.weed.plotId === plot.id) a.weed.plotId = null;
+  }
+  function assignGarden(a, p, box) {
+    if (a.weed && a.weed.plotId) fadeWeedPlot(weedPlotById(a.weed.plotId));
+    ensureGarden(p);
+    a.weed = { state: 'toGarden', plotId: null, gardenUid: p.uid, box: box, t0: QT };
+    var c = gardenCenter(p), b = GARDEN_BOXES[box];
+    walkAnt(a, { x: c.x + b.workX, y: c.y + b.workY }, function () {
+      if (a.weed && a.weed.gardenUid === p.uid && a.weed.box === box) { a.weed.state = 'work'; a.weed.t0 = QT; a.state = 'idle'; }
+    });
+    return true;
+  }
+  function claimWeedPlot(a, randomPick) {
+    var cells = availablePlotCells();
+    if (!cells.length) return false;
+    var cell = randomPick ? cells[Math.floor(Math.random() * cells.length)] : cells[0]; // no Garden: NEXT available; Garden full: RANDOM available (Chris, Dec 11)
+    var plot = { id: ++weedPlotN, antId: a.id, cellK: cell.k, x: cell.x, y: cell.y, t: 0, ready: false, growth: 0.08, fading: false, fade: 0 };
+    WEED_PLOTS.push(plot);
+    a.weed = { state: 'toPlot', plotId: plot.id, gardenUid: null, box: null, t0: QT };
+    walkAnt(a, { x: cell.x, y: cell.y + 20 }, function () {
+      if (a.weed && a.weed.plotId === plot.id && !plot.fading) { a.weed.state = 'work'; a.weed.t0 = QT; a.state = 'idle'; }
+    });
+    return true;
+  }
+  function assignWeeder(a, excludeGardenUid) {
+    if (!a || a.job !== 'weeder') return false;
+    var g = gardenWithSpace(excludeGardenUid);
+    if (g) return assignGarden(a, g, gardenFreeBox(g));
+    if (claimWeedPlot(a, anyGardenBuilt(excludeGardenUid))) return true;
+    a.weed = { state: 'wait', plotId: null, gardenUid: null, box: null, t0: QT };
+    a.path = []; a.cb = null; a.state = 'idle';
+    return false;
+  }
+  function startWeeding(a) { a.weed = { state: 'wait', plotId: null, gardenUid: null, box: null, t0: QT }; assignWeeder(a); }
+  function stepWeederAnt(a, dt) {
+    if (a.weed && a.weed.state === 'wait') assignWeeder(a); // a hexagon cleared / Garden space opened
+  }
+  function onGardenBuilt(p) {
+    ensureGarden(p);
+    // Plot and waiting weeders move into the Garden (up to 4); their plots fade.
+    for (var i = 0; i < ANTS.length; i++) {
+      var a = ANTS[i];
+      if (a.job !== 'weeder' || !a.weed) continue;
+      if (a.weed.gardenUid) continue;
+      var box = gardenFreeBox(p);
+      if (box < 0) break;
+      assignGarden(a, p, box);
+    }
+    renderMenu();
+  }
+  function releaseGardenWorkers(p) {
+    var workers = gardenWorkers(p.uid);
+    workers.forEach(function (a) { a.weed = { state: 'wait', plotId: null, gardenUid: null, box: null, t0: QT }; a.path = []; a.cb = null; a.state = 'idle'; });
+    workers.forEach(function (a) { assignWeeder(a, p.uid); }); // another Garden, else an auto-plot, else wait
+  }
+  function fadePlotsTouchedBy(p) {
+    var it = itemById(p.id), h = it ? itemH(it) : p.w * 0.8, moved = [];
+    WEED_PLOTS.slice().forEach(function (plot) {
+      if (plot.fading) return;
+      var cell = hexCellByKey(plot.cellK);
+      if (cell && rectTouchesHex(p.cx, p.floorY, p.w, h, cell.x, cell.y)) {
+        var a = null;
+        for (var i = 0; i < ANTS.length; i++) if (ANTS[i].id === plot.antId) a = ANTS[i];
+        fadeWeedPlot(plot);
+        if (a && a.job === 'weeder') { a.weed = { state: 'wait', plotId: null, gardenUid: null, box: null, t0: QT }; moved.push(a); }
+      }
+    });
+    moved.forEach(function (a) { assignWeeder(a); });
+  }
+  function stepWeedJobs(dt) {
+    for (var i = WEED_PLOTS.length - 1; i >= 0; i--) {
+      var plot = WEED_PLOTS[i];
+      if (plot.fading) { plot.fade += dt / 2; if (plot.fade >= 1) WEED_PLOTS.splice(i, 1); continue; }
+      var a = null;
+      for (var j = 0; j < ANTS.length; j++) if (ANTS[j].id === plot.antId) a = ANTS[j];
+      if (a && a.weed && a.weed.plotId === plot.id && a.weed.state === 'work' && !plot.ready) {
+        plot.t += dt; plot.growth = Math.min(1, 0.08 + 0.92 * plot.t / WEED_PLOT_S);
+        if (plot.t >= WEED_PLOT_S) { plot.t = WEED_PLOT_S; plot.ready = true; plot.growth = 1; }
+      }
+    }
+    placed.forEach(function (p) {
+      if (p.id !== 'garden' || p.building) return;
+      var g = ensureGarden(p), n = gardenWorking(p.uid);
+      if (n > 0) g.lastWorkers = n;
+      if (n > 0 && !g.ready) {
+        g.t += dt; g.growth = Math.min(1, 0.12 + 0.88 * g.t / GARDEN_S);
+        if (g.t >= GARDEN_S) { g.t = GARDEN_S; g.ready = true; g.growth = 1; }
+      }
+    });
+  }
+  function gardenReward(p) {
+    var g = ensureGarden(p), n = Math.max(1, gardenWorking(p.uid) || g.lastWorkers || 1);
+    return { ants: n, food: GARDEN_REWARD_PER_ANT.food * n, water: GARDEN_REWARD_PER_ANT.water * n, money: GARDEN_REWARD_PER_ANT.money * n };
+  }
+  function weedBubbles() {
+    var out = [], r = bubbleR();
+    if (mode === 'carrying') return out;
+    WEED_PLOTS.forEach(function (plot) {
+      if (plot.ready && !plot.fading) out.push({ kind: 'weedplot', plotId: plot.id, x: plot.x, y: plot.y - 58, r: r });
+    });
+    placed.forEach(function (p) {
+      if (p.id !== 'garden' || p.building) return;
+      var g = ensureGarden(p);
+      if (g.ready) { var it = itemById(p.id), h = it ? itemH(it) : p.w * 0.8; out.push({ kind: 'garden', gardenUid: p.uid, x: p.cx, y: p.floorY - h - r * 1.4, r: r }); }
+    });
+    return out;
+  }
+  function tapWeedBubble(b) {
+    var reward = null, x = b.x, y = b.y;
+    if (b.kind === 'weedplot') {
+      var plot = weedPlotById(b.plotId);
+      if (!plot || !plot.ready || plot.fading) return false;
+      reward = { food: WEED_PLOT_REWARD.food, water: WEED_PLOT_REWARD.water, money: WEED_PLOT_REWARD.money };
+      plot.ready = false; plot.t = 0; plot.growth = 0.12;
+    } else if (b.kind === 'garden') {
+      var p = placedByUid(b.gardenUid);
+      if (!p || p.id !== 'garden') return false;
+      var g = ensureGarden(p);
+      if (!g.ready) return false;
+      reward = gardenReward(p);
+      g.ready = false; g.t = 0; g.growth = 0.12;
+    } else return false;
+    MV.food = Math.min(METERS.food.cap, MV.food + reward.food);
+    MV.water = Math.min(METERS.water.cap, MV.water + reward.water);
+    BR.coins += reward.money;
+    flashMeters(); hudMeters(); refreshMenuAfford();
+    floatTxt('+' + reward.food + ' food  +' + reward.water + ' water', x, y);
+    floatCoin(x, y - 8);
+    return reward;
+  }
+  function drawVegetation(cx, cy, w, h, growth, seed) {
+    var n = Math.round(3 + 21 * growth);
+    ctx.save(); ctx.lineCap = 'round';
+    for (var i = 0; i < n; i++) {
+      var u = Math.abs(Math.sin(seed * 127.1 + i * 311.7)) % 1, v = Math.abs(Math.sin(seed * 74.7 + i * 157.3)) % 1;
+      var x = cx + (u - 0.5) * w, y = cy + (v - 0.5) * h, tall = 2.5 + 8.5 * growth * (0.55 + v * 0.7);
+      ctx.strokeStyle = i % 3 ? '#4d8f2f' : '#67b83e'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 1.6, y - tall * 0.55, x - 2.6, y - tall); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 1.6, y - tall * 0.55, x + 2.6, y - tall * 0.9); ctx.stroke();
+      ctx.fillStyle = '#79c94d'; ctx.beginPath(); ctx.ellipse(x, y - tall, 1.7, 1.0, -0.5, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawWeedPlots() {
+    WEED_PLOTS.forEach(function (plot) {
+      var alpha = plot.fading ? Math.max(0, 1 - plot.fade) : 1;
+      if (alpha <= 0) return;
+      ctx.save(); ctx.globalAlpha = alpha;
+      ctx.fillStyle = 'rgba(74,48,28,.55)';
+      ctx.beginPath(); ctx.ellipse(plot.x, plot.y + 18, 46, 24, 0, 0, 7); ctx.fill();
+      drawVegetation(plot.x, plot.y + 16, 82, 34, plot.growth, plot.id + 3);
+      ctx.restore();
+    });
+  }
+  function drawGardenVegetation(p) {
+    if (p.building) return;
+    var g = ensureGarden(p), c = gardenCenter(p);
+    GARDEN_BOXES.forEach(function (b, i) { drawVegetation(c.x + b.soilX, c.y + b.soilY, b.soilW * 0.88, b.soilH, g.growth, p.uid * 10 + i + 1); });
+  }
+  function drawWeedBubbles(now) {
+    // Countdowns above the plot / Garden, then the harvest bubble at 00:00.
+    WEED_PLOTS.forEach(function (plot) {
+      if (plot.fading) return;
+      drawTag(plot.x, plot.y - 66, brainMmss(WEED_PLOT_S - plot.t), 1, 0);
+    });
+    placed.forEach(function (p) {
+      if (p.id !== 'garden' || p.building) return;
+      var g = ensureGarden(p), it = itemById(p.id), h = it ? itemH(it) : p.w * 0.8;
+      drawTag(p.cx, p.floorY - h - bubbleR() * 2.6, brainMmss(GARDEN_S - g.t), 1, 0);
+    });
+    weedBubbles().forEach(function (b) {
+      var k = 1 + .06 * Math.sin(now / 200), Rr = b.r * k, lw = 3 / (spp * view.s);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(b.x, b.y, Rr, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fill();
+      ctx.lineWidth = lw; ctx.strokeStyle = '#f3cf82'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(b.x - Rr * .28, b.y + Rr * .9); ctx.lineTo(b.x, b.y + Rr * 1.32); ctx.lineTo(b.x + Rr * .28, b.y + Rr * .9); ctx.closePath(); ctx.fill();
+      if (ILEAF.complete && ILEAF.naturalWidth) { var q = Rr * 1.05; ctx.drawImage(ILEAF, b.x - q * 0.72, b.y - q / 2, q, q); }
+      ctx.font = '900 ' + (Rr * 1.05) + "px 'BM3 Sans','DejaVu Sans',sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#2fae37'; ctx.fillText('$', b.x + Rr * 0.42, b.y + Rr * 0.05);
+      ctx.restore();
+    });
+  }
+  function drawBonsaiPrune(a, p) {
+    var it = itemById('bonsai'), h = it ? itemH(it) : p.w * 0.77;
+    var bob = Math.sin((QT - (a.train ? a.train.t0 : 0)) * 7) * 0.7;
+    drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', p.cx - p.w * 0.34, p.floorY + 2 + bob, false, a.m);
+    var snip = Math.abs(Math.sin((QT - (a.train ? a.train.t0 : 0)) * 5));
+    var sx = p.cx + p.w * 0.08, sy = p.floorY - h * 0.62;
+    ctx.save(); ctx.strokeStyle = '#d7dde2'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx - 5, sy + 3); ctx.lineTo(sx + 5, sy - 2 - snip * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx - 5, sy - 3); ctx.lineTo(sx + 5, sy + 2 + snip * 2); ctx.stroke();
+    ctx.fillStyle = '#67b83e';
+    for (var i = 0; i < 4; i++) {
+      var ph = ((QT * 0.7 + i * 0.23) % 1);
+      ctx.beginPath(); ctx.ellipse(sx + 3 + Math.sin(i * 2.1) * 3, sy + ph * 13, 1.6, 0.9, ph * 3, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function startAccountant(a) {
+    a.accountant = { state: 'wait', hold: false };
+    try { if (window.cp6 && cp6.debug && cp6.debug.acceptAccountant) cp6.debug.acceptAccountant(a); } catch (e) {}
+  }
+
   // ---- the soldier's job (Chris, Nov 17) ----
   // After training he GUARDS UPSTAIRS: he walks out through the hole to
   // the surface (the same emerge path the v51 scout uses — SCOUT_HOLE_UP /
@@ -3368,8 +3634,10 @@
       else if (a.job === 'scout' && a.scout) stepScoutAnt(a, dt); // v51: the v1 tile machine (lead or solo)
       else if (a.job === 'scout' && a.follow) stepFollower(a, dt); // v51: a follower walks with the lead (cp4)
       else if (a.job === 'soldier' && a.guard) stepSoldierUp(a, dt); // v92: the soldier patrols UPSTAIRS around the full home tile (v52 was the tight arc at the hole)
-      else if (a.job === 'supply' && a.supply) stepSupplyAnt(a, dt); // v101: the supply chain ant ferries seed pieces (seed <-> storage room)
+      else if (a.job === 'runner' && a.supply) stepSupplyAnt(a, dt); // v110: the runner ferries seed pieces (seed <-> storage room)
+      else if (a.job === 'weeder') stepWeederAnt(a, dt); // v110: retry a waiting weeder when a plot/garden space opens
     }
+    stepWeedJobs(dt); // v110: plot/Garden timers + vegetation growth
     tryAssignTrades();
   }
   function releaseTradeFor(p) {
@@ -3541,7 +3809,7 @@
           if (g.stage === 'playground' && g.phase === 'wait') goToSchool(g);
         }
       });
-    } else if (id === 'globe' || id === 'microscope' || id === 'easelchalk' || id === 'easelmap' || id === 'dumbbell' || id === 'treadmill' || id === 'benchpress') {
+    } else if (id === 'globe' || id === 'microscope' || id === 'bonsai' || id === 'easelchalk' || id === 'easelmap' || id === 'dumbbell' || id === 'treadmill' || id === 'benchpress') {
       // CHECKPOINT 4 (v1): the queen has no reaction to trade school — the
       // GROWN ANTS go there. She walks to the spot, then returns home; a
       // grown ant waiting at a desk is sent to the new trade item.
@@ -3552,7 +3820,7 @@
         });
         tryAssignTrades();
       });
-    } else if (id === 'storageroom') {
+    } else if (id === 'storageroom' || id === 'garden') {
       // v101: the queen has no reaction to the storage room — the SUPPLY
       // CHAIN ants go there. She walks to the spot, then returns home.
       // (Without a case here she would stay busy forever after the build:
@@ -3640,7 +3908,8 @@
         // trainer) appears the moment the STORAGE ROOM is built. The menu
         // re-renders for those too, so the new card appears (and the v101
         // auto-open switches to its tab) the moment the build completes.
-        if (job.id === 'eggbasket' || job.id === 'fridge' || job.id === 'watercooler' || job.id === 'globe' || job.id === 'easelchalk' || job.id === 'easelmap' || job.id === 'storageroom') renderMenu();
+        if (job.id === 'eggbasket' || job.id === 'fridge' || job.id === 'watercooler' || job.id === 'globe' || job.id === 'bonsai' || job.id === 'easelchalk' || job.id === 'easelmap' || job.id === 'storageroom' || job.id === 'garden') renderMenu();
+        if (job.id === 'garden') onGardenBuilt(pp); // v110: plot weeders move in, plots fade
         // The timer starts ONLY after the item is built (cloud gone), never
         // while the cloud is still going.
         if (job.id === 'fridge' || job.id === 'watercooler') startRoomTimer(job.id);
@@ -3673,7 +3942,8 @@
     if ((id === 'fridge' || id === 'watercooler') && !remaining) clearRoomTimer(id);
     if (id === 'eggbasket' && !remaining) basketJob = null;
     if (id === 'slide' || id === 'swingset' || id === 'teetertotter' || id === 'spinningcircle' || id === 'desk') releaseKidsFor(p); // CHECKPOINT 3: free any kid riding it / at school there
-    if (id === 'globe' || id === 'microscope' || id === 'easelchalk' || id === 'easelmap' || id === 'dumbbell' || id === 'treadmill' || id === 'benchpress') releaseTradeFor(p); // CHECKPOINT 4: free any ant walking to train / training there
+    if (itemById(id) && itemById(id).trade) releaseTradeFor(p); // free any ant walking to train / training there
+    if (id === 'garden') releaseGardenWorkers(p); // v110: weeders move to another Garden / auto-plot
     // v100: removing an item does NOT reset the brain timer — it pauses
     // while she is off the bed and resumes when she settles back on it.
     if (id === 'leafbed') {
@@ -4226,6 +4496,11 @@
     var it = itemById(carryId);
     if (!it) return false;
     var h = itemH(it);
+    if (isRoomItem(carryId)) { // v110: a room fills one available hexagon exactly (Garden may replace a weeder plot)
+      var cy = ghost.floorY - h / 2, cell = null;
+      for (var i = 0; i < HEX_GRID.length; i++) if (Math.hypot(HEX_GRID[i].x - ghost.cx, HEX_GRID[i].y - cy) < 1) cell = HEX_GRID[i];
+      return !!cell && !!clearedCells[cell.k] && !hexOccupied(cell, carryId) && !overlapsPlaced(ghost.cx, ghost.floorY, it.w, h);
+    }
     // CHECKPOINT 4: the ghost must touch a CLEARED hexagon — the entrance,
     // or any hexagon the miner has cleared (more cleared hexagons = more room).
     return rectTouchesClearedHex(ghost.cx, ghost.floorY, it.w, h) && !overlapsPlaced(ghost.cx, ghost.floorY, it.w, h);
@@ -4256,11 +4531,11 @@
     }
     return best;
   }
-  function nearestAvailableCell(x, y) { // v108 (Chris, Dec 9): the nearest CLEARED hexagon with nothing built on it — a room builds into a GREEN (available) hexagon only, so the snap skips occupied ones
+  function nearestAvailableCell(x, y, forId) { // v108 (Chris, Dec 9): the nearest CLEARED hexagon with nothing built on it — a room builds into a GREEN (available) hexagon only, so the snap skips occupied ones. v110: Garden may snap onto a weeder plot (it fades when built).
     var best = null, bd = Infinity;
     for (var i = 0; i < HEX_GRID.length; i++) {
       var cell = HEX_GRID[i];
-      if (!clearedCells[cell.k] || hexOccupied(cell)) continue;
+      if (!clearedCells[cell.k] || hexOccupied(cell, forId)) continue;
       var d = (cell.x - x) * (cell.x - x) + (cell.y - y) * (cell.y - y);
       if (d < bd) { bd = d; best = cell; }
     }
@@ -4269,13 +4544,13 @@
   function positionGhostFor(id, e) {
     if (!ghost) return;
     var w = toWorld(e);
-    if (id === 'storageroom') {
+    if (isRoomItem(id)) {
       // Snap to the nearest AVAILABLE hexagon — cleared AND empty (v108:
       // a room builds into a GREEN hexagon only, so the snap skips occupied
       // ones) — but only when the finger is near one (1.5 hex widths); far
       // away, over fog, the ghost follows the finger raw (red, invalid)
       // instead of jumping to a distant hex.
-      var cell = nearestAvailableCell(w.x, w.y);
+      var cell = nearestAvailableCell(w.x, w.y, id);
       if (cell && Math.hypot(cell.x - w.x, cell.y - w.y) <= HEXW * 1.5) {
         var it = itemById(id), h = it ? itemH(it) : 0;
         ghost.cx = cell.x;
@@ -4402,7 +4677,8 @@
     var p = placed[idx];
     cancelBuild(p.uid); // a build in progress for THIS copy stops with it
     if (p.id === 'slide' || p.id === 'swingset' || p.id === 'teetertotter' || p.id === 'spinningcircle' || p.id === 'desk') releaseKidsFor(p); // CHECKPOINT 3: picking it up frees any kid riding it / at school there
-    if (p.id === 'globe' || p.id === 'microscope' || p.id === 'easelchalk' || p.id === 'easelmap' || p.id === 'dumbbell' || p.id === 'treadmill' || p.id === 'benchpress') releaseTradeFor(p); // CHECKPOINT 4: picking it up frees any ant walking to train / training there
+    if (itemById(p.id) && itemById(p.id).trade) releaseTradeFor(p); // picking it up frees any ant walking to train / training there
+    if (p.id === 'garden') releaseGardenWorkers(p); // v110: weeders move to another Garden / plot while it is carried
     moveFrom = p; // keep the whole placed object, not just its spot (a moved basket keeps its eggs)
     placed.splice(idx, 1);
     // v100: picking up an item does NOT reset the brain timer — it pauses
@@ -4418,6 +4694,7 @@
       // not a rebuild, so it is fully revealed, never building.
       moveFrom.building = false;
       placed.push(moveFrom);
+      if (moveFrom.id === 'garden') onGardenBuilt(moveFrom); // v110: cancelled move — weeders come back
     }
     mode = 'idle'; carryId = null; ghost = null; moveFrom = null;
     setPlacingUI(); renderMenu();
@@ -4443,12 +4720,13 @@
         ctx.save();
         HEX_GRID.forEach(function (cell) {
           if (!clearedCells[cell.k]) return;
-          var occupied = (carryId === 'storageroom') && hexOccupied(cell);
+          var occupied = isRoomItem(carryId) && hexOccupied(cell, carryId);
           ctx.beginPath(); hexPath(cell.x, cell.y, HEXW); ctx.closePath();
           ctx.lineWidth = 2; ctx.strokeStyle = occupied ? 'rgba(255,70,50,.9)' : 'rgba(150,255,140,.75)'; ctx.stroke();
         });
         ctx.restore();
       }
+      drawWeedPlots(); // v110: auto-plots + growing vegetation on their hexagons
       placed.forEach(function (p) {
         // v34: a hatching basket draws v1's cracking-egg timeline, not the plain basket.
         if (p.id === 'eggbasket' && p.egg && p.egg.state === 'hatch') { drawHatchBasket(p); return; }
@@ -4458,7 +4736,7 @@
         if (p.id === 'desk' && deskOccupied(p.uid)) return;
         // CHECKPOINT 4: a trade item with an ant TRAINING at it is hidden —
         // the training loop (ant + equipment) is drawn instead (drawTrainAnt).
-        if (tradeItemTraining(p.uid)) return;
+        if (p.id !== 'bonsai' && tradeItemTraining(p.uid)) return; // v110: bonsai stays visible while pruned
         var im = IMGS[p.id];
         // The basket shows the empty basket until she lays, then two eggs.
         if (p.id === 'eggbasket' && !p.egg) im = IBASKET_EMPTY;
@@ -4477,6 +4755,7 @@
         ctx.drawImage(im, p.cx - p.w / 2, p.floorY - h, p.w, h);
         ctx.restore();
         if (p.id === 'storageroom') drawSupplyPile(p); // v101: the pile of seed balls growing in the room's centre
+        if (p.id === 'garden') drawGardenVegetation(p); // v110: vegetation growing in the four boxes
       });
       // CHECKPOINT 3: the kids — drawn after the placed items (on top, like
       // the queen), y-sorted among themselves by foot y. A rider is drawn by
@@ -4492,7 +4771,7 @@
           ctx.globalAlpha = 0.85;
           ctx.drawImage(im, ghost.cx - it.w / 2, ghost.floorY - h, it.w, h);
           ctx.globalAlpha = 1;
-          if (carryId === 'storageroom') {
+          if (isRoomItem(carryId)) {
             // v108 (Chris, Dec 9): the room preview is HEXAGON-shaped, not
             // a red square — the hexagon the room will fill, green when it
             // can go there, red when it cannot. The hex centre is the ghost
@@ -4530,7 +4809,10 @@
       // v1: the item is added with t0 = DIG_PEND (not dug yet — no cloud,
       // invisible). The queen walks to the spot first; the cloud starts only
       // when she arrives; the timer starts only after the item is built.
-      placed.push({ uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost, uses: 0, pieces: 0 }); // v39: no `used` flag — a park piece / desk is occupied while a kid is on it (slotTaken / toSchool) and FREED when he leaves; a waiting kid takes a freed one (Chris's capacity rule). The v32 "used forever" rule is gone. v97: uses = times this ITEM INSTANCE has been used (the escalation and first-use showcase are per instance, not per type — a newly-built item starts fresh at the base time). v101: pieces = seed pieces stored (storage room only, 0-100; 0 for every other item, never read).
+      var newPlaced = { uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost, uses: moved ? (moved.uses || 0) : 0, pieces: moved ? (moved.pieces || 0) : 0, garden: moved ? moved.garden : null };
+      placed.push(newPlaced);
+      if (it.id === 'garden') ensureGarden(newPlaced);
+      else if (!moved) fadePlotsTouchedBy(newPlaced); // v110: building on a weeder plot fades it and moves the weeder // v39: no `used` flag — a park piece / desk is occupied while a kid is on it (slotTaken / toSchool) and FREED when he leaves; a waiting kid takes a freed one (Chris's capacity rule). The v32 "used forever" rule is gone. v97: uses = times this ITEM INSTANCE has been used (the escalation and first-use showcase are per instance, not per type — a newly-built item starts fresh at the base time). v101: pieces = seed pieces stored (storage room only, 0-100; 0 for every other item, never read).
       queenFree = true; // the QN system takes over from here; checkpoint 1 is done
       // v100: placing an item does NOT reset the brain timer — it pauses
       // while she walks to build and resumes when she settles back on the bed.
@@ -4590,7 +4872,7 @@
         grid: HEX_GRID.map(function (c) { return { k: c.k, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100 }; }),
         tradePrices: (function () { var out = {}; TRADE_ITEMS.forEach(function (it) { out[it.id] = { count: placedCount(it.id), next: nextPrice(it.id), visible: isVisible(it.id) }; }); return out; })(),
         ants: ANTS.map(function (a) { return { id: a.id, job: a.job || null, state: a.state, tradeItem: a.tradeItem || null, train: a.train ? { trade: a.train.trade, t0: +a.train.t0.toFixed(2), until: +a.train.until.toFixed(2) } : null, mine: a.mine ? a.mine.cell.k : null, mineDur: a.mine ? (a.mine.dur != null ? a.mine.dur : null) : null, hidden: !!a.hidden, guard: a.guard ? { x: +a.guard.x.toFixed(1), y: +a.guard.y.toFixed(1), alpha: +a.guard.alpha.toFixed(2), rev: !!a.guard.rev, wait: +(a.guard.wait || 0).toFixed(2), path: a.guard.path.length } : null, supply: a.supply ? { seedId: a.supply.seedId, state: a.supply.state, carrying: !!a.supply.carrying, x: +a.supply.x.toFixed(1), y: +a.supply.y.toFixed(1) } : null, scout: a.scout ? { role: a.scout.role, state: a.scout.state, tile: a.scout.tile ? a.scout.tile.join(',') : null, x: +a.scout.x.toFixed(1), y: +a.scout.y.toFixed(1), carry: !!a.scout.carry } : (a.follow ? { role: 'follower', state: a.follow.state, tile: null, x: +a.follow.x.toFixed(1), y: +a.follow.x.toFixed(1), carry: false } : null) }; }),
-        minerSpeed: MINER_SPEED, trainS: TRAIN_S, trainCount: { miner: TRAIN_COUNT.miner, scout: TRAIN_COUNT.scout, soldier: TRAIN_COUNT.soldier, supply: TRAIN_COUNT.supply }, rideCount: Object.assign({}, RIDE_COUNT), studyCount: STUDY_COUNT.desk, mineDiscoverS: MINE_DISCOVER_S, firstMineS: FIRST_MINE_S, minedCount: minedCount, guardSpeed: GUARD_SPEED, guardTile: scoutTileRect(0, 0), guardMargin: GUARD_TILE_MARGIN,
+        minerSpeed: MINER_SPEED, trainS: TRAIN_S, trainCount: { miner: TRAIN_COUNT.miner, scout: TRAIN_COUNT.scout, soldier: TRAIN_COUNT.soldier, weeder: TRAIN_COUNT.weeder, accountant: TRAIN_COUNT.accountant, runner: TRAIN_COUNT.runner }, rideCount: Object.assign({}, RIDE_COUNT), studyCount: STUDY_COUNT.desk, mineDiscoverS: MINE_DISCOVER_S, firstMineS: FIRST_MINE_S, minedCount: minedCount, guardSpeed: GUARD_SPEED, guardTile: scoutTileRect(0, 0), guardMargin: GUARD_TILE_MARGIN,
         walkF: WALK_F, queenWalkBodyW: QUEEN_WALK_BODY_W, queenWalkBodyH: QUEEN_WALK_BODY_H, minerPwS: MINER_PW_S, minerBodyW: MINER_BODY_W_PX, minerBodyH: MINER_BODY_H_PX, minerFeetRow: MINER_FEET_ROW
       };
     },
@@ -4600,7 +4882,7 @@
         seedPieces: SEED_PIECES, roomCapacity: ROOM_CAPACITY,
         seeds: SUPPLY_SEEDS.map(function (s) { return { id: s.id, kind: s.kind, x: +s.x.toFixed(1), y: +s.y.toFixed(1), piecesLeft: s.piecesLeft, antId: s.antId }; }),
         rooms: placed.filter(function (p) { return p.id === 'storageroom'; }).map(function (p) { return { uid: p.uid, cx: p.cx, floorY: p.floorY, building: !!p.building, pieces: p.pieces || 0 }; }),
-        ants: ANTS.filter(function (a) { return a.job === 'supply'; }).map(function (a) { return { id: a.id, state: a.state, hidden: !!a.hidden, supply: a.supply ? { seedId: a.supply.seedId, state: a.supply.state, carrying: !!a.supply.carrying } : null }; })
+        ants: ANTS.filter(function (a) { return a.job === 'runner'; }).map(function (a) { return { id: a.id, state: a.state, hidden: !!a.hidden, supply: a.supply ? { seedId: a.supply.seedId, state: a.supply.state, carrying: !!a.supply.carrying } : null }; })
       };
     },
     get menu101() { // v101: the reorganized build menu (read-only, for the harness)
@@ -4610,6 +4892,15 @@
         autoShow: lastAutoShowId, // v102: the fresh item the menu last auto-opened for (null if none yet). v104: on the soother tab the auto-open does NOT scroll (the desk is found by scrolling right, guided by the arrow); other tabs still scroll the new item into view.
         clue: nextClue(),
         descs: ALL_ITEMS.map(function (it) { return { id: it.id, desc: it.desc || null }; })
+      };
+    },
+    get weed110() { // v110: weeder/Garden state (read-only, for the harness)
+      return {
+        plotS: WEED_PLOT_S, gardenS: GARDEN_S, gardenMax: GARDEN_MAX,
+        plotReward: Object.assign({}, WEED_PLOT_REWARD), gardenRewardPerAnt: Object.assign({}, GARDEN_REWARD_PER_ANT),
+        plots: WEED_PLOTS.map(function (p) { return { id: p.id, antId: p.antId, cellK: p.cellK, x: p.x, y: p.y, t: p.t, ready: p.ready, growth: p.growth, fading: p.fading }; }),
+        gardens: placed.filter(function (p) { return p.id === 'garden'; }).map(function (p) { var g = ensureGarden(p); return { uid: p.uid, cx: p.cx, floorY: p.floorY, building: !!p.building, t: g.t, ready: g.ready, growth: g.growth, workers: gardenWorkers(p.uid).length, working: gardenWorking(p.uid), reward: gardenReward(p), boxes: GARDEN_BOXES.length }; }),
+        ants: ANTS.filter(function (a) { return a.job === 'weeder' || a.job === 'accountant' || a.job === 'runner'; }).map(function (a) { return { id: a.id, job: a.job, state: a.state, weed: a.weed ? Object.assign({}, a.weed) : null, accountant: a.accountant ? Object.assign({}, a.accountant) : null }; })
       };
     },
     get drain101() { // v101: the drain scaling (read-only, for the harness) — factor = 1 + 0.01 x colony size
@@ -4648,8 +4939,8 @@
     _nearestClearedCell: nearestClearedCell, // v107: the whole-hexagon snap target for a room drag (read-only, for the harness)
     _nearestAvailableCell: nearestAvailableCell, // v108: the room snap target — the nearest cleared hexagon with nothing built on it (a room builds into a GREEN hexagon only)
     _hexOccupied: function (k) { var c = hexCellByKey(k); return c ? hexOccupied(c) : false; }, // v108: a cleared hexagon is occupied when a placed item's box touches it (read-only, for the harness)
-    _hexAvailable: function (k) { var c = hexCellByKey(k); return !!c && !!clearedCells[k] && !hexOccupied(c); }, // v108: a cleared hexagon is available (GREEN) when nothing is built on it (read-only, for the harness)
-    _ghostShape: function () { if (!ghost || !carryId) return null; return carryId === 'storageroom' ? 'hex' : 'rect'; }, // v108: the carried ghost's shape — a room previews as a HEXAGON, other items as a rectangle (read-only, for the harness)
+    _hexAvailable: function (k, forId) { var c = hexCellByKey(k); return !!c && !!clearedCells[k] && !hexOccupied(c, forId); }, // v108: a cleared hexagon is available (GREEN) when nothing is built on it (read-only, for the harness)
+    _ghostShape: function () { if (!ghost || !carryId) return null; return isRoomItem(carryId) ? 'hex' : 'rect'; }, // v108: the carried ghost's shape — a room previews as a HEXAGON, other items as a rectangle (read-only, for the harness)
     _fitClearedHexes: fitClearedHexes, // v107: the room-drag zoom-out framing (read-only, for the harness)
     _dragGhost: function () { return ghost ? { cx: ghost.cx, floorY: ghost.floorY } : null; }, // v107: the carried ghost (read-only, for the harness)
     _pileSpec: supplyPileSpec, // v108: the seed pile's growth spec for a piece count {n, s, f} (read-only, for the harness)
@@ -4661,6 +4952,11 @@
     _startStorageIdeaGame: startStorageIdeaGame, // v106: harness scaffolding (re-runs the game for the other two spots, like cp6's startIdeaGame)
     _acceptStorageIdea: acceptStorageIdea, // v106: harness scaffolding
     _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
+    _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
+    _availablePlotCells: availablePlotCells, _gardenReward: gardenReward, _onGardenBuilt: onGardenBuilt,
+    _setWeedPlotT: function (id, t) { var p = weedPlotById(id); if (!p) return false; p.t = t; p.ready = t >= WEED_PLOT_S; p.growth = Math.min(1, 0.08 + 0.92 * t / WEED_PLOT_S); return true; },
+    _setGardenT: function (uid, t) { var p = placedByUid(uid); if (!p || p.id !== 'garden') return false; var g = ensureGarden(p); g.t = t; g.ready = t >= GARDEN_S; g.growth = Math.min(1, 0.12 + 0.88 * t / GARDEN_S); return true; },
+    _spawnGrownAnt: function () { var g = GENS[GENS.length - 1]; if (!g) { genN++; g = { id: genN, stage: 'kidschool', phase: 'done', kids: [], until: 0, growEnd: 0, bx: 0, by: 0 }; GENS.push(g); } var a = newKid(g, ENTRANCE.x, ENTRANCE.y + 20); a.m = 1; a.schooled = true; a.rode = true; return a; },
     _nextClue: nextClue,
     _showClue: showClue,
     _hideClue: hideClue,
@@ -4823,6 +5119,7 @@
     (t.sections || []).forEach(function (s) { out = out.concat(s.items); });
     return out;
   }
+  function roomsTabVisible() { return storageUnlocked || isVisible('garden') || isBuilt('garden'); } // v110: cube tab also opens for the Garden
   function tabForItem(id) { // which tab holds an item (for the v101 auto-open)
     for (var i = 0; i < TABS.length; i++) {
       var its = tabItems(TABS[i]);
@@ -4850,7 +5147,10 @@
     if (tradeWorkerCount('miner') === 0) return 'Train your grown ant at the globe to become a miner — he digs new hexagons to grow the colony.';
     if (tradeWorkerCount('scout') === 0) return 'Train a grown ant at the map easel to become a scout — he explores the surface and finds seeds.';
     if (storageUnlocked && !isBuilt('storageroom')) return 'You had an idea! Build a storage room on the cube tab to store seeds.'; // v106: the room comes from the 5-brain idea, not from the scout finding a seed
-    if (isBuilt('storageroom') && !isBuilt('easelchalk')) return 'Build the chalkboard on the hammer tab to train a supply chain ant — he carries seeds to the storage room.';
+    if (!isBuilt('bonsai')) return 'Build the bonsai tree on the hammer tab to train a weeder — he grows food, water and seed money.';
+    if (!isBuilt('garden')) return 'Build a Garden on the cube tab — up to four weeders can work its boxes.';
+    if (!isBuilt('easelchalk')) return 'Build the chalkboard on the hammer tab to train an accountant — he works in the seed money bank.';
+    if (!isBuilt('treadmill')) return 'Build the treadmill on the hammer tab to train a runner — he carries seed pieces to the storage room.';
     if (tradeWorkerCount('soldier') === 0) return 'Train a grown ant at the dumbbells to become a soldier — he patrols the mound and protects the colony.';
     return 'Your colony is growing — keep building, and watch the ants work. Tap any placed item to see what it does.';
   }
@@ -4957,7 +5257,7 @@
     if (!tray) return;
     if (activeTab === 'soother' && !parkUnlocked) activeTab = 'queen'; // the soother tab cannot be active before the first hatch
     if (activeTab === 'trade' && !tradeUnlocked) activeTab = 'queen'; // CHECKPOINT 4: the trade tab cannot be active before the first kid grows up
-    if (activeTab === 'rooms' && !storageUnlocked) activeTab = 'queen'; // v106: the cube tab cannot be active before the 5-brain idea (v101: before the scout finds a seed — SUPERSEDED)
+    if (activeTab === 'rooms' && !roomsTabVisible()) activeTab = 'queen';
     // v101 (Chris, Dec 6): when a NEW item appears in the build menu (an
     // unlock), the tab holding it OPENS automatically so the player sees
     // it. The visible set is diffed against the previous render; the first
@@ -4991,7 +5291,7 @@
       TABS.map(function (t) {
         if (t.id === 'soother' && !parkUnlocked) return ''; // the soother tab is hidden until the first hatch (no "Locked" tab)
         if (t.id === 'trade' && !tradeUnlocked) return ''; // CHECKPOINT 4: the trade tab is hidden until the first kid grows up (no "Locked" tab)
-        if (t.id === 'rooms' && !storageUnlocked) return ''; // v106: the cube tab is hidden until the 5-brain idea (no "Locked" tab)
+        if (t.id === 'rooms' && !roomsTabVisible()) return ''; // cube tab hidden until storage idea or Garden offer
         return '<button type="button" class="bl-tab' + (t.id === 'soother' ? ' bl-tab-soother' : t.id === 'trade' ? ' bl-tab-trade' : t.id === 'rooms' ? ' bl-tab-rooms' : '') + (t.id === activeTab ? ' on' : '') + '" data-tab="' + t.id + '" aria-label="' + t.id + '"><img alt="" draggable="false" src="' + t.icon + '"></button>';
       }).join('') +
       '</div>' +
@@ -5102,7 +5402,7 @@
         menuDrag.dragging = true;
         try { if (cv) cv.setPointerCapture(e.pointerId); } catch (err) {} // the drag survives renderMenu() rebuilding the tray (startSelect re-renders) — the canvas takes the drag over from here
         startSelect(menuDrag.id); // enters carrying mode, ghost at the entrance
-        if (menuDrag.id === 'storageroom') zoomOutForRoom(); // rooms show the available hexagons
+        if (isRoomItem(menuDrag.id)) zoomOutForRoom(); // rooms show the available hexagons
         positionGhostFor(menuDrag.id, e);
       });
       card.addEventListener('pointerup', function (e) { endMenuDrag(e, false); });
@@ -5254,6 +5554,8 @@
     var db = roomTimerBubble('watercooler'); if (db) list.push(db);
     var tb = basketBubbles();
     for (var i = 0; i < tb.length; i++) list.push(tb[i]);
+    var wb = weedBubbles();
+    for (var wi = 0; wi < wb.length; wi++) list.push(wb[wi]);
     var best = null, bd = 1e18;
     for (var j = 0; j < list.length; j++) {
       var b = list[j], d = Math.hypot(w.x - b.x, w.y - b.y);
@@ -5278,8 +5580,7 @@
       var p = eventCanvas(e);
       pd = { id: e.pointerId, x: p.x, y: p.y, moved: false };
       if (mode === 'carrying') {
-        var w = toWorld(e);
-        ghost.cx = w.x; ghost.floorY = w.y;
+        positionGhostFor(carryId, e); // v110: rooms snap to an available hexagon in tap-to-place too
         try { cv.setPointerCapture(e.pointerId); } catch (err) {}
       }
     });
@@ -5288,10 +5589,7 @@
       if (!pd || pd.id !== e.pointerId) return;
       var p = eventCanvas(e);
       if (Math.hypot(p.x - pd.x, p.y - pd.y) > 8) pd.moved = true;
-      if (mode === 'carrying' && pd.moved) {
-        var w = toWorld(e);
-        ghost.cx = w.x; ghost.floorY = w.y;
-      }
+      if (mode === 'carrying' && pd.moved) positionGhostFor(carryId, e);
     });
     var endPlacePtr = function (e) {
       if (menuDrag && menuDrag.dragging && e.pointerId === menuDrag.pointerId) { endMenuDrag(e, e.type === 'pointercancel'); return; } // v107: a menu-card drag ends here (the pointer was captured to the canvas at drag start) — drop or cancel, same as the card's own release
@@ -5320,6 +5618,7 @@
           if (tb.kind === 'brain') tapBrainBubble(tb);
           else if (tb.kind === 'eat' || tb.kind === 'drink') tapRoomTimerBubble(tb);
           else if (tb.kind === 'tend' || tb.kind === 'spoil' || tb.kind === 'lay') tapBasketBubble(tb);
+          else if (tb.kind === 'weedplot' || tb.kind === 'garden') tapWeedBubble(tb);
           return;
         }
         // v55 redesign (Chris, Nov 21): the queen is the ONLY ant with a
@@ -5460,27 +5759,30 @@
       if (a.job === 'miner') c.mine++;
       else if (a.job === 'scout') c.scout++;
       else if (a.job === 'soldier') c.str++;
-      else if (a.job === 'supply') c.work++; // v101: a supply chain ant counts on Weaver (see the header comment — the six slots are fixed)
-      else if (a.m > KID_SCALE && a.schooled && !a.train && !a.schoolDesk) c.work++;
+      else if (a.job === 'weeder') c.work++; // v110: Weeder counts his own ants
+      else if (a.job === 'accountant') c.atk++; // v110: Accountant counts his own ants
+      else if (a.job === 'runner') c.rally++; // v110: Runner counts his own ants
     }
     return c;
   }
   var RIDE_NAMES = { slide: 'the slide', swingset: 'the swing set', spinningcircle: 'the spinning circle', teetertotter: 'the teeter totter' };
   function antActivity(a) { // one plain line for the roster: what this ant is doing
     if (!a) return '';
-    if (a.train) return a.train.trade === 'miner' ? 'Training to mine' : a.train.trade === 'scout' ? 'Training to scout' : a.train.trade === 'supply' ? 'Training for the supply chain' : 'Training to be a soldier'; // v101: the chalkboard trainee is not a soldier
+    if (a.train) return a.train.trade === 'miner' ? 'Training to mine' : a.train.trade === 'scout' ? 'Training to scout' : a.train.trade === 'weeder' ? 'Pruning the bonsai tree' : a.train.trade === 'accountant' ? 'Training to keep the books' : a.train.trade === 'runner' ? 'Running on the treadmill' : 'Training to be a soldier';
     if (a.job === 'miner') return a.mine ? 'Mining' : 'Going to mine';
     if (a.job === 'scout') return a.scout ? (a.scout.carry ? 'Carrying a giant seed home' : 'Scouting') : 'Going to scout';
     if (a.job === 'soldier') return a.guard ? 'Patrolling upstairs' : 'Going to guard';
-    if (a.job === 'supply') { // v101: the supply chain ant's round trip, in plain words
+    if (a.job === 'weeder') return a.weed && a.weed.gardenUid ? 'Working in the garden' : a.weed && a.weed.plotId ? 'Raking his garden plot' : 'Waiting for a garden plot';
+    if (a.job === 'accountant') return a.bank && a.bank.state === 'in' ? 'Working in the seed money bank' : a.bank ? 'Going to the seed money bank' : 'Waiting for the seed money bank';
+    if (a.job === 'runner') { // the runner's round trip, in plain words
       var S = a.supply;
-      if (!S) return 'Going to supply';
+      if (!S) return 'Going to run seeds';
       if (S.state === 'wait') return 'Waiting for a seed to be found';
       if (S.state === 'waitRoom') return 'Waiting for a new storage room';
       if (S.state === 'toSeed' || S.state === 'load') return 'Going to the seed';
       if (S.state === 'toHoleUp' || S.state === 'down') return 'Carrying a seed piece home';
       if (S.state === 'toRoom' || S.state === 'unload') return 'Storing seed pieces';
-      return 'Working the supply chain';
+      return 'Running the supply chain';
     }
     if (a.state === 'grow') return 'Growing up';
     if (a.state === 'ride') return 'Playing on ' + (RIDE_NAMES[(a.slot && a.slot.piece)] || 'a park piece');
@@ -5647,9 +5949,9 @@
       slots: [[10, 352], [138, 346], [266, 352], [10, 460], [138, 454], [266, 460]], // v62: up 18u — the brain meter below must clear the cards (Chris, Nov 22)
       stats: [
         { key: 'str', label: 'Soldier', art: 'strength', strip: '#8f5c25' },
-        { key: 'work', label: 'Weaver', art: 'work', strip: '#467d39' },
-        { key: 'atk', label: 'Architect', art: 'hammer', strip: '#b9342b' },
-        { key: 'rally', label: 'Rancher', art: 'rally', strip: 'linear-gradient(90deg,#c99a3c,#edbe62 50%,#c99a3c)' },
+        { key: 'work', label: 'Weeder', art: 'work', strip: '#467d39' },
+        { key: 'atk', label: 'Accountant', art: 'hammer', strip: '#b9342b' },
+        { key: 'rally', label: 'Runner', art: 'rally', strip: 'linear-gradient(90deg,#c99a3c,#edbe62 50%,#c99a3c)' },
         { key: 'mine', label: 'Minor', art: 'mine', strip: '#30609e' },
         { key: 'scout', label: 'Scout', art: 'scout', strip: '#60489e' },
       ],
@@ -5793,8 +6095,9 @@
     var q = BrainMenu3.current === QUEEN_ANT;
     ideaMeter.hidden = !q;
     if (!q) return;
-    ideaMeter.querySelector('b').style.width = (100 * BR.brains / BRAIN_CAP).toFixed(1) + '%';
-    var em = ideaMeter.querySelector('em'), t = BR.brains + ' / ' + BRAIN_CAP;
+    var goal = BR.brains < 5 ? 5 : (BR.brains < 10 ? 10 : 0); // v110: milestones only, no cap
+    ideaMeter.querySelector('b').style.width = (goal ? (100 * BR.brains / goal) : 100).toFixed(1) + '%';
+    var em = ideaMeter.querySelector('em'), t = goal ? (BR.brains + ' / ' + goal) : String(BR.brains);
     if (em.textContent !== t) em.textContent = t;
   }
   BrainMenu3.on(function (t) {
