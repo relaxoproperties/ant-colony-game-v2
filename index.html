@@ -59,7 +59,7 @@ const BC=(()=>{const q=new URLSearchParams(location.search),IMG={w:7198,h:4043,H
  const toW=(ix,iy)=>({x:RECT.x+ix*K,y:RECT.y+iy*K});
  const QK=q.get('qunder')==='1'?1:1.25;   // Chris Nov 11 4:00 AM: queen 1.25x underground vs outside; ?qunder=1 = the locked 1x
  return {IMG,K,SPIRAL,HOLE,SPIRAL_W,RECT,toW,QK,GRID:q.get('grid')==='1',HOLE_W:toW(HOLE.x,HOLE.y),STAND_DY:92,EMERGE_SECONDS:1.1}})();
-const DIG_SECONDS=10;let floorFrom=null,emergeT0=0,emerged=false,pan=0,floorPanStart=0,floorLookYStart=0,floorDipWorld=0,lastDownDipWorld=0,floorT=0,floorLast=0,panLast=0,viewW=0,viewH=0; // v119/v120 (Chris Dec 12): floor-change camera — stall-capped transition clock (floorT/floorLast), resize-stable view (viewW/viewH); pan is pinned 0 in v120 (no tray lift: the dip is the resting framing)
+const DIG_SECONDS=10;let emergeT0=0,emerged=false,pan=0,floorLookYStart=0,floorDipWorld=0,floorT=0,floorLast=0,viewW=0,viewH=0; // v121 (Chris Dec 12): floor change is a PURE RELATIVE PAN — from wherever the player is, pan down/up 114 phone px and stop; nothing readjusts (no centring, no destination framing, no zoom change). Stall-capped transition clock (floorT/floorLast) and resize-stable view (viewW/viewH) kept from v119; pan pinned 0 since v120 (no tray lift).
 // Close-up mound-plain.webp lined up on the last bird-video frame (the far/out view).
 const FAR={ox:145.8,oy:293.8,s:0.62};
 const WORLD={w:5625,h:10000},START_SPP=720/168,MAP_RECT={x:2728,y:4850.2,w:168,h:1280/START_SPP};
@@ -156,16 +156,21 @@ function begin(next){
   if(next!=='intro'){video.classList.add('hidden');hideVideoLayer();}
   if(next==='landing')olog('landing start');if(next==='awaitClaim')olog('landing end');if(next!=='intro'&&next!=='landing')loadBasement()   // HOTFIX-FLYIN (1)
   if(next==='descending'||next==='ascending'){
-    // v120: pan is pinned 0 (no tray lift), so floorPanStart is 0 in play;
-    // the captured value only decays through the reveal for continuity if
-    // some other path ever left it non-zero — it never moves after arrival.
-    floorPanStart=pan;floorT=0;floorLast=started;
+    // v121 (Chris Dec 12): PURE RELATIVE PAN. Wherever the player is on
+    // the screen, going downstairs the camera just pans downwards 114
+    // phone px (0.75 inch) and stops; going upstairs it just pans up
+    // the same 114 px and stops. It readjusts NOTHING else: zoom and
+    // lookX are untouched, no centring on the queen, no destination
+    // framing, no bounds clamp, no correction after arrival. That is
+    // the illusion of levelled floors one over another. (Removed: the
+    // old downEnd() destination framing + cameraBounds clamp of the
+    // descent target, the spp interpolation toward it, and the ascent
+    // reusing the last descent's world-unit dip — at a changed zoom
+    // that made the up-pan a different screen distance and drifted
+    // the resting view cycle over cycle.)
+    floorT=0;floorLast=started;
     floorLookYStart=lookY;
-    // 0.75 phone inches, computed from the live camera; never recenter or clamp mid-reveal.
-    floorDipWorld=next==='descending'?114/(spp*view.s):(lastDownDipWorld||114/(spp*view.s));
-    // BC: the drop ends centred on the spiral hex at START_SPP (a straight move down from the locked start view).
-    floorFrom={spp,lookX};if(next==='descending'){const E=downEnd();floorFrom.toSpp=E.spp;floorDipWorld=E.lookY-lookY;lastDownDipWorld=floorDipWorld}
-    if(next==='descending')lastDownDipWorld=floorDipWorld;
+    floorDipWorld=114/(spp*view.s);
     pan=0;queenTarget.style.display='none';menu.classList.remove('open');if(next==='descending'&&!emerged)emergeT0=0;
     pointers.clear();gesture=null;tapCandidate=null;
   }
@@ -192,7 +197,10 @@ const vWatch=setInterval(()=>{if(videoDone||state!=='intro')return clearInterval
 // the same opening, without adding text, a tutorial, or an alternate route.
 video.play().catch(()=>videoEnd('play-rejected'));video.addEventListener('pointerdown',()=>video.play().catch(()=>{}));
 function cameraBounds(){   // BASE: no camera lock underground — the player pans/zooms freely like upstairs.
- spp=clamp(spp,MIN_SPP,MAX_SPP);lookX=clamp(lookX,360/spp,WORLD.w-360/spp);lookY=clamp(lookY,640/spp,WORLD.h-640/spp)}
+ // v121: the vertical bound allows one floor-pan (114 phone px) beyond
+ // the world edge, so a floor change that lands past the bound is not
+ // snapped back by the first touch/zoom after arrival (a pan-back).
+ spp=clamp(spp,MIN_SPP,MAX_SPP);lookX=clamp(lookX,360/spp,WORLD.w-360/spp);const dip=114/(spp*(view.s||1));lookY=clamp(lookY,640/spp-dip,WORLD.h-640/spp+dip)}
 function worldToCanvas(x,y){return {x:360+(x-lookX)*spp,y:640+(y-lookY)*spp}}
 function canvasToWorld(x,y){return {x:lookX+(x-360)/spp,y:lookY+(y-640)/spp}}
 function applyWorld(){ctx.translate(360,640);ctx.scale(spp,spp);ctx.translate(-lookX,-lookY)}
@@ -324,8 +332,8 @@ function drawSurface(current,t,now){
  if(window.BASE_QUEEN)BASE_QUEEN.step(now);
  if(current==='entered'&&window.BASE_QUEEN&&BASE_QUEEN.free){ctx.save();applyWorld();BASE_QUEEN.drawUp(now);ctx.restore()}
 }
-function drawUnderground(current,t,now,roomPan=null){
-ctx.fillStyle='#000';ctx.fillRect(-8000,-8000,20000,20000);if(roomPan===null){pan=0;roomPan=0;if(current==='menu')positionTarget()}ctx.save();ctx.translate(0,-roomPan);applyWorld(); // v120: no tray lift — menu state never offsets the scene; the dip framing is final
+function drawUnderground(current,t,now){
+ctx.fillStyle='#000';ctx.fillRect(-8000,-8000,20000,20000);pan=0;if(current==='menu')positionTarget();ctx.save();applyWorld(); // v121: no tray lift, no scene offset — menu state never moves the scene; the floor pan stops and stays
 // BASE: the underground is built in LAYERS (v37, Chris Nov 16). The dirt
 // layer is underground-map-hd.jpg (uniform light dirt, no fog). The brown
 // fog is a separate clearable layer on top (BASE_FOG, in base-layer.js),
@@ -344,9 +352,6 @@ const e=emergeT0?clamp((now-emergeT0)/1000/BC.EMERGE_SECONDS):0,k=ease(e),H=BC.H
 const breathe=e>=1?Math.sin(now/650):0;
 if(window.BASE_QUEEN&&BASE_QUEEN.free&&e>=1)BASE_QUEEN.draw(now);else{queen.x=H.x+(APPEAR.x-H.x)*k;queen.y=H.y+(APPEAR.y-H.y)*k;if(emergeT0)sprite(art.landing,125,12,queen.x,queen.y+breathe*QUEEN_DOWN_BOB*BC.QK,QUEEN_UNDER_W,clamp(e/.35))}ctx.restore()
 }
-// BV3 (Tester I4): where the drop ends. Phone: unchanged (spiral hex centre at START_SPP). When the visible screen band is too
-// short (wide desktop crop), zoom out just enough and centre so the spiral hex AND the standing queen are both fully on screen.
-function downEnd(){const dip=114/(spp*view.s),o={spp:spp,lookX:lookX,lookY:lookY+dip};const S={spp:spp,lookX:lookX,lookY:lookY};spp=o.spp;lookX=o.lookX;lookY=o.lookY;try{cameraBounds()}finally{Object.assign(o,{spp:spp,lookX:lookX,lookY:lookY});spp=S.spp;lookX=S.lookX;lookY=S.lookY}return o}   // BASE: from the other game — floor changes keep the zoom and the place: a straight 0.75-inch move down, no zoom back to the spiral.
 // v119 (Chris Dec 12, floor-change jump): the reveal used to run on the
 // raw wall clock, so one stalled frame near the end (big basement/surface
 // images, menu render on arrival) advanced the ease by the whole stall —
@@ -356,11 +361,11 @@ function downEnd(){const dip=114/(spp*view.s),o={spp:spp,lookX:lookX,lookY:lookY
 // the pan takes a little longer but every rendered step stays small
 // (<= ~4 phone px), monotonic, and lands exactly on the destination.
 function floorRevealProgress(now=performance.now()){if(floorLast)floorT+=clamp(now-floorLast,0,1000/30);floorLast=now;return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))}
-function drawRevealingFloor(reveal,now,roomPan=0){
+function drawRevealingFloor(reveal,now){
   if(reveal<=0){drawSurface('entered',0,now);return}
   // One registered world: the basement is already underneath, never entering from an edge.
-  ctx.save();ctx.translate(0,-roomPan);
-  drawUnderground('underground',0,now,0);
+  ctx.save();
+  drawUnderground('underground',0,now);
   // BC: the surface (map, wide grass, dug mound) fades away in place over the chamber.
   ctx.save();applyWorld();ctx.globalAlpha=1-reveal;ctx.drawImage(art.map,0,0,WORLD.w,WORLD.h);ctx.restore();
   ctx.save();applyCam();ctx.globalAlpha=1-reveal;ctx.drawImage(art.wide,0,0,720,1280);
@@ -384,9 +389,10 @@ function render(now){
   if(['underground','menu'].includes(current))drawUnderground(current,t,now);
   if(current==='descending'||current==='ascending'){
     const p=floorRevealProgress(now),down=current==='descending',reveal=down?p:1-p;
+    // v121: the ONLY camera write during a floor change — lookY pans
+    // relative to where the player was; spp and lookX never touched.
     lookY=floorLookYStart+(down?1:-1)*floorDipWorld*p;
-    if(down&&floorFrom){spp=floorFrom.spp+((floorFrom.toSpp||START_SPP)-floorFrom.spp)*p}
-    drawRevealingFloor(reveal,now,floorPanStart*(1-p));
+    drawRevealingFloor(reveal,now);
     if(floorT>=FLOOR_REVEAL_SECONDS*1000)begin(down?'underground':'entered');
   }
 }
@@ -419,9 +425,9 @@ queenTarget.addEventListener('click',()=>{if(window.BV&&BV.placing)return;if(sta
 goDown.addEventListener('click',e=>{e.preventDefault();if(state==='entered'&&basementReady&&!goDown.disabled)begin('descending')});
 goUp.addEventListener('click',e=>{e.preventDefault();if((state==='underground'||state==='menu')&&!goUp.disabled)begin('ascending')});
 // Read-only diagnostics for verification; no visible debug UI and no autoplay shortcuts.
-window.openingDemo={get openLog(){return OPEN_LOG.slice()},get land(){return {f0:LAND.f0,n:LAND.n,seen:LAND.seen.size,lag:landLag,trace:LAND.trace}},traceLanding(){LAND.trace=[]},get basementReady(){return basementReady},get stage(){return state},get videoWhy(){return videoWhy},downEnd:()=>downEnd(),get queen(){return {...queen}},get tile(){return TILE},get spp(){return spp},get lookX(){return lookX},get lookY(){return lookY},HEX,CEILING_HEX,FLOOR_HEX,HORIZON_Y,BUILT_CEILINGS,horizonPath,CHAMBER,ROOM_COMPOSE,COMPOSE_X,APPEAR,QUEEN_DOWN_W,QUEEN_DOWN_BOB,VIDEO_FADE_SECONDS,LANDING_FPS,LANDING_SECONDS,FLOOR_REVEAL_SECONDS,get revealProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get panProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get floorT(){return floorT},get dip(){return {startLookY:floorLookYStart,world:floorDipWorld,phonePx:floorDipWorld*spp*view.s,lastDownWorld:lastDownDipWorld}},get menuPan(){return pan},BC,APPEAR,QUEEN_UNDER_W,get view(){return {...view}},get hexCss(){return HEX.w*spp*view.s},get spiralCss(){const c=worldToCanvas(BC.SPIRAL_W.x,BC.SPIRAL_W.y);return {x:view.x+c.x*view.s,y:view.y+(c.y-pan)*view.s}},get queenDrawn(){return {...queen,w:QUEEN_UNDER_W,emerge:emergeT0?clamp((performance.now()-emergeT0)/1000/BC.EMERGE_SECONDS):0}},INITIAL,MAP_RECT,MIN_SPP,MAX_SPP,worldToCanvas,plainToCanvas,setView(v){spp=v.spp??spp;lookX=v.lookX??lookX;lookY=v.lookY??lookY;cameraBounds();positionTarget()},jump(next){begin(next)},seek(seconds){started=performance.now()-seconds*1000;floorT=seconds*1000;floorLast=performance.now()}};
+window.openingDemo={get openLog(){return OPEN_LOG.slice()},get land(){return {f0:LAND.f0,n:LAND.n,seen:LAND.seen.size,lag:landLag,trace:LAND.trace}},traceLanding(){LAND.trace=[]},get basementReady(){return basementReady},get stage(){return state},get videoWhy(){return videoWhy},get queen(){return {...queen}},get tile(){return TILE},get spp(){return spp},get lookX(){return lookX},get lookY(){return lookY},HEX,CEILING_HEX,FLOOR_HEX,HORIZON_Y,BUILT_CEILINGS,horizonPath,CHAMBER,ROOM_COMPOSE,COMPOSE_X,APPEAR,QUEEN_DOWN_W,QUEEN_DOWN_BOB,VIDEO_FADE_SECONDS,LANDING_FPS,LANDING_SECONDS,FLOOR_REVEAL_SECONDS,get revealProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get panProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get floorT(){return floorT},get dip(){return {startLookY:floorLookYStart,world:floorDipWorld,phonePx:floorDipWorld*spp*view.s}},get menuPan(){return pan},BC,APPEAR,QUEEN_UNDER_W,get view(){return {...view}},get hexCss(){return HEX.w*spp*view.s},get spiralCss(){const c=worldToCanvas(BC.SPIRAL_W.x,BC.SPIRAL_W.y);return {x:view.x+c.x*view.s,y:view.y+(c.y-pan)*view.s}},get queenDrawn(){return {...queen,w:QUEEN_UNDER_W,emerge:emergeT0?clamp((performance.now()-emergeT0)/1000/BC.EMERGE_SECONDS):0}},INITIAL,MAP_RECT,MIN_SPP,MAX_SPP,worldToCanvas,plainToCanvas,setView(v){spp=v.spp??spp;lookX=v.lookX??lookX;lookY=v.lookY??lookY;cameraBounds();positionTarget()},jump(next){begin(next)},seek(seconds){started=performance.now()-seconds*1000;floorT=seconds*1000;floorLast=performance.now()}};
 </script>
-<script src="base-layer.js?v=120"></script>
+<script src="base-layer.js?v=121"></script>
 <script src="cp5/cp5-data.js?v=75"></script>
 <script src="cp5/cp5.js?v=75"></script>
 <script src="cp6/cp6.js?v=95"></script>
