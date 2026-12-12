@@ -59,7 +59,7 @@ const BC=(()=>{const q=new URLSearchParams(location.search),IMG={w:7198,h:4043,H
  const toW=(ix,iy)=>({x:RECT.x+ix*K,y:RECT.y+iy*K});
  const QK=q.get('qunder')==='1'?1:1.25;   // Chris Nov 11 4:00 AM: queen 1.25x underground vs outside; ?qunder=1 = the locked 1x
  return {IMG,K,SPIRAL,HOLE,SPIRAL_W,RECT,toW,QK,GRID:q.get('grid')==='1',HOLE_W:toW(HOLE.x,HOLE.y),STAND_DY:92,EMERGE_SECONDS:1.1}})();
-const DIG_SECONDS=10;let floorFrom=null,emergeT0=0,emerged=false,pan=0,floorPanStart=0,floorLookYStart=0,floorDipWorld=0,lastDownDipWorld=0,floorT=0,floorLast=0,panLast=0,viewW=0,viewH=0; // v119 (Chris Dec 12): floor-change jump fix — stall-capped transition clock (floorT/floorLast), smooth tray-lift pan (panLast), resize-stable view (viewW/viewH)
+const DIG_SECONDS=10;let floorFrom=null,emergeT0=0,emerged=false,pan=0,floorPanStart=0,floorLookYStart=0,floorDipWorld=0,lastDownDipWorld=0,floorT=0,floorLast=0,panLast=0,viewW=0,viewH=0; // v119/v120 (Chris Dec 12): floor-change camera — stall-capped transition clock (floorT/floorLast), resize-stable view (viewW/viewH); pan is pinned 0 in v120 (no tray lift: the dip is the resting framing)
 // Close-up mound-plain.webp lined up on the last bird-video frame (the far/out view).
 const FAR={ox:145.8,oy:293.8,s:0.62};
 const WORLD={w:5625,h:10000},START_SPP=720/168,MAP_RECT={x:2728,y:4850.2,w:168,h:1280/START_SPP};
@@ -156,8 +156,9 @@ function begin(next){
   if(next!=='intro'){video.classList.add('hidden');hideVideoLayer();}
   if(next==='landing')olog('landing start');if(next==='awaitClaim')olog('landing end');if(next!=='intro'&&next!=='landing')loadBasement()   // HOTFIX-FLYIN (1)
   if(next==='descending'||next==='ascending'){
-    // v119: capture the CURRENT tray-lift pan in both directions and decay it
-    // through the reveal (was ascending-only; descending forced roomPan 0).
+    // v120: pan is pinned 0 (no tray lift), so floorPanStart is 0 in play;
+    // the captured value only decays through the reveal for continuity if
+    // some other path ever left it non-zero — it never moves after arrival.
     floorPanStart=pan;floorT=0;floorLast=started;
     floorLookYStart=lookY;
     // 0.75 phone inches, computed from the live camera; never recenter or clamp mid-reveal.
@@ -168,8 +169,8 @@ function begin(next){
     pan=0;queenTarget.style.display='none';menu.classList.remove('open');if(next==='descending'&&!emerged)emergeT0=0;
     pointers.clear();gesture=null;tapCandidate=null;
   }
-  if(next==='underground'){if(!emergeT0)emergeT0=performance.now();emerged=true;/* v119: no pan=0 snap — the tray-lift pan eases from its current value (0 after a descent) to its target */if(!(window.BV&&BV.started)&&!(window.BASE_QUEEN&&BASE_QUEEN.free)){queen.x=APPEAR.x;queen.y=APPEAR.y}queenTarget.style.width='72px';queenTarget.style.height='72px';queenTarget.style.display='block';positionTarget();queenTarget.click();if(window.__bmNoteAutoOpen)window.__bmNoteAutoOpen();setTimeout(warmUpstairs,1500)}   // BASE: the build menu opens by itself when she gets downstairs, and stays on. v40 fix 1: upstairs loaded the moment she arrives (full-size warm, after the 1.1 s emergence) — the UP tap goes up instantly. v57: __bmNoteAutoOpen tells the base layer this open was the ARRIVAL auto-open (not the player), so closing the brain menu does not restore it uninvited.
-  if(next==='entered'){/* v119: no pan=0 snap — visual pan already decayed to 0 through the ascent */queenTarget.style.display='none';menu.classList.remove('open')}
+  if(next==='underground'){if(!emergeT0)emergeT0=performance.now();emerged=true;/* v120: pan stays 0 on arrival — the menu auto-opens but must NOT lift/pan the scene again; the dip framing is where it stops */if(!(window.BV&&BV.started)&&!(window.BASE_QUEEN&&BASE_QUEEN.free)){queen.x=APPEAR.x;queen.y=APPEAR.y}queenTarget.style.width='72px';queenTarget.style.height='72px';queenTarget.style.display='block';positionTarget();queenTarget.click();if(window.__bmNoteAutoOpen)window.__bmNoteAutoOpen();setTimeout(warmUpstairs,1500)}   // BASE: the build menu opens by itself when she gets downstairs, and stays on. v40 fix 1: upstairs loaded the moment she arrives (full-size warm, after the 1.1 s emergence) — the UP tap goes up instantly. v57: __bmNoteAutoOpen tells the base layer this open was the ARRIVAL auto-open (not the player), so closing the brain menu does not restore it uninvited.
+  if(next==='entered'){/* v120: pan stays 0 upstairs too — the ascent pan stops at the upstairs framing, no return leg */queenTarget.style.display='none';menu.classList.remove('open')}
   syncFloors();
 }
 // BV3 (Tester I7): stall fallback. If the bird film stops advancing for ~3 s (or errors / is aborted / play() is refused),
@@ -254,8 +255,14 @@ function resize(){const r=game.getBoundingClientRect(),d=Math.min(devicePixelRat
   if(!viewW||Math.abs(r.width-viewW)>1){view.s=Math.max(r.width/720,r.height/1280);view.x=(r.width-720*view.s)/2;view.y=(r.height-1280*view.s)/2}
   viewW=r.width;viewH=r.height;view.d=d;if(typeof olog==='function')olog('canvas '+canvas.width+'x'+canvas.height+' (css '+Math.round(r.width)+'x'+Math.round(r.height)+', dpr '+devicePixelRatio+' capped '+d+')');positionTarget()}
 function positionTarget(){if(onSurface()){const p=plainToCanvas(queen.x,queen.y);queenTarget.style.left=(view.x+p.x*view.s)+'px';queenTarget.style.top=(view.y+p.y*view.s)+'px'}else{const p=worldToCanvas(queen.x,queen.y),s=QUEEN_UNDER_W*spp;queenTarget.style.left=(view.x+p.x*view.s)+'px';queenTarget.style.top=(view.y+(p.y-pan)*view.s)+'px';queenTarget.style.width=(72/70*s*view.s)+'px';queenTarget.style.height=(72/70*s*view.s)+'px'}}
-// When the tray opens, lift the room so the standing queen stays visible above it.
-function panTarget(){const gh=game.getBoundingClientRect().height,top=gh-menu.offsetHeight,want=(top-28-view.y)/view.s;const p=worldToCanvas(queen.x,queen.y);return Math.max(0,p.y-want)}
+// v120 (Chris Dec 12): NO tray lift. The old panTarget()/stepPan() lift
+// moved the whole scene up again after the floor-change dip stopped
+// (arrival auto-open, menu open/close, queen moving low in frame) —
+// Chris: the slight pan down is good, then it must STOP there. The
+// dipped framing is the resting downstairs framing; opening or closing
+// the menu never moves the scene. pan therefore stays 0 always (the
+// variable remains only so coordinate helpers that subtract it stay
+// correct), and drawUnderground applies no vertical offset.
 window.addEventListener('resize',resize);resize();
 function sprite(im,frame,cols,x,y,width=190,alpha=1,flip=false,ay=120){ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);if(flip)ctx.scale(-1,1);const scale=width/200;ctx.drawImage(im,(frame%cols)*200,Math.floor(frame/cols)*170,200,170,-width/2,-ay*scale,width,170*scale);ctx.restore()}
 let dugStamp=null;
@@ -317,17 +324,8 @@ function drawSurface(current,t,now){
  if(window.BASE_QUEEN)BASE_QUEEN.step(now);
  if(current==='entered'&&window.BASE_QUEEN&&BASE_QUEEN.free){ctx.save();applyWorld();BASE_QUEEN.drawUp(now);ctx.restore()}
 }
-// v119 (Chris Dec 12, floor-change jump): the tray-lift pan used to be
-// pan=panTarget()*ease(t/.45) recomputed from ZERO on every menu open —
-// if pan was already lifted (menu re-open, brain-menu restore, arrival
-// with the queen low in frame) the scene snapped down then lifted back
-// up, and any panTarget change mid-ease (queen moving, menu height or
-// viewport settling) stepped the scene. Now pan eases from its CURRENT
-// value toward its target with a capped frame step, and eases back to 0
-// when the menu is closed — it can never step, in either direction.
-function stepPan(target,now){const dt=panLast?clamp(now-panLast,0,1000/30):16.7;panLast=now;pan+=clamp((target-pan)*(1-Math.exp(-dt/150)),-14,14);if(Math.abs(target-pan)<0.01)pan=target;return pan} // per-frame step capped (<=14 canvas units) even after a stall or a long upstairs gap
 function drawUnderground(current,t,now,roomPan=null){
-ctx.fillStyle='#000';ctx.fillRect(-8000,-8000,20000,20000);if(roomPan===null){roomPan=stepPan(current==='menu'?panTarget():0,now);if(current==='menu')positionTarget()}ctx.save();ctx.translate(0,-roomPan);applyWorld();
+ctx.fillStyle='#000';ctx.fillRect(-8000,-8000,20000,20000);if(roomPan===null){pan=0;roomPan=0;if(current==='menu')positionTarget()}ctx.save();ctx.translate(0,-roomPan);applyWorld(); // v120: no tray lift — menu state never offsets the scene; the dip framing is final
 // BASE: the underground is built in LAYERS (v37, Chris Nov 16). The dirt
 // layer is underground-map-hd.jpg (uniform light dirt, no fog). The brown
 // fog is a separate clearable layer on top (BASE_FOG, in base-layer.js),
@@ -423,7 +421,7 @@ goUp.addEventListener('click',e=>{e.preventDefault();if((state==='underground'||
 // Read-only diagnostics for verification; no visible debug UI and no autoplay shortcuts.
 window.openingDemo={get openLog(){return OPEN_LOG.slice()},get land(){return {f0:LAND.f0,n:LAND.n,seen:LAND.seen.size,lag:landLag,trace:LAND.trace}},traceLanding(){LAND.trace=[]},get basementReady(){return basementReady},get stage(){return state},get videoWhy(){return videoWhy},downEnd:()=>downEnd(),get queen(){return {...queen}},get tile(){return TILE},get spp(){return spp},get lookX(){return lookX},get lookY(){return lookY},HEX,CEILING_HEX,FLOOR_HEX,HORIZON_Y,BUILT_CEILINGS,horizonPath,CHAMBER,ROOM_COMPOSE,COMPOSE_X,APPEAR,QUEEN_DOWN_W,QUEEN_DOWN_BOB,VIDEO_FADE_SECONDS,LANDING_FPS,LANDING_SECONDS,FLOOR_REVEAL_SECONDS,get revealProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get panProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get floorT(){return floorT},get dip(){return {startLookY:floorLookYStart,world:floorDipWorld,phonePx:floorDipWorld*spp*view.s,lastDownWorld:lastDownDipWorld}},get menuPan(){return pan},BC,APPEAR,QUEEN_UNDER_W,get view(){return {...view}},get hexCss(){return HEX.w*spp*view.s},get spiralCss(){const c=worldToCanvas(BC.SPIRAL_W.x,BC.SPIRAL_W.y);return {x:view.x+c.x*view.s,y:view.y+(c.y-pan)*view.s}},get queenDrawn(){return {...queen,w:QUEEN_UNDER_W,emerge:emergeT0?clamp((performance.now()-emergeT0)/1000/BC.EMERGE_SECONDS):0}},INITIAL,MAP_RECT,MIN_SPP,MAX_SPP,worldToCanvas,plainToCanvas,setView(v){spp=v.spp??spp;lookX=v.lookX??lookX;lookY=v.lookY??lookY;cameraBounds();positionTarget()},jump(next){begin(next)},seek(seconds){started=performance.now()-seconds*1000;floorT=seconds*1000;floorLast=performance.now()}};
 </script>
-<script src="base-layer.js?v=119"></script>
+<script src="base-layer.js?v=120"></script>
 <script src="cp5/cp5-data.js?v=75"></script>
 <script src="cp5/cp5.js?v=75"></script>
 <script src="cp6/cp6.js?v=95"></script>
