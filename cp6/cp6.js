@@ -160,6 +160,7 @@ function bankPt(k){const S=BANK.S,x0=BANK.x-.52*S,y0=BANK.y-.52*S;
  if(k==='bub')return {x:BANK.x+6,y:y0+250/1024*S};
  return {x:BANK.x,y:BANK.y}}
 function routeUpCp6(sx,sy,dx,dy){return (typeof window!=='undefined'&&window.BASE_ROUTE_UP)?window.BASE_ROUTE_UP(sx,sy,dx,dy):[{x:dx,y:dy}]} // v113: upstairs journeys walk around the mound/seeds/bank (base-layer router; bank excluded for its own door/walk/hammer targets)
+function routeQueenCp6(sx,sy,dx,dy){return (typeof window!=='undefined'&&window.BASE_ROUTE_QUEEN)?window.BASE_ROUTE_QUEEN(sx,sy,dx,dy):[{x:dx,y:dy}]} // v115: the queen's underground leg to the pipe walks around every item, body and all
 function bankAtWorld(w){if(!BANK.built)return false;return Math.hypot((w.x-BANK.x-4)/(BANK.S*.36),(w.y-BANK.y-2)/(BANK.S*.3))<=1}
 function queenUp(){return QB.step==='up'||QB.step==='hammer'||QB.step==='back'}
 function bankIn(){return C6.inside}
@@ -260,7 +261,7 @@ function startQueenBank(){if(QB.step||BANK.built)return false;
  if(!BANK.hex){const h=sharedHex(),c=hexCenter(h[0],h[1]);BANK.hex=h.slice();BANK.x=c.cx;BANK.y=c.cy}
  const hole=holeUp(),appear=appearPt(),up=typeof state==='string'&&(state==='entered'||state==='ascending');
  if(up){queen.x=hole.x;queen.y=hole.y;QB.step='up';QB.t=0;const hp=bankPt('hammer');QB.path=routeUpCp6(hole.x,hole.y,hp.x,hp.y)} // v113: out around the mound to the acorn
- else{QB.step='toPipe';QB.t=0;QB.path=[{x:appear.x,y:appear.y}]}
+ else{QB.step='toPipe';QB.t=0;QB.path=routeQueenCp6(queen.x,queen.y,appear.x,appear.y)} // v115: around items to the pipe, never through them
  plog('queenBank hex='+(BANK.hex&&BANK.hex.join(',')));return true}
 
 function stepQueenBank(dt,now){if(!QB.step)return;QB.t+=dt;
