@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#3a291a"><title>Builder Opening</title><link rel="icon" href="data:,">
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#281b12;overscroll-behavior:none}#game{position:relative;width:100%;height:100vh;height:100dvh;overflow:hidden}canvas,video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}video{z-index:2;opacity:1;transition:opacity 2.6s ease-in-out}video.hidden{opacity:0;pointer-events:none}#queenFly{z-index:3;pointer-events:none}canvas{touch-action:none}#buildMenu{position:absolute;z-index:3;left:0;right:0;bottom:0;height:30%;min-height:230px;max-height:36%;border:3px solid #82562f;border-bottom:0;border-radius:24px 24px 0 0;background:linear-gradient(110deg,#38271c,#583e28 48%,#302018);box-shadow:0 -6px 30px #120a0780,inset 0 2px 1px #bc9563;transform:translateY(105%);visibility:hidden;transition:transform .45s,visibility .45s;padding:22px 12px calc(16px + env(safe-area-inset-bottom,0px));}#buildMenu.open{transform:translateY(0);visibility:visible}#buildMenu:before{content:"";position:absolute;top:9px;left:calc(50% - 24px);width:48px;height:4px;border-radius:4px;background:#c3a07980}#trayScroll{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;border:1px solid #1d100a;border-radius:14px;box-shadow:inset 0 3px 15px #08040299;background:linear-gradient(#1e130dbb,#302117cc);padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));}#emptyTray{height:auto;min-height:0}button#queenTarget{position:absolute;z-index:2;border:0;background:transparent;width:104px;height:104px;display:none;transform:translate(-50%,-65%);touch-action:manipulation;cursor:pointer}
-#floors{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:5;display:none;flex-direction:column;gap:6px;padding:6px;border-radius:16px;background:rgba(20,12,8,.62);box-shadow:0 2px 12px #00000059}#floors:not([hidden]){display:flex}#floors[hidden]{display:none!important}#floors button{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;width:52px;height:52px;border:0;border-radius:12px;background:rgba(255,244,220,.16);color:#f3e6c8;font-size:28px;line-height:1;cursor:pointer}#floors button:disabled{opacity:.28;cursor:default}#floors button:not(:disabled):active{background:rgba(255,244,220,.32)}</style></head><body><main id="game"><canvas id="scene" aria-label="Ant mound and underground entrance"></canvas><video id="intro" src="assets/bird-intro.mp4" muted autoplay playsinline preload="auto" aria-label="Bird opening"></video><canvas id="queenFly" aria-hidden="true"></canvas><button id="queenTarget" aria-label="Open build menu"></button><section id="buildMenu" aria-label="Build menu"><div id="trayScroll" tabindex="0" aria-label="Empty build tray"><div id="emptyTray"></div></div></section><nav id="floors" aria-label="Change floors" hidden><button id="goUp" type="button" aria-label="Go upstairs" disabled>▲</button><button id="goDown" type="button" aria-label="Go downstairs">▼</button></nav></main>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#281b12;overscroll-behavior:none;position:fixed;inset:0}#game{position:fixed;left:0;right:0;top:0;width:100%;height:100vh;height:100dvh;overflow:hidden}canvas,video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}video{z-index:2;opacity:1;transition:opacity 2.6s ease-in-out}video.hidden{opacity:0;pointer-events:none}#queenFly{z-index:3;pointer-events:none}canvas{touch-action:none}#buildMenu{position:absolute;z-index:3;left:0;right:0;bottom:0;height:30%;min-height:230px;max-height:36%;border:3px solid #82562f;border-bottom:0;border-radius:24px 24px 0 0;background:linear-gradient(110deg,#38271c,#583e28 48%,#302018);box-shadow:0 -6px 30px #120a0780,inset 0 2px 1px #bc9563;transform:translateY(105%);visibility:hidden;transition:transform .45s,visibility .45s;padding:22px 12px calc(16px + env(safe-area-inset-bottom,0px));}#buildMenu.open{transform:translateY(0);visibility:visible}#buildMenu:before{content:"";position:absolute;top:9px;left:calc(50% - 24px);width:48px;height:4px;border-radius:4px;background:#c3a07980}#trayScroll{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;border:1px solid #1d100a;border-radius:14px;box-shadow:inset 0 3px 15px #08040299;background:linear-gradient(#1e130dbb,#302117cc);padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));}#emptyTray{height:auto;min-height:0}button#queenTarget{position:absolute;z-index:2;border:0;background:transparent;width:104px;height:104px;display:none;transform:translate(-50%,-65%);touch-action:manipulation;cursor:pointer}
+#floors{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:5;display:none;flex-direction:column;gap:6px;padding:6px;border-radius:16px;background:rgba(20,12,8,.62);box-shadow:0 2px 12px #00000059}#floors:not([hidden]){display:flex}#floors[hidden]{display:none!important}#floors button{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;width:52px;height:52px;border:0;border-radius:12px;background:rgba(255,244,220,.16);color:#f3e6c8;font-size:28px;line-height:1;cursor:pointer}#floors button:disabled{opacity:.28;cursor:default}#floors button:not(:disabled):active{background:rgba(255,244,220,.32)}#loadingGate{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(160deg,#38271c,#281b12 55%,#1d130d);color:#f3e6c8;font-family:system-ui,-apple-system,sans-serif}#loadingGate .lg-title{font-size:22px;font-weight:700;letter-spacing:.5px}#loadingGate .lg-bar{width:min(70%,320px);height:12px;border:2px solid #82562f;border-radius:8px;background:rgba(0,0,0,.45);overflow:hidden}#loadingFill{height:100%;width:0%;background:linear-gradient(90deg,#7fb069,#4c8a3f);transition:width .25s}#loadingPct{font-size:15px;color:#d8c49a}</style></head><body><main id="game"><canvas id="scene" aria-label="Ant mound and underground entrance"></canvas><video id="intro" src="assets/bird-intro.mp4" muted playsinline preload="auto" aria-label="Bird opening"></video><canvas id="queenFly" aria-hidden="true"></canvas><button id="queenTarget" aria-label="Open build menu"></button><section id="buildMenu" aria-label="Build menu"><div id="trayScroll" tabindex="0" aria-label="Empty build tray"><div id="emptyTray"></div></div></section><nav id="floors" aria-label="Change floors" hidden><button id="goUp" type="button" aria-label="Go upstairs" disabled>▲</button><button id="goDown" type="button" aria-label="Go downstairs">▼</button></nav><div id="loadingGate" role="status" aria-label="Loading"><div class="lg-title">Loading…</div><div class="lg-bar"><div id="loadingFill"></div></div><div id="loadingPct">0%</div></div></main>
 <link id="ag-css" rel="stylesheet" href="assets/minigame/arrow-game.css"><script src="assets/minigame/arrow-game.js?v=79"></script>
 <!-- BEGIN OUTSIDE-OPENING OFFLINE LOADER -->
 <script src="landing-path.js"></script>
@@ -87,18 +87,40 @@ const onSurface=()=>SURFACE.includes(state);
 // failed basement load (phone memory / network) left the game on the last video frame with no fly-in. The basement now
 // loads on its own AFTER the opening gate, never blocks it, and a failure is logged instead of freezing the opening.
 const BASE_NAMES={under:'underground-map-hd.jpg?v=37',underFog:'underground-fog-map.jpg?v=36'},BASE_LOG=[];let basementReady=false;
+// v122 (Chris, Dec 12): LOADING GATE — "ensure that the game is fully
+// loaded before it begins to avoid any glitches in the opening video."
+// The opening does not begin until everything it and the first arrival
+// downstairs need is loaded AND decoded: the opening video fully
+// buffered, the 8 opening images, landing-path.json, and the basement +
+// fog pictures. A plain loading screen with progress covers the wait.
+// Safety fallback: a failed asset settles as before (retry, then a blank
+// stand-in / the video stall fallback), and a 30 s cap opens the gate
+// with whatever has loaded, so nothing can hang the game forever.
+// ?checkpoint=/?start= test shortcuts skip the opening, so they do not
+// wait for the video (images + basement still load first).
+const SKIP_OPENING=/[?&](checkpoint|start)=/.test(location.search);
+const GATE_CAP_MS=30000;
+let gateSettled=0,gateOpened=false,videoStarted=false;
+const gateTotal=Object.keys(names).length+1+Object.keys(BASE_NAMES).length+(SKIP_OPENING?0:1);
+function gateTick(){gateSettled++;const pct=Math.min(100,Math.round(gateSettled/gateTotal*100));const f=document.querySelector('#loadingFill'),t=document.querySelector('#loadingPct');if(f)f.style.width=pct+'%';if(t)t.textContent=pct+'%'}
+function videoBufferedEnd(){try{const b=video.buffered;return b&&b.length?b.end(b.length-1):0}catch(e){return 0}}
+function videoPreload(){if(SKIP_OPENING)return Promise.resolve();return new Promise(res=>{let done=false;const fin=why=>{if(done)return;done=true;clearInterval(iv);olog('video preload '+why+' buffered '+videoBufferedEnd().toFixed(1)+'/'+(video.duration||0).toFixed(1)+' s');gateTick();res()};
+ const check=()=>{const d=video.duration;if(d&&isFinite(d)&&videoBufferedEnd()>=d-0.25)fin('full');else if(video.error)fin('error')};
+ const iv=setInterval(check,250);video.addEventListener('progress',check);video.addEventListener('canplaythrough',check);video.addEventListener('loadedmetadata',check);video.addEventListener('error',()=>fin('error'));check()})}
+function startVideo(){if(videoStarted||videoDone)return;videoStarted=true;vLastAt=performance.now();vLastT=-1;video.play().catch(()=>videoEnd('play-rejected'))}
 // HOTFIX-FLYIN (1): the 29 MP basement JPEG + grid used to start loading/decoding in the gate's .then, i.e. at the same
 // moment the landing could begin. It now starts only once the landing has finished (awaitClaim; dig start as a backup),
 // is decoded before use, and the descent waits for it (up to BASE_WAIT_S, then the old 'entered' fallback).
 const OPEN_LOG=[],olog=m=>OPEN_LOG.push(Math.round(performance.now())+' ms '+m);let basementStarted=false,basementSettled=false;const BASE_WAIT_S=8;
-function loadBasement(){if(basementStarted)return;basementStarted=true;olog('basement load start (stage '+state+')');const ps=Object.entries(BASE_NAMES).map(([key,name])=>new Promise(ok=>{const im=new Image;im.onload=()=>{const fin=()=>{art[key]=im;olog('basement decoded '+name);ok(true)};(im.decode?im.decode():Promise.resolve()).then(fin,fin)};im.onerror=()=>{BASE_LOG.push('failed '+name);olog('basement failed '+name);ok(false)};im.src='assets/'+name}));
- Promise.all(ps).then(()=>{basementSettled=true;basementReady=!!art.under;syncFloors()})}
+let basementPromise=null;
+function loadBasement(){if(basementStarted)return basementPromise;basementStarted=true;olog('basement load start (stage '+state+')');const ps=Object.entries(BASE_NAMES).map(([key,name])=>new Promise(ok=>{const im=new Image;im.onload=()=>{const fin=()=>{art[key]=im;olog('basement decoded '+name);gateTick();ok(true)};(im.decode?im.decode():Promise.resolve()).then(fin,fin)};im.onerror=()=>{BASE_LOG.push('failed '+name);olog('basement failed '+name);gateTick();ok(false)};im.src='assets/'+name}));
+ basementPromise=Promise.all(ps).then(()=>{basementSettled=true;basementReady=!!art.under;syncFloors()});return basementPromise}
 // HOTFIX-FLYIN (2): a failed opening file is logged (one retry), then replaced by an empty stand-in so the game carries on;
 // the gate has a .catch, so ready always becomes true.
 const blankArt=()=>{const c=document.createElement('canvas');c.width=c.height=1;return c};
-const loadOne=(key,name,retry=1)=>new Promise(ok=>{const im=new Image;im.onload=()=>{art[key]=im;if(key==='map'&&im.decode){const t0=performance.now();im.decode().then(()=>{olog('map-hd decode() '+Math.round(performance.now()-t0)+' ms');ok()},()=>ok())}else ok()};im.onerror=()=>{olog('opening image failed '+name+(retry?' (retrying)':' (carrying on without it)'));if(retry)setTimeout(()=>loadOne(key,name,0).then(ok),800);else{art[key]=blankArt();ok()}};im.src='assets/'+name+(retry?'':'?retry=1')});
+const loadOne=(key,name,retry=1)=>new Promise(ok=>{const im=new Image;im.onload=()=>{art[key]=im;const done=()=>{gateTick();ok()};if(im.decode){const t0=performance.now();im.decode().then(()=>{if(key==='map')olog('map-hd decode() '+Math.round(performance.now()-t0)+' ms');done()},done)}else done()};im.onerror=()=>{olog('opening image failed '+name+(retry?' (retrying)':' (carrying on without it)'));if(retry)setTimeout(()=>loadOne(key,name,0).then(ok),800);else{art[key]=blankArt();gateTick();ok()}};im.src='assets/'+name+(retry?'':'?retry=1')});
 const loads=Object.entries(names).map(([key,name])=>loadOne(key,name));
-loads.push(fetch('assets/landing-path.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(d=>landingPath=d.frames).catch(e=>{olog('landing-path.json failed ('+e.message+'): queen shown landed');landingPath=Array.from({length:126},()=>[0,0])}));
+loads.push(fetch('assets/landing-path.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(d=>{landingPath=d.frames;gateTick()}).catch(e=>{olog('landing-path.json failed ('+e.message+'): queen shown landed');landingPath=Array.from({length:126},()=>[0,0]);gateTick()}));
 // HOTFIX-FLYIN option B (1): map-hd.jpg (56 MP) is decode()d on load and drawn once here, on the main canvas that is still
 // hidden under the opaque video, so its first-draw cost (0.8-1.2 s headless, more on a phone) is paid before the flight.
 let gateWarm=false;
@@ -132,8 +154,12 @@ function warmUpstairs(){
     olog('upstairs warmed (full-size) on arrival');
   }catch(e){ctx=mainCtx;olog('upstairs warm failed '+e.message)}
 }
-const gateOpen=()=>{if(ready||gateWarm)return;gateWarm=true;warmMap();requestAnimationFrame(()=>{ready=true;olog('opening gate ready');if(video.ended)videoDone=true;if(videoDone&&state==='intro')begin('landing')})};
-Promise.all(loads).then(gateOpen).catch(e=>{olog('opening gate error '+(e&&e.message));gateOpen()});
+const gateOpen=()=>{if(ready||gateWarm)return;gateWarm=true;gateOpened=true;const lg=document.querySelector('#loadingGate');if(lg)lg.style.display='none';olog('loading gate open ('+gateSettled+'/'+gateTotal+' settled)');warmMap();if(!SKIP_OPENING&&state==='intro')startVideo();requestAnimationFrame(()=>{ready=true;olog('opening gate ready');if(video.ended)videoDone=true;if(videoDone&&state==='intro')begin('landing')})};
+// v122: preload EVERYTHING the opening + first arrival need before the
+// opening begins (basement included — it used to load during the landing,
+// which is exactly the late-load glitch Chris asked to remove).
+Promise.all([...loads,loadBasement(),videoPreload()]).then(gateOpen).catch(e=>{olog('opening gate error '+(e&&e.message));gateOpen()});
+setTimeout(()=>{if(!gateOpened){olog('loading gate 30 s cap — opening with what has loaded');gateOpen()}},GATE_CAP_MS);
 function syncFloors(){
   // No floor arrows until the hole exists and control is back (after she walks in).
   // BV1 Step 1 (arrow fix): the nav used to vanish for the whole 1.4 s floor change (descending/ascending were not
@@ -181,7 +207,7 @@ function begin(next){
 // BV3 (Tester I7): stall fallback. If the bird film stops advancing for ~3 s (or errors / is aborted / play() is refused),
 // the opening goes on to the landing exactly as if the film had ended. videoDone guards it so it runs only once.
 let videoDone=false,videoWhy='',vLastT=-1,vLastAt=performance.now();const VIDEO_STALL_MS=3000,VIDEO_NODATA_MS=8000,T0V=performance.now();
-function videoEnd(why){if(videoDone)return;videoDone=true;videoWhy=why;clearInterval(vWatch);if(why!=='ended')try{video.pause()}catch(e){}if(ready&&state==='intro')begin('landing')}
+function videoEnd(why){if(videoDone||!videoStarted)return; /* v122: before the loading gate opens the video is only buffering — a stall/error then must not skip it */ videoDone=true;videoWhy=why;clearInterval(vWatch);if(why!=='ended')try{video.pause()}catch(e){}if(ready&&state==='intro')begin('landing')}
 video.addEventListener('ended',()=>videoEnd('ended'));
 ['stalled','abort','waiting','playing','pause','loadeddata','canplaythrough','error'].forEach(t=>video.addEventListener(t,()=>olog('video '+t+' t='+(+video.currentTime||0).toFixed(2))));   // debug log only
 // ?debug=1: hidden state / event timeline for a real phone (nothing is added without the flag).
@@ -189,13 +215,13 @@ const DBG=/[?&]debug=1\b/.test(location.search);let dbgEl=null,dbgAt=0;
 function dbgTick(now){if(now-dbgAt<250)return;dbgAt=now;if(!dbgEl){dbgEl=document.createElement('pre');dbgEl.id='openDebug';dbgEl.style.cssText='position:fixed;left:4px;right:4px;bottom:4px;max-height:46%;overflow:auto;margin:0;padding:6px;font:10px/1.25 ui-monospace,Menlo,monospace;color:#cfe;background:rgba(0,0,0,.72);z-index:99;pointer-events:auto;white-space:pre-wrap;border-radius:6px';document.body.appendChild(dbgEl)}
  const v=video;dbgEl.textContent='stage '+state+'  ready '+ready+'  videoWhy '+(videoWhy||'-')+'\nvideo t '+(+v.currentTime||0).toFixed(2)+'/'+(+v.duration||0).toFixed(2)+'  rs '+v.readyState+'  ns '+v.networkState+'  paused '+v.paused+'  opacity '+getComputedStyle(v).opacity+'\nflight frames '+LAND.seen.size+'/126 in '+LAND.n+' paints  stalls absorbed '+Math.round(landLag)+' ms  dpr '+devicePixelRatio+'  css '+innerWidth+'x'+innerHeight+'  canvas '+canvas.width+'x'+canvas.height+'  fly '+queenFly.width+'x'+queenFly.height+'\nbasement '+basementReady+(BASE_LOG.length?' '+BASE_LOG.join(', '):'')+'\n'+OPEN_LOG.slice().reverse().join('\n')}
 ['error','stalled','abort'].forEach(t=>video.addEventListener(t,()=>{if(!video.ended)videoEnd(t)}));
-const vWatch=setInterval(()=>{if(videoDone||state!=='intro')return clearInterval(vWatch);const now=performance.now(),ct=video.currentTime;
+const vWatch=setInterval(()=>{if(!videoStarted)return;if(videoDone||state!=='intro')return clearInterval(vWatch);const now=performance.now(),ct=video.currentTime;
  if(ct!==vLastT){vLastT=ct;vLastAt=now;return}
  if(video.ended)return videoEnd('ended');
  if(video.readyState>=2?now-vLastAt>=VIDEO_STALL_MS:now-T0V>=VIDEO_NODATA_MS)videoEnd(video.readyState>=2?'stall':'nodata')},250);   // no frame data at all: 8 s grace for a slow first load (FLAGGED)
 // Muted inline autoplay on iPhone; if its power policy blocks autoplay, a touch resumes
 // the same opening, without adding text, a tutorial, or an alternate route.
-video.play().catch(()=>videoEnd('play-rejected'));video.addEventListener('pointerdown',()=>video.play().catch(()=>{}));
+video.addEventListener('pointerdown',()=>{if(gateOpened)startVideo()}); // v122: playback starts only when the loading gate opens (startVideo in gateOpen); a tap still resumes it if autoplay was refused
 function cameraBounds(){   // BASE: no camera lock underground — the player pans/zooms freely like upstairs.
  // v121: the vertical bound allows one floor-pan (114 phone px) beyond
  // the world edge, so a floor change that lands past the bound is not
@@ -272,6 +298,16 @@ function positionTarget(){if(onSurface()){const p=plainToCanvas(queen.x,queen.y)
 // variable remains only so coordinate helpers that subtract it stay
 // correct), and drawUnderground applies no vertical offset.
 window.addEventListener('resize',resize);resize();
+// v122 (Chris, Dec 12): the build menu must OVERLAY the screen, never push
+// it up. The menu was already position:absolute, but the page itself could
+// still scroll on iPhone Safari (scrollIntoView in the menu's auto-show,
+// focus scrolling when a button is tapped), and a scrolled page carries the
+// whole scene up with it — that is the push Chris saw when the menu came
+// up on arrival. The shell is now position:fixed (html/body/#game) so page
+// scroll cannot move the scene at all, the menu auto-show scrolls only the
+// cards row/tray (base-layer.js, no scrollIntoView), and any residual
+// window scroll is pinned back to 0.
+window.addEventListener('scroll',()=>{if(window.scrollX||window.scrollY)window.scrollTo(0,0)},{passive:true});
 function sprite(im,frame,cols,x,y,width=190,alpha=1,flip=false,ay=120){ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);if(flip)ctx.scale(-1,1);const scale=width/200;ctx.drawImage(im,(frame%cols)*200,Math.floor(frame/cols)*170,200,170,-width/2,-ay*scale,width,170*scale);ctx.restore()}
 let dugStamp=null;
 function getDugStamp(){
@@ -425,9 +461,9 @@ queenTarget.addEventListener('click',()=>{if(window.BV&&BV.placing)return;if(sta
 goDown.addEventListener('click',e=>{e.preventDefault();if(state==='entered'&&basementReady&&!goDown.disabled)begin('descending')});
 goUp.addEventListener('click',e=>{e.preventDefault();if((state==='underground'||state==='menu')&&!goUp.disabled)begin('ascending')});
 // Read-only diagnostics for verification; no visible debug UI and no autoplay shortcuts.
-window.openingDemo={get openLog(){return OPEN_LOG.slice()},get land(){return {f0:LAND.f0,n:LAND.n,seen:LAND.seen.size,lag:landLag,trace:LAND.trace}},traceLanding(){LAND.trace=[]},get basementReady(){return basementReady},get stage(){return state},get videoWhy(){return videoWhy},get queen(){return {...queen}},get tile(){return TILE},get spp(){return spp},get lookX(){return lookX},get lookY(){return lookY},HEX,CEILING_HEX,FLOOR_HEX,HORIZON_Y,BUILT_CEILINGS,horizonPath,CHAMBER,ROOM_COMPOSE,COMPOSE_X,APPEAR,QUEEN_DOWN_W,QUEEN_DOWN_BOB,VIDEO_FADE_SECONDS,LANDING_FPS,LANDING_SECONDS,FLOOR_REVEAL_SECONDS,get revealProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get panProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get floorT(){return floorT},get dip(){return {startLookY:floorLookYStart,world:floorDipWorld,phonePx:floorDipWorld*spp*view.s}},get menuPan(){return pan},BC,APPEAR,QUEEN_UNDER_W,get view(){return {...view}},get hexCss(){return HEX.w*spp*view.s},get spiralCss(){const c=worldToCanvas(BC.SPIRAL_W.x,BC.SPIRAL_W.y);return {x:view.x+c.x*view.s,y:view.y+(c.y-pan)*view.s}},get queenDrawn(){return {...queen,w:QUEEN_UNDER_W,emerge:emergeT0?clamp((performance.now()-emergeT0)/1000/BC.EMERGE_SECONDS):0}},INITIAL,MAP_RECT,MIN_SPP,MAX_SPP,worldToCanvas,plainToCanvas,setView(v){spp=v.spp??spp;lookX=v.lookX??lookX;lookY=v.lookY??lookY;cameraBounds();positionTarget()},jump(next){begin(next)},seek(seconds){started=performance.now()-seconds*1000;floorT=seconds*1000;floorLast=performance.now()}};
+window.openingDemo={get openLog(){return OPEN_LOG.slice()},get land(){return {f0:LAND.f0,n:LAND.n,seen:LAND.seen.size,lag:landLag,trace:LAND.trace}},traceLanding(){LAND.trace=[]},get basementReady(){return basementReady},get loadingGate(){return {opened:gateOpened,settled:gateSettled,total:gateTotal,capMs:GATE_CAP_MS,skipOpening:SKIP_OPENING,videoStarted}},get stage(){return state},get videoWhy(){return videoWhy},get queen(){return {...queen}},get tile(){return TILE},get spp(){return spp},get lookX(){return lookX},get lookY(){return lookY},HEX,CEILING_HEX,FLOOR_HEX,HORIZON_Y,BUILT_CEILINGS,horizonPath,CHAMBER,ROOM_COMPOSE,COMPOSE_X,APPEAR,QUEEN_DOWN_W,QUEEN_DOWN_BOB,VIDEO_FADE_SECONDS,LANDING_FPS,LANDING_SECONDS,FLOOR_REVEAL_SECONDS,get revealProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get panProgress(){return ease(clamp(floorT/1000/FLOOR_REVEAL_SECONDS))},get floorT(){return floorT},get dip(){return {startLookY:floorLookYStart,world:floorDipWorld,phonePx:floorDipWorld*spp*view.s}},get menuPan(){return pan},BC,APPEAR,QUEEN_UNDER_W,get view(){return {...view}},get hexCss(){return HEX.w*spp*view.s},get spiralCss(){const c=worldToCanvas(BC.SPIRAL_W.x,BC.SPIRAL_W.y);return {x:view.x+c.x*view.s,y:view.y+(c.y-pan)*view.s}},get queenDrawn(){return {...queen,w:QUEEN_UNDER_W,emerge:emergeT0?clamp((performance.now()-emergeT0)/1000/BC.EMERGE_SECONDS):0}},INITIAL,MAP_RECT,MIN_SPP,MAX_SPP,worldToCanvas,plainToCanvas,setView(v){spp=v.spp??spp;lookX=v.lookX??lookX;lookY=v.lookY??lookY;cameraBounds();positionTarget()},jump(next){begin(next)},seek(seconds){started=performance.now()-seconds*1000;floorT=seconds*1000;floorLast=performance.now()}};
 </script>
-<script src="base-layer.js?v=121"></script>
+<script src="base-layer.js?v=122"></script>
 <script src="cp5/cp5-data.js?v=75"></script>
 <script src="cp5/cp5.js?v=75"></script>
 <script src="cp6/cp6.js?v=95"></script>
