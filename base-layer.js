@@ -85,7 +85,7 @@
     { id: 'slide',         name: 'Slide',          src: 'assets/items/slide.png',           cx: 2812, floorY: 5080, w: 21.5, first: 0, desc: 'Babies slide down for fun while they wait to grow up' },
     { id: 'swingset',      name: 'Swing set',      src: 'assets/items/swing-set.png',       cx: 2770, floorY: 5075, w: 26.0, first: 5, desc: 'Babies swing for fun while they wait to grow up' },
     { id: 'teetertotter',  name: 'Teeter totter',  src: 'assets/items/teeter-totter.png',   cx: 2860, floorY: 5075, w: 34.6, first: 5, desc: 'Babies ride the teeter totter for fun while they wait to grow up' },
-    { id: 'spinningcircle',name: 'Spinning circle',src: 'assets/items/spinning-circle.png', cx: 2812, floorY: 5100, w: 27.7, first: 5, desc: 'Babies spin around for fun while they wait to grow up' }
+    { id: 'spinningcircle',name: 'Spinner',src: 'assets/items/spinning-circle.png', cx: 2812, floorY: 5100, w: 27.7, first: 5, desc: 'Babies spin around for fun while they wait to grow up' }
   ];
   // ---- CHECKPOINT 3: the school tab (Chris, Nov 16, v32) ----
   // The desk does NOT live on the park tab. It has its OWN school tab, which
@@ -7424,7 +7424,7 @@
     }
     return c;
   }
-  var RIDE_NAMES = { slide: 'the slide', swingset: 'the swing set', spinningcircle: 'the spinning circle', teetertotter: 'the teeter totter' };
+  var RIDE_NAMES = { slide: 'the slide', swingset: 'the swing set', spinningcircle: 'the spinner', teetertotter: 'the teeter totter' };
   function antActivity(a) { // one plain line for the roster: what this ant is doing
     if (!a) return '';
     if (a.train) return a.train.trade === 'miner' ? 'Training to mine' : a.train.trade === 'scout' ? 'Training to scout' : a.train.trade === 'weeder' ? 'Pruning the bonsai tree' : a.train.trade === 'accountant' ? 'Training to keep the books' : a.train.trade === 'runner' ? 'Running on the treadmill' : 'Training to be a soldier';
