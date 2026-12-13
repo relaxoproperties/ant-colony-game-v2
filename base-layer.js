@@ -970,6 +970,7 @@
     drawPlaygroundStageTimer(now); // v40 fix 2: the slide ride's timer ABOVE the slide
     drawSchoolStageTimer(now); // v40 fix 4: the desk timer ABOVE the desk (grow when it finishes)
     drawTradeTrainTimer(now); // CHECKPOINT 4: the 8s training countdown ABOVE the trade item being trained at
+    drawRoomJobTimers(now); // v143: room-job training + clinic patient timers
     // v90 (Chris Dec 4): miner dig timer removed — no timer above a working ant.
     if (QN.mode === 'walk') positionTarget();
   }
@@ -1269,6 +1270,13 @@
       var d = placedByUid(a.schoolDesk);
       if (!d) continue;
       drawTag(d.cx, d.floorY - KSDESK_W - 8, brainMmss(a.studyUntil - QT), 1, 0);
+    }
+  }
+
+  function drawRoomJobTimers(now){ // v143 audit: teacher/culinary/doctor/nurse training, clinic beds
+    for(var i=0;i<ANTS.length;i++){var a=ANTS[i];
+      if(a.roomJob&&a.roomJob.phase==='train'&&a.roomJob.until)drawTag(a.x,a.y-34,brainMmss(a.roomJob.until-QT),1,0);
+      if(a.patient&&a.state==='patient'&&a.patient.deadline)drawTag(a.x,a.y-34,brainMmss(a.patient.deadline-QT),1,0);
     }
   }
   function tapRoomTimerBubble(b) {
