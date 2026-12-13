@@ -158,10 +158,11 @@
     { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: "The queen's chamber — her bed, in a room of her own" },
     { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room — babies hatch here' },
     { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v138.png?v=138', thumb: 'background-size:175% auto;background-position:center top;', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Stores seeds — runners pile seed balls here' },
-    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water for the colony — the queen eats and drinks here' },
-    { id: 'school', name: 'School', src: 'assets/items/school-room-v139.png?v=139', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room — kids study here until they grow up' }
+    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water for the colony — the queen eats and drinks here' },
+    { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room — kids study here until they grow up' },
+    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four beds — tired ants rest here' }
   ];
-  var IDEA_ROOMS = ['queenschamber', 'nursery', 'foodstorage', 'kitchen', 'school'];
+  var IDEA_ROOMS = ['queenschamber', 'nursery', 'foodstorage', 'kitchen', 'school', 'clinic'];
   var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS, ROOM_ITEMS);
   var IMGS = {};
   ALL_ITEMS.forEach(function (it) {
@@ -227,6 +228,7 @@
     var pool = roomIdeaRemaining.slice();
     if (milestone === 12 && pool.indexOf('kitchen') < 0 && !revealedRooms.kitchen) pool.push('kitchen');
     if (milestone === 15 && pool.indexOf('school') < 0 && !revealedRooms.school) pool.push('school');
+    if (milestone === 18 && pool.indexOf('clinic') < 0 && !revealedRooms.clinic) pool.push('clinic'); // v140
     return pool;
   }
   function startRoomIdeaGame(milestone) {
@@ -516,7 +518,7 @@
     return { x0: p.cx - p.w / 2, x1: p.cx + p.w / 2, y0: p.floorY - h, y1: p.floorY, id: p.id, uid: p.uid };
   }
   function antObstacles(scale) {
-    var out = [];
+    var _eb={x0:2786,x1:2840,y0:4978,y1:5034,kind:'elevatorSquare'}; _eb.raw={x0:_eb.x0,x1:_eb.x1,y0:_eb.y0,y1:_eb.y1}; var out=[_eb]; // v140: avoid square around underground elevator hole unless destination is inside it (using elevator)
     for (var i = 0; i < placed.length; i++) {
       var p = placed[i];
       if (isRoomItem(p.id)) {
@@ -761,9 +763,14 @@
     if (isRoomItem(p.id)) return rectOf(p.cx, p.floorY - ph / 2 + HEXW * Math.sqrt(3) / 4, HEXW, HEXW * Math.sqrt(3) / 2);
     return rectOf(p.cx, p.floorY, p.w, ph);
   }
+  function roomContaining(cx, floorY) { for (var i=0;i<placed.length;i++){var p=placed[i]; if((p.id==='school'||p.id==='kitchen')&&!p.building){var cy=p.floorY-itemH(itemById(p.id))/2; if(hexDist(cx,floorY,p.cx,cy,HEXW)<=0) return p;}} return null; } // v140 furnish
   function overlapsPlaced(cx, floorY, w, h) {
-    var r = rectOf(cx, floorY, w, h);
-    return placed.some(function (p) { return rectsOverlap(r, placedRect(p)); });
+    var r = rectOf(cx, floorY, w, h), host = roomContaining(cx, floorY);
+    return placed.some(function (p) {
+      if (host && p.uid === host.uid) return false; // v140: item inside school/kitchen
+      if (host && isRoomItem(p.id)) return false;
+      return rectsOverlap(r, placedRect(p));
+    });
   }
   function hexOccupied(cell, forId) { // v108/v110: a Weeder auto-plot needs a cleared hexagon with no item box touching it and no other plot. (Room placement uses roomHexOccupied below — Chris's Dec 12 rule is different.)
     for (var i = 0; i < placed.length; i++) {
@@ -924,6 +931,7 @@
       if (BR.t >= BRAIN_EVERY) BR.ready = true;
     }
     stepRoomTimers();
+    stepStarvation();
     stepEggs();
     stepKids(dt); // CHECKPOINT 3: the kids walk, ride, go to school, grow
     // v55: while the queen's brain menu is open, its numbers stay live —
@@ -1095,7 +1103,7 @@
     // Brain earning CONTINUES past 5 toward 10 — nothing is capped here;
     // the 10th-brain bank game is untouched (cp6's own poll).
     if (BR.brains === 5 && !storageUnlocked && !storageIdeaGame && !storageIdeaSched) { storageIdeaSched = true; setTimeout(function () { storageIdeaSched = false; startStorageIdeaGame(); }, 500); }
-    if ((BR.brains === 7 || BR.brains === 12 || BR.brains === 15) && !roomIdeaDone[BR.brains] && !roomIdeaGame && !roomIdeaSched) { var _ms = BR.brains; roomIdeaSched = true; setTimeout(function () { roomIdeaSched = false; startRoomIdeaGame(_ms); }, 500); } // v137 room idea game
+    if ((BR.brains === 7 || BR.brains === 12 || BR.brains === 15 || BR.brains === 18) && !roomIdeaDone[BR.brains] && !roomIdeaGame && !roomIdeaSched) { var _ms = BR.brains; roomIdeaSched = true; setTimeout(function () { roomIdeaSched = false; startRoomIdeaGame(_ms); }, 500); } // v137 room idea game
     var n = BRAIN_COINS[0] + Math.floor(Math.random() * (BRAIN_COINS[1] - BRAIN_COINS[0] + 1));
     if (placed.some(function (p) { return p.id === 'queenschamber' && !p.building; })) n += 1; // v137: chamber bed brain timer pays +$1
     BR.coins += n;
@@ -1116,7 +1124,7 @@
   // cloud is gone), never while the cloud is still going. The meters exist
   // now (food/water at the top), but there is no drain, so the timer never
   // starves.
-  var ROOM_STALL_S = { fridge: 300, watercooler: 300, kitchen: 300 }; // v137: Kitchen = fridge + cooler, same 5:00 // v101: both 5:00 (v1 kitchen 300, water was 420)
+  var ROOM_STALL_S = { fridge: 300, watercooler: 300, kitchen: 1500 }; // v140 kitchen 25min -5/culinary ant // v137: Kitchen = fridge + cooler, same 5:00 // v101: both 5:00 (v1 kitchen 300, water was 420)
   // v126 (Chris, Dec 12): "Same if I add a fridge, it's supposed to act
   // just like a fridge, and same with the water cooler." Timers are PER
   // COPY (keyed by uid): each fridge/cooler has its own 5:00 countdown,
@@ -1132,10 +1140,12 @@
     roomTimers[uid] = { id: id, start: QT, ready: false };
   }
   function clearRoomTimer(uid) { delete roomTimers[uid]; }
+  function kitchenDur(uid){ var n=0; for(var i=0;i<ANTS.length;i++) if(ANTS[i].job==='culinary'&&ANTS[i].roomJob&&ANTS[i].roomJob.roomUid===uid&&ANTS[i].roomJob.trained) n++; return Math.max(300,1500-300*Math.min(4,n)); } // v140
+  function roomTimerDur(rt){ return rt.id==='kitchen'?kitchenDur(rt.uid||0):ROOM_STALL_S[rt.id]; }
   function roomTimerLeft(uid) {
     var rt = roomTimers[uid];
-    if (!rt) return null;
-    return Math.max(0, rt.start + ROOM_STALL_S[rt.id] - QT);
+    if (!rt) return null; rt.uid = uid;
+    return Math.max(0, rt.start + roomTimerDur(rt) - QT);
   }
   function stepRoomTimers() {
     for (var uid in roomTimers) {
@@ -1676,7 +1686,7 @@
     }
     var e = p.egg;
     if (e.state === 'two' && e.tendAppearedAt != null && !e.tapped) {
-      out.push({ kind: 'tend', uid: p.uid, x: bx, y: by, r: r });
+      if(!(p.roomSlot&&ANTS.some(function(a){return a.job==='nurse'&&a.roomJob&&a.roomJob.duty==='nursery'&&a.roomJob.trained;}))) out.push({ kind: 'tend', uid: p.uid, x: bx, y: by, r: r }); // v140 nursery nurse auto-tends
     }
     if (e.state === 'spoiled') {
       out.push({ kind: 'spoil', uid: p.uid, x: bx, y: by, r: r });
@@ -2092,6 +2102,12 @@
     // CHECKPOINT 4: a training ant is the training loop (ant + equipment,
     // like the ksDesk loop), not the idle sprite — and a digging miner is
     // the dig strip. Both replace the ant's own sprite while they run.
+    if (a.state === 'patient') { drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, false, a.m); return; } // v140 front-facing in bed
+    if (a.state === 'roomwork' && a.roomJob) { // v140
+      if (a.job==='teacher' && a.roomJob.phase==='station') { var _r=placedByUid(a.roomJob.roomUid); if(_r){var _c=roomCentre(_r); if(drawTrainLoop(KS_CHALK,{cx:_c.x,floorY:_c.y-30},QT- (QT%4))) return;} }
+      if (a.job==='teacher' && a.roomJob.phase==='desk') { var _m=a.m; a.m=1; drawKsDesk(a); a.m=_m; return; }
+      var _s=stationSpot(a.job, placedByUid(a.roomJob.roomUid)||{cx:a.x,floorY:a.y+60,id:'clinic'});
+      var _old=a.mine; a.mine={digT0:0,target:{x:a.x+(_s.face||1)*10,y:a.y}}; drawMinerDig(a); a.mine=_old; return; }
     if (a.state === 'train') { drawTrainAnt(a); return; }
     if (a.job === 'weeder' && a.weed && a.weed.state === 'work') { if (!drawTrainLoop(KS_RAKE, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, false, a.m); return; } // v110: raking his plot / garden box
     if (a.state === 'dig') { drawMinerDig(a); return; }
@@ -2325,6 +2341,7 @@
     if (a.arrT == null) return true;
     return QT >= a.arrT + (a.rideDur != null ? a.rideDur : CYCLE1.PLAY_S);
   }
+  function teacherFactor(desk){ if(!desk||!desk.roomUid) return 1; for(var i=0;i<ANTS.length;i++){var a=ANTS[i]; if(a.job==='teacher'&&a.roomJob&&a.roomJob.roomUid===desk.roomUid&&a.roomJob.trained) return 0.5;} return 1; } // v140
   function goToSchool(g) { // v1 goTo (kidschool)
     // v30 fix 4 (Chris): ONE kid per desk, and only kids who RODE a park
     // item move on to school. A kid who never rode stays idle near where he
@@ -2458,7 +2475,7 @@
       // stage end extends to cover walk + study so grow never fires
       // while he is still on his way.
       var suc = sp.desk.uses || 0;
-      a.studyDur = escalatedDur(CYCLE1.SCHOOL_S, suc);
+      a.studyDur = escalatedDur(CYCLE1.SCHOOL_S, suc) * teacherFactor(sp.desk);
       sp.desk.uses = suc + 1;
       walkAnt(a, { x: sp.x, y: sp.y }, function () {
         a.studyUntil = QT + a.studyDur;
@@ -2612,7 +2629,7 @@
               if (!sa.toSchool || sa.schoolDesk == null || sa.moveHold) continue; // v138: held desk kid starts/resumes on arrival at the moved desk
               var sd = placedByUid(sa.schoolDesk);
               var suc = sd ? (sd.uses || 0) : 0;
-              sa.studyDur = escalatedDur(CYCLE1.SCHOOL_S, suc);
+              sa.studyDur = escalatedDur(CYCLE1.SCHOOL_S, suc) * teacherFactor(sp.desk);
               sa.studyUntil = QT + sa.studyDur;
               if (sd) sd.uses = suc + 1;
               if (sa.studyDur > maxStudy) maxStudy = sa.studyDur;
@@ -3075,7 +3092,9 @@
     return best;
   }
   function tryAssignTrade(a) {
-    if (!a || a.job || a.state !== 'idle' || a.m <= KID_SCALE || !a.schooled || a.moveHold) return false; // v138: held at his moved desk
+    if (!a || a.job || a.state !== 'idle' || a.m <= KID_SCALE || !a.schooled || a.moveHold) return false;
+    if (openRoomJobs().length && Math.random()<0.5 && tryAssignRoomJob(a)) return true; // v140 random room-job choice
+    if (!pickTrade() && tryAssignRoomJob(a)) return true;
     var ns = newTradeStation(); // v97: a brand-new trade item gets its first use directly
     if (ns) {
       var ntrade = itemById(ns.id).trade;
@@ -4886,6 +4905,81 @@
       if (st >= d - 1e-6) g.path.shift();
     }
   }
+  // ---- v140 room jobs + clinic + starvation ----
+  var ROOM_JOB_CAPS = { teacher:1, culinary:4, doctor:1, nurse:2 };
+  function roomCentre(p){ return {x:p.cx, y:p.floorY-itemH(itemById(p.id))/2}; }
+  function roomJobCount(role,uid){var n=0;for(var i=0;i<ANTS.length;i++){var a=ANTS[i];if(a.job===role&&a.roomJob&&a.roomJob.roomUid===uid)n++;}return n;}
+  function openRoomJobs(){var out=[];placed.forEach(function(p){if(p.building)return;
+    if(p.id==='school'&&roomJobCount('teacher',p.uid)<1)out.push({role:'teacher',room:p});
+    if(p.id==='kitchen'&&roomJobCount('culinary',p.uid)<4)out.push({role:'culinary',room:p});
+    if(p.id==='clinic'){if(roomJobCount('doctor',p.uid)<1)out.push({role:'doctor',room:p});
+      // nurses sequential computer training: only offer next nurse if no nurse currently training
+      var training=ANTS.some(function(a){return a.job==='nurse'&&a.roomJob&&a.roomJob.roomUid===p.uid&&!a.roomJob.trained;});
+      if(roomJobCount('nurse',p.uid)<2&&!training)out.push({role:'nurse',room:p});}
+  });return out;}
+  function stationSpot(role,p){var c=roomCentre(p);
+    if(role==='teacher')return{x:c.x,y:c.y-38,face:1,anim:'chalk'};
+    if(role==='culinary')return{x:c.x-28,y:c.y-28,face:-1,anim:'dig'};
+    if(role==='doctor')return{x:c.x+24,y:c.y-42,face:1,anim:'dig'};
+    if(role==='nurse')return{x:c.x-24,y:c.y-42,face:-1,anim:'dig'};
+    return{x:c.x,y:c.y,face:1,anim:'idle'};}
+  function assignRoomJob(a,opt){a.schoolDesk=null;a.toSchool=false;a.job=opt.role;
+    var nurses=roomJobCount('nurse',opt.room.uid);
+    a.roomJob={role:opt.role,roomUid:opt.room.uid,trained:false,phase:'trainWalk',until:0,idx:0,
+      duty:(opt.role==='nurse'?(nurses===0?'clinic':'nursery'):opt.role)};
+    var s=stationSpot(opt.role,opt.room);
+    walkAnt(a,{x:s.x,y:s.y},function(){if(a.roomJob){a.roomJob.phase='train';a.roomJob.until=QT+30;a.state='roomwork';}});}
+  function tryAssignRoomJob(a){if(!a||a.job||a.state!=='idle'||a.m<=KID_SCALE||!a.schooled||a.moveHold)return false;
+    var open=openRoomJobs(); if(!open.length)return false;
+    // random choice among room jobs and trades: caller decides; here pick least crowded room role
+    open.sort(function(x,y){return roomJobCount(x.role,x.room.uid)-roomJobCount(y.role,y.room.uid);});
+    var min=roomJobCount(open[0].role,open[0].room.uid);
+    var tied=open.filter(function(o){return roomJobCount(o.role,o.room.uid)===min;});
+    assignRoomJob(a,tied[Math.floor(Math.random()*tied.length)]);return true;}
+  function roomByUid(uid){return placedByUid(uid);}
+  function roomJobWalk(a,x,y,phase,wait){a.state='walk';walkAnt(a,{x:x,y:y},function(){if(a.roomJob){a.roomJob.phase=phase;a.roomJob.until=QT+(wait||3);a.state='roomwork';}});}
+  function stepRoomJob(a,dt){var rj=a.roomJob;if(!rj)return;var room=roomByUid(rj.roomUid);
+    if(!room||room.building){resetRoomJobAnt(a);return;}
+    if(a.patient)return;
+    var c=roomCentre(room),s=stationSpot(rj.role,room);
+    if(rj.phase==='train'&&QT>=rj.until){rj.trained=true;rj.phase='station';rj.until=QT+3;renderMenu();return;}
+    if(!rj.trained)return;
+    if(rj.role==='culinary'){
+      if(QT>=rj.until){rj.idx=(rj.idx+1)%2;var tx=c.x+(rj.idx?-42:38),ty=c.y-24;roomJobWalk(a,tx,ty,'station',6);}return;}
+    if(rj.role==='nurse'&&rj.duty==='nursery'){
+      var target=null;placed.forEach(function(p){if(p.id==='eggbasket'&&p.roomSlot&&p.egg&&p.egg.tendAppearedAt!=null)target=p;});
+      if(target&&rj.phase!=='tendWalk'){rj.phase='tendWalk';a.state='walk';walkAnt(a,{x:target.cx,y:target.floorY+8},function(){if(target.egg&&target.egg.tendAppearedAt!=null)markTend(target);if(a.roomJob){a.roomJob.phase='station';a.roomJob.until=QT+2;a.state='roomwork';}});return;}
+      if(QT>=rj.until){var nur=null;placed.forEach(function(p){if(p.id==='nursery')nur=p;});var nc=nur?roomCentre(nur):c;roomJobWalk(a,nc.x+(Math.random()*40-20),nc.y+30,'station',4);}return;}
+    // teacher / doctor / clinic nurse routine loop
+    if(QT<rj.until||a.state==='walk')return;
+    rj.idx=(rj.idx+1)%4;
+    if(rj.idx===0)roomJobWalk(a,s.x,s.y,'station',rj.role==='teacher'?4:3);
+    else if(rj.idx===1){var px=c.x+(rj.role==='teacher'?0:(Math.random()<.5?-24:24)),py=c.y+(rj.role==='teacher'?-8:8);roomJobWalk(a,px,py,'check',3);}
+    else if(rj.idx===2){if(rj.role==='teacher')roomJobWalk(a,c.x,c.y-18,'desk',3);else roomJobWalk(a,c.x+(Math.random()*56-28),c.y+42,'walkaround',3);}
+    else roomJobWalk(a,s.x,s.y,'station',3);}
+  function resetRoomJobAnt(a){a.job=null;a.roomJob=null;a.patient=null;a.state='idle';a.path=[];a.cb=null;}
+  function releaseRoomJobsFor(p){ANTS.forEach(function(a){if(a.roomJob&&a.roomJob.roomUid===p.uid)resetRoomJobAnt(a);if(a.patient&&a.patient.roomUid===p.uid)a.patient=null;});}
+  // starvation
+  var starveNextDeath=null;
+  function clinicBeds(){var out=[];placed.forEach(function(p){if(p.id==='clinic'&&!p.building){var c=roomCentre(p);[[-24,-6],[24,-6],[-31,38],[31,38]].forEach(function(o,i){out.push({roomUid:p.uid,bed:i,x:c.x+o[0],y:c.y+o[1]});});}});return out;}
+  function stepStarvation(){
+    var hungry=(MV.food<=0||MV.water<=0), both=(MV.food<=0&&MV.water<=0);
+    if(!hungry){starveNextDeath=null;ANTS.forEach(function(a){if(a.patient){a.patient=null;a.state='idle';if(a.roomJob){a.roomJob.phase='station';a.roomJob.until=QT+1;}}});return;}
+    var beds=clinicBeds(),taken={};ANTS.forEach(function(a){if(a.patient)taken[a.patient.roomUid+':'+a.patient.bed]=true;});
+    var candidates=ANTS.filter(function(a){return a.m>KID_SCALE&&a.schooled&&!a.patient&&a.state!=='gone'&&['teacher','doctor','nurse'].indexOf(a.job)<0;});
+    candidates.forEach(function(a){var bed=beds.filter(function(b){return !taken[b.roomUid+':'+b.bed];})[0];
+      if(bed){taken[bed.roomUid+':'+bed.bed]=true;a.patient={roomUid:bed.roomUid,bed:bed.bed,since:QT,deadline:both?QT+300:null};a.state='walk';walkAnt(a,{x:bed.x,y:bed.y},function(){if(a.patient)a.state='patient';});}});
+    if(!both){starveNextDeath=null;return;}
+    ANTS.forEach(function(a){if(a.patient&&a.patient.deadline==null)a.patient.deadline=QT+300;});
+    if(starveNextDeath==null)starveNextDeath=QT+60;
+    // bed patients die at their 5-min deadline
+    for(var i=ANTS.length-1;i>=0;i--){var a=ANTS[i];if(a.patient&&a.patient.deadline&&QT>=a.patient.deadline)killAnt(a);}
+    if(QT>=starveNextDeath){starveNextDeath=QT+60;
+      var pool=ANTS.filter(function(a){return a.m>KID_SCALE&&a.schooled&&!a.patient&&['teacher','doctor','nurse'].indexOf(a.job)<0;});
+      if(!pool.length)pool=ANTS.filter(function(a){return a.m>KID_SCALE&&a.schooled&&!a.patient;});
+      if(pool.length)killAnt(pool[Math.floor(Math.random()*pool.length)]);}}
+  function killAnt(a){a.state='gone';a.hidden=true;a.job=null;a.roomJob=null;a.patient=null;a.path=[];a.cb=null;
+    var i=ANTS.indexOf(a);if(i>=0)ANTS.splice(i,1);renderMenu();}
   // ---- the trade driver (runs every tick from stepKids) ----
   function stepTrade(dt) {
     for (var i = 0; i < ANTS.length; i++) {
@@ -4897,7 +4991,8 @@
       else if (a.job === 'soldier' && a.guard) stepSoldierUp(a, dt); // v92: the soldier patrols UPSTAIRS around the full home tile (v52 was the tight arc at the hole)
       else if (a.job === 'runner' && a.supply) stepSupplyAnt(a, dt); // v110: the runner ferries seed pieces (seed <-> storage room)
       else if (a.job === 'weeder') stepWeederAnt(a, dt); // v110: retry a waiting weeder when a plot/garden space opens
-      else if (a.job === 'accountant') stepAccountantAnt(a, dt); // v112: wander the dug-out hexagons until the bank takes him
+      else if (a.job === 'accountant') stepAccountantAnt(a, dt);
+      else if (a.roomJob) stepRoomJob(a, dt); // v140
     }
     stepWeedJobs(dt); // v110: plot/Garden timers + vegetation growth
     tryAssignTrades();
@@ -4938,7 +5033,7 @@
       return { x: cx, y: floorY - h * 0.175 };
     }
     if (id === 'queenschamber') return { x: cx - 1.7, y: floorY - itemH(itemById(id)) / 2 + 9 }; // v138: on the leaf bed in Chris's chamber picture (template foot spot)
-    if (id === 'kitchen' || id === 'nursery' || id === 'school') return { x: cx, y: floorY - itemH(itemById(id)) / 2 + 48 }; // v138: front inside the hexagon (the tall furniture canvas puts floorY far below it)
+    if (id === 'kitchen' || id === 'nursery' || id === 'school' || id === 'clinic') return { x: cx, y: floorY - itemH(itemById(id)) / 2 + 48 }; // v138: front inside the hexagon (the tall furniture canvas puts floorY far below it)
     return { x: cx, y: floorY + 6 };
   }
   // ---- CHECKPOINT 2: flying eat/drink icons (v1 flyIcons, index.html ~973-978) ----
@@ -4965,12 +5060,12 @@
   // build gates on the meters, so an empty meter is display-only).
   var METERS = { food: { cap: 100, start: 70, fillPerCycle: 35, drainPerMin: 1.0 }, water: { cap: 100, start: 70, fillPerCycle: 40, drainPerMin: 1.2 } };
   var MV = { food: METERS.food.start, water: METERS.water.start };
-  function flyIcons(kind, srcX, srcY) {
+  function flyIcons(kind, srcX, srcY, mult) {
     var cfg = FLY[kind];
     if (!cfg) return;
     var gameEl = document.querySelector('#game');
     if (!gameEl) return;
-    var step = METERS[kind].fillPerCycle / cfg.n;
+    var step = METERS[kind].fillPerCycle * (mult||1) / cfg.n;
     flashMeters(); // the meters show while the icons fly to them
     for (var i = 0; i < cfg.n; i++) {
       (function (k) {
@@ -5020,6 +5115,7 @@
     }
     if (room.id === 'school') for (var gi = 0; gi < GENS.length; gi++) if (GENS[gi].stage === 'playground' && GENS[gi].phase === 'wait') goToSchool(GENS[gi]);
   }
+  function kitchenBountyMult(uid){var room=placedByUid(uid);if(!room)return 1;var c=roomCentre(room),f=false,w=false;placed.forEach(function(p){if(hexDist(p.cx,p.floorY,c.x,c.y,HEXW)<=0){if(p.id==='fridge')f=true;if(p.id==='watercooler')w=true;}});return (f&&w)?2:1;} // v140
   function runItemScript(id, cx, floorY, uid) {
     var spot = itemSpot(id, cx, floorY);
     runningScriptId = (uid != null ? uid : id);
@@ -5102,9 +5198,10 @@
     } else if (id === 'kitchen') { // v137: eats AND drinks, +$1 room bonus, then home
       QN.busy = true;
       queenTo(spot.x, spot.y, function () {
-        flyIcons('food', cx, floorY - itemH(itemById('kitchen')) / 2);
-        flyIcons('water', cx, floorY - itemH(itemById('kitchen')) / 2);
-        roomBonus(cx, floorY - itemH(itemById('kitchen')) / 2);
+        var _km = kitchenBountyMult(uid); // v140 fridge+cooler inside doubles
+        flyIcons('food', cx, floorY - itemH(itemById('kitchen')) / 2, _km);
+        flyIcons('water', cx, floorY - itemH(itemById('kitchen')) / 2, _km);
+        roomBonus(cx, floorY - itemH(itemById('kitchen')) / 2); if(_km>1) roomBonus(cx, floorY - itemH(itemById('kitchen')) / 2);
         queenWait(EAT_WAIT_S, function () { queenHome(function () { QN.busy = false; runningScriptId = null; runPending(); }); });
       });
     } else if (id === 'queenschamber') { // v137: chamber bed becomes home; she goes back and DESTROYS her old leaf bed, then settles in the chamber
@@ -5126,7 +5223,7 @@
           });
         });
       } else settleChamber();
-    } else if (id === 'storageroom' || id === 'garden' || id === 'nursery' || id === 'foodstorage' || id === 'school') {
+    } else if (id === 'storageroom' || id === 'garden' || id === 'nursery' || id === 'foodstorage' || id === 'school' || id === 'clinic') {
       // v101: the queen has no reaction to the storage room — the SUPPLY
       // CHAIN ants go there. She walks to the spot, then returns home.
       // (Without a case here she would stay busy forever after the build:
@@ -5315,7 +5412,7 @@
     }
     if (roomTimers[p.uid] && roomTimers[p.uid].pausedLeft != null) {
       var rt = roomTimers[p.uid];
-      rt.start = QT - (ROOM_STALL_S[rt.id] - rt.pausedLeft);
+      rt.start = QT - ((rt.id==='kitchen'?kitchenDur(p.uid):ROOM_STALL_S[rt.id]) - rt.pausedLeft);
       rt.ready = rt.pausedLeft <= 0; rt.pausedLeft = null;
     }
     if (p._queenHome) {
@@ -5386,7 +5483,8 @@
     if (id === 'eggbasket' && !remaining) basketJob = null;
     if (id === 'slide' || id === 'swingset' || id === 'teetertotter' || id === 'spinningcircle' || id === 'desk') releaseKidsFor(p); // CHECKPOINT 3: free any kid riding it / at school there
     if (itemById(id) && itemById(id).trade) releaseTradeFor(p); // free any ant walking to train / training there
-    if (id === 'garden') releaseGardenWorkers(p); // v110: weeders move to another Garden / auto-plot
+    if (id === 'garden') releaseGardenWorkers(p);
+    if (id==='school'||id==='kitchen'||id==='clinic') releaseRoomJobsFor(p); // v140 destroy resets training // v110: weeders move to another Garden / auto-plot
     // v100: removing an item does NOT reset the brain timer — it pauses
     // while she is off the bed and resumes when she settles back on it.
     if (id === 'leafbed') {
@@ -6469,7 +6567,7 @@
     _acceptStorageIdea: acceptStorageIdea, // v106: harness scaffolding
     _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
     _roomIdea: function () { return { revealed: Object.assign({}, revealedRooms), remaining: roomIdeaRemaining.slice(), done: Object.assign({}, roomIdeaDone), game: !!roomIdeaGame, pool7: roomIdeaPool(7), pool12: roomIdeaPool(12), pool15: roomIdeaPool(15) }; },
-    _startRoomIdeaGame: startRoomIdeaGame, _roomIdeaGame: function () { return roomIdeaGame; },
+    _startRoomIdeaGame: startRoomIdeaGame, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
     _roomIdeaReset: function () { revealedRooms = {}; roomIdeaRemaining = ['queenschamber', 'nursery', 'foodstorage']; roomIdeaDone = {}; roomIdeaGame = null; roomIdeaSched = false; renderMenu(); },
     _revealRoom: function (id) { revealedRooms[id] = true; renderMenu(); },
     _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
