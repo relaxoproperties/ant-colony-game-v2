@@ -119,7 +119,7 @@
   var TRADE_ITEMS = [
     { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
     { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree-v117.png?v=117', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a weeder — he prunes the bonsai, then grows food in a garden' },
-    { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an accountant — he keeps the books for the colony' },
+    { id: 'easelchalk', name: 'Chalkboard', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an accountant — he keeps the books for the colony' },
     { id: 'easelmap',   name: 'Map',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
     { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
     { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 0, trade: 'runner', desc: 'Trains a runner — he carries seed pieces home' }
@@ -2337,12 +2337,25 @@
     });
     // Kids who never rode stay where they are (idle near the birth area).
   }
+  function finishGrowAnt(a) {
+    // v135: one ant finishing his grow (batch or individual). He STAYS at
+    // his desk (drawer rule) until he physically leaves for trade training
+    // (goToTrade clears schoolDesk) or another next thing; toSchool clears
+    // so the ksDesk loop stops. The FIRST kid growing up opens trade school.
+    if (a.state !== 'grow') return;
+    a.m = 1; a.state = 'idle'; a.schooled = true; a.toSchool = false; a.growUntil = null;
+    if (!tradeUnlocked) {
+      tradeUnlocked = true;
+      if (mode !== 'carrying') activeTab = 'trade';
+      renderMenu();
+    }
+  }
   function startGrow(g) { // v1 startGrow
     g.phase = 'grow'; g.growEnd = QT + CYCLE1.GROW_S;
     // v30 fix 4: only the kids who WENT to school grow — a kid who waited
     // near the birth area (never rode, or no free desk) stays a kid until
     // his own school trip.
-    g.kids.forEach(function (a) { if (a.toSchool && a.m <= KID_SCALE && !a.schooled) { a.state = 'grow'; a.growT0 = QT; } });
+    g.kids.forEach(function (a) { if (a.toSchool && a.m <= KID_SCALE && !a.schooled) { a.state = 'grow'; a.growT0 = QT; a.growUntil = g.growEnd; } });
   }
   function tryAssignIdleKids(g) {
     // v39 (Chris's capacity rule): an idle kid takes a park slot whenever
@@ -2502,6 +2515,13 @@
   }
   function stepKids(dt) {
     for (var i = 0; i < ANTS.length; i++) stepAnt(ANTS[i], dt);
+    // v135: an individual grow (started when a kid's OWN desk timer hit
+    // zero, below) completes on its own 1.2 s clock, whatever phase his
+    // generation is in — then stepTrade can send him to a free station.
+    for (var gi = 0; gi < ANTS.length; gi++) {
+      var ga = ANTS[gi];
+      if (ga.state === 'grow' && ga.growUntil != null && QT >= ga.growUntil) finishGrowAnt(ga);
+    }
     for (var j = 0; j < GENS.length; j++) {
       var g = GENS[j];
       if (g.stage === 'playground') checkSlidePass(g); // v30 fix 2: every tick, any phase — the desk unlocks the moment a kid finishes one full slide loop, not only inside the stall
@@ -2590,6 +2610,25 @@
           } else if (g.stage === 'kidschool') {
             startGrow(g);
           }
+        } else if (g.stage === 'kidschool') {
+          // v135 (Chris, Dec 13): a kid grows up when HIS desk timer hits
+          // zero — not when the whole generation's longest study ends.
+          // Desks escalate per instance, so siblings at two desks finish
+          // minutes apart; before, the early finisher sat at his desk at
+          // 00:00 (still a kid, desk occupied, park riders waiting behind
+          // him) until his sibling's counter ran out, even with trade
+          // stations standing free. Now he starts his own 1.2 s grow the
+          // tick his studyUntil passes; finishGrowAnt + stepTrade move
+          // him on to a free station (or he waits grown at the desk if
+          // none is free — the intended bottleneck). The sibling keeps
+          // studying, undisturbed; the stage end still covers him.
+          for (var ei = 0; ei < g.kids.length; ei++) {
+            var ea = g.kids[ei];
+            if (ea.toSchool && ea.schoolDesk != null && ea.m <= KID_SCALE && !ea.schooled &&
+                ea.state === 'idle' && ea.studyUntil != null && QT >= ea.studyUntil) {
+              ea.state = 'grow'; ea.growT0 = QT; ea.growUntil = QT + CYCLE1.GROW_S;
+            }
+          }
         }
       } else if (g.phase === 'grow') {
         if (QT >= g.growEnd) {
@@ -2674,8 +2713,14 @@
     for (var i = 0; i < ANTS.length; i++) {
       var a = ANTS[i];
       if (a.slot && a.slot.p.uid === p.uid) {
-        a.slot = null;
-        if (a.state === 'ride' || a.state === 'walk') { a.path = []; a.state = 'idle'; }
+        // v135 (Chris, Dec 13): assigned item unavailable -> release and
+        // re-pick randomly among available items for that stage. A rider
+        // whose ride had not finished has not completed the park stage,
+        // so rode resets and tryAssignIdleKids re-picks a park piece; a
+        // finished rider moves on to a desk instead (tryAssignSchool).
+        if (a.state === 'ride' && !rideDone(a)) a.rode = false;
+        a.slot = null; a.cb = null; a.path = [];
+        if (a.state === 'ride' || a.state === 'walk') { a.state = 'idle'; }
       }
     }
     if (p.id === 'desk') {
@@ -2694,7 +2739,7 @@
         if (g.stage === 'kidschool' && (g.phase === 'move' || g.phase === 'stall')) {
           g.stage = 'playground'; g.phase = 'wait';
           g.kids.forEach(function (a) {
-            a.toSchool = false; a.schoolDesk = null; // no longer going to school
+            a.toSchool = false; a.schoolDesk = null; a.cb = null; // no longer going to school (v135: no stale study callback; tryAssignSchool re-picks an available desk)
             if (a.state === 'walk') { a.path = []; a.state = 'idle'; }
             // a kid who was at the desk waits near where he was born
             if (a.rode && a.m <= KID_SCALE && !a.schooled) walkAnt(a, { x: g.bx + (g.kids.indexOf(a) - 0.5) * 14, y: g.by + 6 });
@@ -4683,8 +4728,8 @@
     for (var i = 0; i < ANTS.length; i++) {
       var a = ANTS[i];
       if (a.tradeItem === p.uid || (a.train && a.train.uid === p.uid)) {
-        a.tradeItem = null; a.train = null; a.job = null;
-        if (a.state === 'train' || a.state === 'walk') { a.path = []; a.state = 'idle'; }
+        a.tradeItem = null; a.train = null; a.job = null; a.cb = null; a.path = []; // v135: no stale startTrain callback survives the pickup
+        if (a.state === 'train' || a.state === 'walk') { a.state = 'idle'; }
       }
     }
   }
@@ -5707,6 +5752,11 @@
     if (!isVisible(id)) return; // the bed gate: hidden items cannot be built
     if (!isBuildable(id)) return; // v115: hidden trade items cannot be built until a Minor + Scout are trained
     if (typeof state !== 'undefined' && state !== 'underground' && state !== 'menu') return; // only downstairs
+    // v135 (Chris, Dec 13): switching to build something else (e.g. the
+    // storage room) while CARRYING a moved item must put that item back
+    // first — overwriting moveFrom here made the carried Map vanish from
+    // the floor forever, stranding the graduate assigned to it.
+    if (mode === 'carrying') cancelPlacing();
     hideBubble();
     mode = 'carrying'; carryId = id; moveFrom = null;
     ghost = { cx: ENTRANCE.x, floorY: ENTRANCE.y, cellK: null };
@@ -5718,6 +5768,7 @@
   }
   function startMove(uid) {
     // Take the placed copy off the floor and carry it; cancelling puts it back where it was.
+    if (mode === 'carrying') { if (moveFrom && moveFrom.uid === uid) return; cancelPlacing(); } // v135: never lose the item already being carried
     var idx = -1;
     for (var i = 0; i < placed.length; i++) if (placed[i].uid === uid) { idx = i; break; }
     if (idx < 0) return;
