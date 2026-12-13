@@ -259,9 +259,15 @@ function qWalk(dt,done){let left=QW.SPEED*dt;while(left>1e-9&&QB.path.length){co
 // NP5 item 24: the queen walks out and hammers the acorn into the Seed Money Bank on that hex.
 function startQueenBank(){if(QB.step||BANK.built)return false;
  if(!BANK.hex){const h=sharedHex(),c=hexCenter(h[0],h[1]);BANK.hex=h.slice();BANK.x=c.cx;BANK.y=c.cy}
- const hole=holeUp(),appear=appearPt(),up=typeof state==='string'&&(state==='entered'||state==='ascending');
- if(up){queen.x=hole.x;queen.y=hole.y;QB.step='up';QB.t=0;const hp=bankPt('hammer');QB.path=routeUpCp6(hole.x,hole.y,hp.x,hp.y)} // v113: out around the mound to the acorn
- else{QB.step='toPipe';QB.t=0;QB.path=routeQueenCp6(queen.x,queen.y,appear.x,appear.y)} // v115: around items to the pipe, never through them
+ const appear=appearPt();
+ // v137 (Chris, Dec 13): the journey starts from where the QUEEN is
+ // (downstairs), never from where the PLAYER is looking. The old code
+ // keyed on the player's floor: selecting the bank while looking at the
+ // grass teleported her to the hole and she glitched across the surface
+ // while she should still have been walking downstairs. Now she always
+ // walks downstairs to the pipe first (drawn only downstairs), emerges
+ // at the mound, then walks to the acorn.
+ QB.step='toPipe';QB.t=0;QB.path=routeQueenCp6(queen.x,queen.y,appear.x,appear.y) // v115: around items to the pipe, never through them
  plog('queenBank hex='+(BANK.hex&&BANK.hex.join(',')));return true}
 
 function stepQueenBank(dt,now){if(!QB.step)return;QB.t+=dt;
@@ -599,10 +605,14 @@ function init(){if(C6.ready)return;
  // (instead of gliding in her idle pose) and vanishes while in the pipe.
  // The clock still advances (stepFrame runs); only the draw is replaced.
  try{if(window.BASE_QUEEN&&typeof BASE_QUEEN.draw==='function'&&!BASE_QUEEN.__cp6DrawWrapped){const d0=BASE_QUEEN.draw;
-  BASE_QUEEN.draw=guard('draw',function(now){if(QB.step){try{if(window.BASE_QUEEN&&BASE_QUEEN.step)BASE_QUEEN.step(now)}catch(e){}
-   if(QB.step==='toPipe'&&typeof sprite==='function'&&typeof art==='object'&&art.walk){try{sprite(art.walk,Math.floor(QB.wf)%16,16,queen.x,queen.y,qUnderW(),1,QB.face>0)}catch(e){}}
+  BASE_QUEEN.draw=guard('draw',function(now,phase){if(QB.step){try{if(window.BASE_QUEEN&&BASE_QUEEN.step)BASE_QUEEN.step(now)}catch(e){}
+   // v137: respect the elevator depth phase — she draws ONCE, in her
+   // layer (the old wrapper ignored phase and drew her in both passes,
+   // on top of everything). While she is upstairs (up/hammer/back) or
+   // in the pipe (gone/down) she is never drawn downstairs at all.
+   if(QB.step==='toPipe'&&typeof sprite==='function'&&typeof art==='object'&&art.walk){const behind=(window.BASE_QUEEN&&typeof BASE_QUEEN.elevatorBehind==='function')?BASE_QUEEN.elevatorBehind(queen.x,queen.y):false;if(!phase||(phase==='back'&&behind)||(phase==='front'&&!behind)){try{sprite(art.walk,Math.floor(QB.wf)%16,16,queen.x,queen.y,qUnderW(),1,QB.face>0)}catch(e){}}}
    return}
-  return d0(now)},d0);BASE_QUEEN.__cp6DrawWrapped=true}}catch(e){plog('draw wrap failed '+(e&&e.message))}
+  return d0(now,phase)},d0);BASE_QUEEN.__cp6DrawWrapped=true}}catch(e){plog('draw wrap failed '+(e&&e.message))}
  // CP LINK: the tap's world point is taken at POINTERDOWN (the opening's own pointer code can move the surface camera before pointerup,
  // e.g. a second tap after a refused hex), and used on pointerup when the finger has not moved (< 12 px).
  const cw=function(e){try{const r=canvas.getBoundingClientRect(),c={x:(e.clientX-r.left-(view.x||0))/(view.s||1),y:(e.clientY-r.top-(view.y||0))/(view.s||1)};return typeof canvasToWorld==='function'?canvasToWorld(c.x,c.y):null}catch(err){return null}};
