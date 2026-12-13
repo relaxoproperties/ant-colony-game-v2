@@ -72,8 +72,9 @@
     // illusion of a choice: three brains, any one of them reveals the
     // same idea. cp6 passes the Seed Money Bank picture as popImg.
     // Defaults to the brain when unset — every other caller is unchanged.
-    var POP_IMG = (typeof opts.popImg === 'string' && opts.popImg) || null;
-    function popSrc() { return POP_IMG || (BASE + 'assets/brain.png'); }
+    var POP_IMG = opts.popImg || null; // string, or {id: src} map (v137 room idea: reveal depends on the brain picked)
+    function popSrc(id) { var v = (typeof POP_IMG === 'string') ? POP_IMG : (POP_IMG && id ? POP_IMG[id] : null); return v || (BASE + 'assets/brain.png'); }
+    function hasPop(id) { return typeof POP_IMG === 'string' ? !!POP_IMG : !!(POP_IMG && id && POP_IMG[id]); }
     function brainSrc() { return BASE + 'assets/brain.png'; }
     var M = readMulti(opts), N = M.N;
     cssOnce();
@@ -183,8 +184,8 @@
       var x = B.left - R.left + B.width / 2, y = B.top - R.top + B.height / 2, cx = W / 2, cy = H * 0.42, w = Math.min(150, W * 0.42), D = CFG.popMs;
       brain.style.visibility = 'hidden';
       var k0 = B.width / w;
-      if (!POP_IMG) {
-        var s = el('ag-pop', '<img alt="" src="' + popSrc() + '">', fx); s.style.width = w + 'px';
+      if (!hasPop(res && res.id)) {
+        var s = el('ag-pop', '<img alt="" src="' + popSrc(res && res.id) + '">', fx); s.style.width = w + 'px';
         s.animate([
           { left: x + 'px', top: y + 'px', transform: 'translate(-50%,-50%) scale(' + k0 + ')', opacity: 1 },
           { left: cx + 'px', top: (cy - 10) + 'px', transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: 0.30, easing: 'ease-in-out' },
@@ -204,7 +205,7 @@
         // while the brain fades out (0.38 -> 0.55). Beat 3 — the BANK then
         // grows bigger at the centre (scale 1 -> 1.35, 0.55 -> 0.75), holds,
         // and fades out at the end, exactly like the old pop's tail.
-        var pk = el('ag-pop', '<img alt="" src="' + popSrc() + '">', fx); pk.style.width = w + 'px';
+        var pk = el('ag-pop', '<img alt="" src="' + popSrc(res && res.id) + '">', fx); pk.style.width = w + 'px';
         pk.animate([
           { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 0 },
           { left: cx + 'px', top: cy + 'px', transform: 'translate(-50%,-50%) scale(1)', opacity: 0, offset: 0.38 },
