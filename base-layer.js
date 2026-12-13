@@ -120,7 +120,7 @@
     { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
     { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree-v117.png?v=117', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a weeder — he prunes the bonsai, then grows food in a garden' },
     { id: 'easelchalk', name: 'Easel (chalkboard)', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an accountant — he keeps the books for the colony' },
-    { id: 'easelmap',   name: 'Easel (map)',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
+    { id: 'easelmap',   name: 'Map',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
     { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
     { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 0, trade: 'runner', desc: 'Trains a runner — he carries seed pieces home' }
   ];
@@ -410,14 +410,39 @@
   var MOUND_DEPTH_POLY = [[2762, 4986], [2792, 4966], [2840, 4966], [2866, 4992], [2862, 5028], [2828, 5040], [2780, 5038], [2756, 5018]];
   var MOUND_BASE_Y = 5028;
   function moundBehind(x, y) { return y < MOUND_BASE_Y && x > 2740 && x < 2882; }
-  function drawMoundDepth(withFog) { // redraw the baked mound over the ants behind it (map + optional surface fog, clipped)
-    if (typeof ctx === 'undefined') return;
+  // v134 (Chris, Dec 12): the v128 mound redraw painted ONLY art.map clipped
+  // to the octagon, covering the wide-grass feather + dug-mound stamp the
+  // surface stack had already drawn — a dark octagon patch around the mound
+  // upstairs. Fix: snapshot the mound region off the canvas BEFORE the
+  // behind-ants draw, then restore those exact pixels clipped to the
+  // polygon over them. Depth rule unchanged, patch gone.
+  var moundSnapC = null, moundSnap = null;
+  function captureMound() {
+    moundSnap = null;
+    if (typeof ctx === 'undefined' || !ctx.canvas || !ctx.getTransform) return;
+    var t = ctx.getTransform();
+    var pts = MOUND_DEPTH_POLY.map(function (p) { return [t.a * p[0] + t.c * p[1] + t.e, t.b * p[0] + t.d * p[1] + t.f]; });
+    var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    var sx = Math.max(0, Math.floor(Math.min.apply(null, xs))), sy = Math.max(0, Math.floor(Math.min.apply(null, ys)));
+    var ex = Math.min(ctx.canvas.width, Math.ceil(Math.max.apply(null, xs))), ey = Math.min(ctx.canvas.height, Math.ceil(Math.max.apply(null, ys)));
+    if (ex <= sx || ey <= sy) return;
+    if (!moundSnapC) moundSnapC = document.createElement('canvas');
+    if (moundSnapC.width !== ex - sx || moundSnapC.height !== ey - sy) { moundSnapC.width = ex - sx; moundSnapC.height = ey - sy; }
+    var g = moundSnapC.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    g.clearRect(0, 0, ex - sx, ey - sy);
+    g.drawImage(ctx.canvas, sx, sy, ex - sx, ey - sy, 0, 0, ex - sx, ey - sy);
+    moundSnap = { sx: sx, sy: sy, pts: pts };
+  }
+  function drawMoundDepth(withFog) { // restore the exact pre-ant mound pixels over the ants behind it
+    if (typeof ctx === 'undefined' || !moundSnap || !moundSnapC) return;
     ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
     ctx.beginPath();
-    MOUND_DEPTH_POLY.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
+    moundSnap.pts.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
     ctx.closePath(); ctx.clip();
-    if (typeof art !== 'undefined' && art.map && art.map.complete && art.map.naturalWidth) ctx.drawImage(art.map, 0, 0, WORLD.w, WORLD.h);
-    if (withFog && sfOn) { var fc = sfFogCanvas(performance.now()); if (fc) { ctx.globalAlpha = SCOUT_FOG_ALPHA; ctx.imageSmoothingEnabled = true; ctx.drawImage(fc, 0, 0, SF_FW * SCOUT_FC, SF_FH * SCOUT_FC); } }
+    ctx.drawImage(moundSnapC, moundSnap.sx, moundSnap.sy);
     ctx.restore();
   }
   // ---- v112/v115/v125 (Chris, Dec 12): ants walk AROUND items/objects ----
@@ -3923,7 +3948,7 @@
         ctx.restore();
       }; })(G) });
     }
-    if (!sfOn) { upDraw(true, false); drawMoundDepth(false); upDraw(false, false); return; }
+    if (!sfOn) { captureMound(); upDraw(true, false); drawMoundDepth(false); upDraw(false, false); return; }
     var i, j, a;
     ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; // v1 drawUpSeeds (placeholder seed shape)
     for (i = 0; i < SCOUT_SMALL.length; i++) {
@@ -3975,10 +4000,10 @@
         if (SP.carrying) { ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.ellipse(SP.x, SP.y - 12, 2.2, 1.5, 0.4, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); } // the mini piece he carries, over his head like the scout's carried seed
       }; })(SP) });
     }
-    upDraw(true, false); drawMoundDepth(false); upDraw(false, false); // v128: mound depth for scouts/soldiers
+    captureMound(); upDraw(true, false); drawMoundDepth(false); upDraw(false, false); // v128 mound depth, v134 exact-pixel snapshot
     var fc = sfFogCanvas(now); // v1 drawUp: the fog over the map (NP5 fog of war)
     if (fc) { ctx.save(); ctx.globalAlpha = SCOUT_FOG_ALPHA; ctx.imageSmoothingEnabled = true; ctx.drawImage(fc, 0, 0, SF_FW * SCOUT_FC, SF_FH * SCOUT_FC); ctx.restore(); }
-    upDraw(true, true); drawMoundDepth(true); upDraw(false, true); // v128: runners keep v111 after-fog visibility, still depth-sorted at the mound
+    captureMound(); upDraw(true, true); drawMoundDepth(true); upDraw(false, true); // v128: runners keep v111 after-fog visibility, still depth-sorted at the mound (v134 snapshot incl. fog)
   }
   // ---- v101: THE BIG REDESIGN — the supply chain (Chris, Dec 6) ----
   // When the scout finds a seed, the player builds a STORAGE ROOM (cube
