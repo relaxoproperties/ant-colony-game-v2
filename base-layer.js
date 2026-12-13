@@ -141,15 +141,23 @@
   var ROOM_ITEMS = [
     { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room.png?v=108', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — runners pile seed balls here' },
     { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'One giant garden bed, four quadrants — weeders grow food, water and seed money here' },
+    // v138 (Chris, Dec 13): room pictures are FURNITURE ONLY. Chamber /
+    // Nursery / Kitchen / School use Chris's exact existing furniture
+    // assets (royal-chamber / nursery-v4 / kitchen / school layers),
+    // cropped/padded only so the canvas centre is the template floor
+    // centre — furniture at template scale and spots, nothing redrawn;
+    // the school centre globe is Chris's own globe picture (the antique
+    // one did not match). Food Storage: seed bags where the storage
+    // room's barrels were, tables where its chests were, centre clear.
     // v137 ROOM IDEA GAME (Chris, Dec 13): rooms revealed one at a time by
     // the 7/12/15-brain idea games. Hidden until revealed — never named in
     // any clue/description before then (no-spoiler law). Art is Chris's own
     // 50-room set, hexagon-shaped; card picture = room picture.
-    { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: "The queen's chamber — her bed, in a room of her own" },
-    { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Three egg baskets in one room — babies hatch here' },
-    { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Stores seeds — runners pile seed balls here' },
-    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Food and water for the colony — the queen eats and drinks here' },
-    { id: 'school', name: 'School', src: 'assets/items/school-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Four desks in one room — kids study here until they grow up' }
+    { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: "The queen's chamber — her bed, in a room of her own" },
+    { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room — babies hatch here' },
+    { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v138.png?v=138', thumb: 'background-size:175% auto;background-position:center top;', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Stores seeds — runners pile seed balls here' },
+    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water for the colony — the queen eats and drinks here' },
+    { id: 'school', name: 'School', src: 'assets/items/school-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room — kids study here until they grow up' }
   ];
   var IDEA_ROOMS = ['queenschamber', 'nursery', 'foodstorage', 'kitchen', 'school'];
   var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS, ROOM_ITEMS);
@@ -487,7 +495,14 @@
   var ANT_CLEAR_X = 11.5, ANT_CLEAR_TOP = 1.5, ANT_CLEAR_BOT = 12.5;
   var ROOM_FURNITURE = {
     garden: [], // v136: one giant bed — weeders stand IN their quadrant, so no furniture obstacle (was four box obstacles)
-    storageroom: [[-63.8, -43.5, -97.6, -75.5], [43.5, 63.7, -97.6, -75.5], [-48.1, -29.7, -122.4, -102.4], [29.5, 47.9, -122.4, -102.4], [-33.8, -21.7, -139.1, -122.2], [-19.8, -7.8, -140.0, -123.1]]
+    storageroom: [[-63.8, -43.5, -97.6, -75.5], [43.5, 63.7, -97.6, -75.5], [-48.1, -29.7, -122.4, -102.4], [29.5, 47.9, -122.4, -102.4], [-33.8, -21.7, -139.1, -122.2], [-19.8, -7.8, -140.0, -123.1]],
+    // v138: furniture-only room pictures — obstacle boxes are the alpha
+    // components of Chris's exact furniture assets (build-rooms-exact-v138.py).
+    foodstorage: [[-34.5, -21.0, -136.2, -123.3], [-20.5, -7.1, -136.2, -123.3], [-52.4, -25.4, -120.4, -103.1], [25.2, 52.3, -120.4, -103.1], [-65.7, -38.6, -94.6, -77.3], [38.6, 65.7, -94.6, -77.3]],
+    kitchen: [[-69.4, 8.0, -219.2, -84.6], [-35.3, -20.1, -129.6, -114.5], [-24.0, -10.0, -137.4, -84.6], [-2.6, 18.2, -83.6, -63.2], [3.5, 69.9, -219.2, -122.2], [20.4, 50.5, -94.0, -73.0], [52.3, 61.2, -112.8, -102.9]],
+    queenschamber: [[-52.3, -34.4, -137.4, -105.7], [-51.7, -37.7, -197.8, -145.0], [-27.0, 23.4, -97.4, -73.4], [-27.0, 23.7, -164.4, -99.7], [24.9, 35.5, -143.3, -128.0], [33.7, 46.5, -126.0, -109.3], [37.7, 51.7, -197.8, -145.0]],
+    nursery: [[-63.3, -37.5, -191.9, -116.4], [-30.1, -3.6, -219.2, -163.3], [8.1, 62.5, -219.2, -130.1], [18.7, 37.9, -120.4, -96.5]],
+    school: [[-68.0, -49.8, -122.3, -95.3], [-60.0, -45.3, -156.8, -133.9], [-47.2, -21.5, -218.7, -157.8], [-38.9, -19.7, -75.1, -63.3], [-29.6, -10.4, -100.2, -88.4], [-14.4, 14.4, -80.6, -49.8], [-13.3, 13.3, -152.6, -121.6], [7.8, 46.0, -130.8, -103.6], [10.2, 29.4, -100.2, -88.4], [19.9, 39.1, -75.1, -63.3], [22.1, 46.4, -218.7, -158.0], [43.8, 70.2, -168.5, -95.9]]
   };
   function expandBox(b, scale) {
     var f = (scale == null ? 1 : scale);
@@ -738,19 +753,20 @@
   }
   function segBlockedUp(sx, sy, dx, dy) { return segBlockedObs(sx, sy, dx, dy, upObstacles()); } // v125: leaving a clearance is not a blockage; crossing/entering one is
   if (typeof window !== 'undefined') { window.BASE_ROUTE_UP = routeUp; window.BASE_ROUTE_UP_LEGS = routeUpLegs; } // cp6's upstairs journeys (queen to bank, accountant to door) route around mound/seeds/bank too
+  function placedRect(p) { // v138: a room's footprint is its hexagon (136.86 x 118.5 centred on it); the tall furniture picture overhangs into wall space and must not block neighbouring hexagons
+    var im = IMGS[p.id];
+    var ph = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
+    if (isRoomItem(p.id)) return rectOf(p.cx, p.floorY - ph / 2 + HEXW * Math.sqrt(3) / 4, HEXW, HEXW * Math.sqrt(3) / 2);
+    return rectOf(p.cx, p.floorY, p.w, ph);
+  }
   function overlapsPlaced(cx, floorY, w, h) {
     var r = rectOf(cx, floorY, w, h);
-    return placed.some(function (p) {
-      var im = IMGS[p.id];
-      var ph = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
-      return rectsOverlap(r, rectOf(p.cx, p.floorY, p.w, ph));
-    });
+    return placed.some(function (p) { return rectsOverlap(r, placedRect(p)); });
   }
   function hexOccupied(cell, forId) { // v108/v110: a Weeder auto-plot needs a cleared hexagon with no item box touching it and no other plot. (Room placement uses roomHexOccupied below — Chris's Dec 12 rule is different.)
     for (var i = 0; i < placed.length; i++) {
-      var p = placed[i], im = IMGS[p.id];
-      var ph = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
-      if (rectTouchesHex(p.cx, p.floorY, p.w, ph, cell.x, cell.y)) return true;
+      var p = placed[i], pr = placedRect(p);
+      if (rectTouchesHex(p.cx, pr.y1, pr.x1 - pr.x0, pr.y1 - pr.y0, cell.x, cell.y)) return true;
     }
     if (forId !== 'garden' && typeof WEED_PLOTS !== 'undefined' && WEED_PLOTS) {
       for (var j = 0; j < WEED_PLOTS.length; j++) if (WEED_PLOTS[j].cellK === cell.k && !WEED_PLOTS[j].fading) return true;
@@ -2041,8 +2057,8 @@
       if (s >= d - 1e-6) a.path.shift();
     }
     if (!a.path.length) {
-      a.state = a.slot ? 'ride' : 'idle'; a.arrT = QT; // v30 fix 4: the moment he starts riding he has had his turn on that item (rode=true) — a kid walking to a slot that gets erased never rode, so he can take another slot
-      if (a.slot) {
+      a.state = a.slot ? 'ride' : 'idle'; if (!a.moveResume) a.arrT = QT; // v138: a resumed ride keeps its elapsed time (arrT set by the resume callback) // v30 fix 4: the moment he starts riding he has had his turn on that item (rode=true) — a kid walking to a slot that gets erased never rode, so he can take another slot
+      if (a.slot && !a.moveResume) { // v138: resumed ride — uses/rideDur already counted at first arrival
         a.rode = true; // v39: rode = has had his turn on a park item (gates school). The item itself is NOT used up — it FREES when he gets off, and a waiting kid takes it (Chris's capacity rule). The v32 "used forever" rule is gone.
         // v93 (Chris, Dec 6): the ride time ESCALATES — the 1st ride is
         // the base 12s, the 2nd is 1 min, the 3rd 2 min, the 4th 3 min,
@@ -2302,6 +2318,7 @@
   // elapsed. A rider still riding is NEVER pulled off early.
   // v116: hoisted out of goToSchool so joinSchool can use it too.
   function rideDone(a) {
+    if (a.moveHold) return false; // v138: his piece is being moved — timer paused, ride not done
     if (a.state !== 'ride') return true;
     if (a.arrT == null) return true;
     return QT >= a.arrT + (a.rideDur != null ? a.rideDur : CYCLE1.PLAY_S);
@@ -2330,7 +2347,7 @@
     // them, and they join the school stage on their own the moment their
     // ride ends and a desk is free (joinSchool, v116 — tryAssignSchool
     // retries every tick, including during the school stage itself).
-    var schoolKids0 = g.kids.filter(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled && rideDone(a) && !a.toSchool; });
+    var schoolKids0 = g.kids.filter(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled && rideDone(a) && !a.toSchool && !a.moveHold; }); // v138
     if (!schoolKids0.length) return; // nobody has finished riding yet — the gen stays where it is
     schoolKids0.forEach(function (a) { if (a.slot) a.slot = null; if (a.state === 'ride') a.state = 'idle'; });
     g.stage = 'kidschool'; g.phase = 'move';
@@ -2421,7 +2438,7 @@
     // extend to cover the joiner's own study, never restart.
     var assignedUids = {};
     g.kids.forEach(function (a) {
-      if (!a.rode || a.m > KID_SCALE || a.schooled || a.toSchool || !rideDone(a)) return;
+      if (!a.rode || a.m > KID_SCALE || a.schooled || a.toSchool || a.moveHold || !rideDone(a)) return; // v138
       var sp = pickDesk(assignedUids); // v97: first-use-directly, else random
       if (!sp) return; // no free desk yet — he keeps his piece and retries next tick
       assignedUids[sp.desk.uid] = true;
@@ -2484,7 +2501,7 @@
       return;
     }
     if (g.phase === 'move') return;
-    var left = g.kids.some(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled && !a.toSchool && rideDone(a); });
+    var left = g.kids.some(function (a) { return a.rode && a.m <= KID_SCALE && !a.schooled && !a.toSchool && !a.moveHold && rideDone(a); }); // v138
     if (!left) return;
     if (!deskFree()) return;
     goToSchool(g);
@@ -2590,7 +2607,7 @@
             var maxStudy = 0;
             for (var si = 0; si < g.kids.length; si++) {
               var sa = g.kids[si];
-              if (!sa.toSchool || sa.schoolDesk == null) continue;
+              if (!sa.toSchool || sa.schoolDesk == null || sa.moveHold) continue; // v138: held desk kid starts/resumes on arrival at the moved desk
               var sd = placedByUid(sa.schoolDesk);
               var suc = sd ? (sd.uses || 0) : 0;
               sa.studyDur = escalatedDur(CYCLE1.SCHOOL_S, suc);
@@ -2605,6 +2622,7 @@
           }
         }
       } else if (g.phase === 'stall') {
+        if (g.kids.some(function (a) { return a.moveHold; })) g.until = Math.max(g.until, QT + 1); // v138: a held kid's timer is paused — the stage never ends under him
         if (QT >= g.until) {
           if (g.stage === 'playground') {
             if (deskPlaced()) {
@@ -3055,7 +3073,7 @@
     return best;
   }
   function tryAssignTrade(a) {
-    if (!a || a.job || a.state !== 'idle' || a.m <= KID_SCALE || !a.schooled) return false;
+    if (!a || a.job || a.state !== 'idle' || a.m <= KID_SCALE || !a.schooled || a.moveHold) return false; // v138: held at his moved desk
     var ns = newTradeStation(); // v97: a brand-new trade item gets its first use directly
     if (ns) {
       var ntrade = itemById(ns.id).trade;
@@ -4917,7 +4935,8 @@
       var h = it ? itemH(it) : 0;
       return { x: cx, y: floorY - h * 0.175 };
     }
-    if (id === 'queenschamber') return { x: cx, y: floorY - itemH(itemById(id)) * 0.42 }; // v137: her bed in the middle of the chamber
+    if (id === 'queenschamber') return { x: cx - 1.7, y: floorY - itemH(itemById(id)) / 2 + 9 }; // v138: on the leaf bed in Chris's chamber picture (template foot spot)
+    if (id === 'kitchen' || id === 'nursery' || id === 'school') return { x: cx, y: floorY - itemH(itemById(id)) / 2 + 48 }; // v138: front inside the hexagon (the tall furniture canvas puts floorY far below it)
     return { x: cx, y: floorY + 6 };
   }
   // ---- CHECKPOINT 2: flying eat/drink icons (v1 flyIcons, index.html ~973-978) ----
@@ -4987,9 +5006,15 @@
   }
   function spawnRoomSlots(room) { // v137: Nursery = 3 egg baskets, School = 4 desks, as real slots inside the room (drawer + re-pick rules apply like items)
     if (placed.some(function (p) { return p.roomUid === room.uid; })) return;
-    var spec = room.id === 'nursery' ? { id: 'eggbasket', n: 3, w: 9.69, gap: 34 } : { id: 'desk', n: 4, w: 12.5, gap: 30 };
-    for (var i = 0; i < spec.n; i++) {
-      placed.push({ uid: nextUid++, id: spec.id, cx: room.cx + (i - (spec.n - 1) / 2) * spec.gap, floorY: room.floorY - 16, w: spec.w, building: false, t0: QT, cost: 0, roomSlot: true, roomUid: room.uid });
+    // v138: slots sit ON the furniture in Chris's exact room pictures —
+    // the three nursery baskets and four school desks, at their template
+    // foot spots (world offsets from the hexagon centre).
+    var spec = room.id === 'nursery'
+      ? { id: 'eggbasket', w: 9.69, spots: [[-13.2, -55.1], [-47.1, -8.2], [28.3, 11.7]] }
+      : { id: 'desk', w: 12.5, spots: [[-20.0, 19.8], [19.8, 19.8], [-29.3, 44.9], [29.5, 44.9]] };
+    var cy = room.floorY - itemH(itemById(room.id)) / 2; // hexagon centre
+    for (var i = 0; i < spec.spots.length; i++) {
+      placed.push({ uid: nextUid++, id: spec.id, cx: room.cx + spec.spots[i][0], floorY: cy + spec.spots[i][1], w: spec.w, building: false, t0: QT, cost: 0, roomSlot: true, roomUid: room.uid });
     }
     if (room.id === 'school') for (var gi = 0; gi < GENS.length; gi++) if (GENS[gi].stage === 'playground' && GENS[gi].phase === 'wait') goToSchool(GENS[gi]);
   }
@@ -5176,6 +5201,7 @@
         activeBuild = null;
         if (!pp) { QN.busy = false; runPending(); return; }
         pp.building = false;
+        resumeAntsAfterMove(pp, false); // v138: item rebuilt at its new spot — held ant walks there, timer resumes on arrival (no-op for a fresh build)
         // The basket unlocks when BOTH the fridge and the cooler are built:
         // re-render the menu so it appears the moment the second one is revealed.
         // v48 (Chris, Nov 18): the same for the trade chain — the easels
@@ -5205,6 +5231,136 @@
       QN.dig = null;
       QN.mode = 'idle'; QN.path = []; QN.cb = null; QN.busy = false;
       runPending();
+    }
+  }
+
+  // ---- v138 (Chris, Dec 13): MOVING AN ITEM IN USE ----
+  // Chris moved the slide and spinning wheel while ants were on them and
+  // the ants kept animating in mid-air where the items used to be (the
+  // rider is drawn from his piece; release left him idle-animating at the
+  // stale spot). His chosen handling: "Ant walks to new spot, timer
+  // resumes." Picking an item up PAUSES its ant (animation stops, timer
+  // frozen, drawer occupancy kept — the item stays his); when the item is
+  // back on the floor (move cancelled, or queen finished rebuilding it at
+  // the new spot) the ant walks to it and the timer resumes from the
+  // remaining time. Destroying still releases + re-picks (v135 rule).
+  function holdAntsForMove(p) {
+    for (var i = 0; i < ANTS.length; i++) {
+      var a = ANTS[i];
+      if (a.slot && a.slot.p.uid === p.uid) {
+        if (a.state === 'ride') {
+          var spot = rideSpot(p, a.slot.piece, a.slot.k);
+          a.moveHold = { uid: p.uid, kind: 'ride', elapsed: QT - (a.arrT != null ? a.arrT : QT),
+            remaining: Math.max(0, (a.arrT != null ? a.arrT : QT) + (a.rideDur != null ? a.rideDur : CYCLE1.PLAY_S) - QT) };
+          a.state = 'idle'; a.x = spot.x; a.y = p.floorY; a.path = []; a.cb = null;
+        } else if (a.state === 'walk') {
+          a.moveHold = { uid: p.uid, kind: 'rideWalk' };
+          a.state = 'idle'; a.path = []; a.cb = null;
+        }
+      }
+      if (a.schoolDesk === p.uid && a.state !== 'gone') {
+        if (a.toSchool && !a.schooled && a.state !== 'grow') {
+          a.moveHold = { uid: p.uid, kind: 'desk', started: a.studyUntil != null,
+            remaining: a.studyUntil != null ? Math.max(0, a.studyUntil - QT) : (a.studyDur != null ? a.studyDur : CYCLE1.SCHOOL_S) };
+          a.studyUntil = null;
+        } else {
+          a.moveHold = { uid: p.uid, kind: 'deskGrown' };
+        }
+        if (a.state === 'walk' || a.state === 'idle') { a.state = 'idle'; a.path = []; a.cb = null; }
+      }
+      if (a.state === 'train' && a.train && a.train.uid === p.uid) {
+        a.moveHold = { uid: p.uid, kind: 'train', elapsed: QT - a.train.t0, remaining: Math.max(0, a.train.until - QT) };
+        a.state = 'idle'; a.path = []; a.cb = null;
+      } else if (a.tradeItem === p.uid && a.state === 'walk') {
+        a.moveHold = { uid: p.uid, kind: 'tradeWalk', trade: a.job };
+        a.state = 'idle'; a.path = []; a.cb = null;
+      }
+    }
+    if (p.id === 'nursery' || p.id === 'school') {
+      // The room's slots move WITH the room (before v138 they stayed
+      // orphaned at the old hexagon): hold their ants, lift the slots out,
+      // restore them at the room's new hexagon on resume.
+      p._heldSlots = [];
+      for (var si = placed.length - 1; si >= 0; si--) {
+        if (placed[si].roomUid !== p.uid) continue;
+        var slot = placed.splice(si, 1)[0];
+        slot._dx = slot.cx - p.cx; slot._dy = slot.floorY - p.floorY;
+        holdAntsForMove(slot);
+        p._heldSlots.push(slot);
+      }
+    }
+    if (p.id === 'eggbasket' && p.egg) p._eggHoldAt = QT; // egg clock pauses while carried
+    if (roomTimers[p.uid]) roomTimers[p.uid].pausedLeft = roomTimerLeft(p.uid); // fridge/cooler/kitchen timer pauses
+    if ((p.id === 'leafbed' || p.id === 'queenschamber') && QN.homeUid === p.uid) {
+      p._queenHome = { home: QN.home, settled: QN.settled };
+      QN.home = null; QN.settled = false; // brain timer pauses off the bed, as always
+    }
+  }
+  function resumeAntsAfterMove(p, cancelled) {
+    if (p._heldSlots) {
+      var held = p._heldSlots; p._heldSlots = null;
+      held.forEach(function (slot) {
+        slot.cx = p.cx + slot._dx; slot.floorY = p.floorY + slot._dy;
+        placed.push(slot);
+        resumeAntsAfterMove(slot, cancelled);
+      });
+    }
+    if (p.id === 'eggbasket' && p.egg && p._eggHoldAt != null) {
+      var shift = QT - p._eggHoldAt; p._eggHoldAt = null;
+      ['laidAt', 'tendDueAt', 'tendAppearedAt', 'spoilAt', 'hatchAt', 'h0'].forEach(function (k) {
+        if (p.egg[k] != null) p.egg[k] += shift;
+      });
+    }
+    if (roomTimers[p.uid] && roomTimers[p.uid].pausedLeft != null) {
+      var rt = roomTimers[p.uid];
+      rt.start = QT - (ROOM_STALL_S[rt.id] - rt.pausedLeft);
+      rt.ready = rt.pausedLeft <= 0; rt.pausedLeft = null;
+    }
+    if (p._queenHome) {
+      if (cancelled) { QN.home = p._queenHome.home; QN.settled = p._queenHome.settled && !!QN.home && Math.hypot(queen.x - QN.home.x, queen.y - QN.home.y) < 6; }
+      p._queenHome = null; // re-placed: the build script re-settles her at the new spot
+    }
+    for (var i = 0; i < ANTS.length; i++) {
+      var a = ANTS[i];
+      if (a.supply && a.supply.state === 'toRoom' && a.supply.roomUid === p.uid) {
+        // a runner heading for the moved storage room retargets its new spot
+        (function (ant) {
+          walkAnt(ant, { x: p.cx, y: p.floorY }, function () { ant.supply.state = 'unload'; ant.supply.waitUntil = QT + SUPPLY_UNLOAD_S; });
+        })(a);
+      }
+      if (!a.moveHold || a.moveHold.uid !== p.uid) continue;
+      (function (ant, hold) {
+        if (hold.kind === 'ride') {
+          ant.slot.p = p; // same piece, new placed object
+          ant.moveResume = true;
+          var spot = rideSpot(p, ant.slot.piece, ant.slot.k);
+          walkAnt(ant, { x: spot.x, y: spot.y }, function () {
+            ant.moveResume = false; ant.moveHold = null;
+            ant.state = 'ride'; ant.arrT = QT - hold.elapsed; // animation + timer resume where they paused
+          });
+        } else if (hold.kind === 'rideWalk') {
+          ant.slot.p = p; ant.moveHold = null;
+          var spot2 = rideSpot(p, ant.slot.piece, ant.slot.k);
+          walkAnt(ant, { x: spot2.x, y: spot2.y }); // arrival starts the ride normally
+        } else if (hold.kind === 'desk') {
+          walkAnt(ant, { x: p.cx, y: p.floorY }, function () {
+            ant.moveHold = null;
+            if (!hold.started) { ant.studyDur = hold.remaining; p.uses = (p.uses || 0) + 1; }
+            ant.studyUntil = QT + hold.remaining;
+            if (ant.gen && ant.studyUntil > ant.gen.until) ant.gen.until = ant.studyUntil;
+          });
+        } else if (hold.kind === 'deskGrown') {
+          walkAnt(ant, { x: p.cx, y: p.floorY }, function () { ant.moveHold = null; ant.state = 'idle'; });
+        } else if (hold.kind === 'train') {
+          walkAnt(ant, { x: p.cx, y: p.floorY }, function () {
+            ant.moveHold = null; ant.state = 'train';
+            ant.train.t0 = QT - hold.elapsed; ant.train.until = QT + hold.remaining; ant.arrT = ant.train.t0;
+          });
+        } else if (hold.kind === 'tradeWalk') {
+          ant.moveHold = null;
+          walkAnt(ant, { x: p.cx, y: p.floorY }, function () { startTrain(ant, p, hold.trade); });
+        }
+      })(a, a.moveHold);
     }
   }
   function onItemRemoved(p) {
@@ -5980,8 +6136,7 @@
     if (idx < 0) return;
     var p = placed[idx];
     cancelBuild(p.uid); // a build in progress for THIS copy stops with it
-    if (p.id === 'slide' || p.id === 'swingset' || p.id === 'teetertotter' || p.id === 'spinningcircle' || p.id === 'desk') releaseKidsFor(p); // CHECKPOINT 3: picking it up frees any kid riding it / at school there
-    if (itemById(p.id) && itemById(p.id).trade) releaseTradeFor(p); // picking it up frees any ant walking to train / training there
+    holdAntsForMove(p); // v138 (Chris): ant stops, timer pauses, item stays his — he walks to the new spot and resumes (destroy still releases + re-picks)
     if (p.id === 'garden') releaseGardenWorkers(p); // v110: weeders move to another Garden / plot while it is carried
     moveFrom = p; // keep the whole placed object, not just its spot (a moved basket keeps its eggs)
     placed.splice(idx, 1);
@@ -6003,6 +6158,7 @@
       // not a rebuild, so it is fully revealed, never building.
       moveFrom.building = false;
       placed.push(moveFrom);
+      resumeAntsAfterMove(moveFrom, true); // v138: cancelled move — ant resumes there, no penalty
       if (moveFrom.id === 'garden') onGardenBuilt(moveFrom); // v110: cancelled move — weeders come back
     }
     mode = 'idle'; carryId = null; ghost = null; moveFrom = null;
@@ -6140,6 +6296,7 @@
       // invisible). The queen walks to the spot first; the cloud starts only
       // when she arrives; the timer starts only after the item is built.
       var newPlaced = { uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost, uses: moved ? (moved.uses || 0) : 0, pieces: moved ? (moved.pieces || 0) : 0, garden: moved ? moved.garden : null, egg: moved ? (moved.egg || null) : null }; // v126: a moved basket keeps its eggs
+      if (moved) { newPlaced._heldSlots = moved._heldSlots || null; newPlaced._eggHoldAt = moved._eggHoldAt != null ? moved._eggHoldAt : null; newPlaced._queenHome = moved._queenHome || null; } // v138: held room slots / paused egg clock / queen home ride along with the move
       placed.push(newPlaced);
       if (it.id === 'garden') ensureGarden(newPlaced);
       else if (!moved) fadePlotsTouchedBy(newPlaced); // v110: building on a weeder plot fades it and moves the weeder // v39: no `used` flag — a park piece / desk is occupied while a kid is on it (slotTaken / toSchool) and FREED when he leaves; a waiting kid takes a freed one (Chris's capacity rule). The v32 "used forever" rule is gone. v97: uses = times this ITEM INSTANCE has been used (the escalation and first-use showcase are per instance, not per type — a newly-built item starts fresh at the base time). v101: pieces = seed pieces stored (storage room only, 0-100; 0 for every other item, never read).
