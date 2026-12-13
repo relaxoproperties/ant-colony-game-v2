@@ -122,6 +122,8 @@
     { id: 'easelchalk', name: 'Chalkboard', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an accountant — he keeps the books for the colony' },
     { id: 'easelmap',   name: 'Map',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
     { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
+    { id: 'benchpress', name: 'Bench press', src: 'assets/gym/bench_press/chris_ant_bench_press_empty_equipment.png?v=142', cx: 2812, floorY: 5085, w: 33.2, first: 0, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v142 gym station only, hidden card
+    { id: 'chinup', name: 'Chin-up', src: 'assets/furniture/training-camp-A/training-camp-A-chin-up-frame-twig-full.png?v=142', cx: 2812, floorY: 5085, w: 32, first: 0, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v142 gym station only, hidden card
     { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 0, trade: 'runner', desc: 'Trains a runner — he carries seed pieces home' }
   ];
   // v101 (Chris, Dec 6): the scout's FREE item is the MAP easel — the
@@ -160,9 +162,11 @@
     { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v138.png?v=138', thumb: 'background-size:175% auto;background-position:center top;', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Stores seeds — runners pile seed balls here' },
     { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water for the colony — the queen eats and drinks here' },
     { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room — kids study here until they grow up' },
-    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four beds — tired ants rest here' }
+    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four beds — tired ants rest here' },
+    { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v142.png?v=142', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swings, teeter totter and spinner in one room — babies play here' },
+    { id: 'gym', name: 'Gym', src: 'assets/items/gym-room-v142.png?v=142', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Treadmill, dumbbells, bench press and chin-up — soldiers train here' }
   ];
-  var IDEA_ROOMS = ['queenschamber', 'nursery', 'foodstorage', 'kitchen', 'school', 'clinic'];
+  var IDEA_ROOMS = ['kitchen', 'playground', 'school', 'clinic', 'garden', 'queenschamber', 'nursery', 'gym', 'foodstorage']; // v142
   var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS, ROOM_ITEMS);
   var IMGS = {};
   ALL_ITEMS.forEach(function (it) {
@@ -221,14 +225,13 @@
   // Chamber/Nursery/Food Storage; 12 = the two not gotten + Kitchen;
   // 15 = the two not gotten + School. One room revealed per milestone.
   var revealedRooms = {};
-  var roomIdeaRemaining = ['queenschamber', 'nursery', 'foodstorage'];
+  var roomIdeaRemaining = ['kitchen', 'playground', 'school']; // v142 1-brain pool
   var roomIdeaDone = {};
   var roomIdeaGame = null, roomIdeaSched = false;
+  var ROOM_IDEA_ADD = { 3:'clinic', 7:'garden', 12:'queenschamber', 14:'nursery', 16:'gym', 18:'foodstorage' }; // v142 every two brains; 5 storage, 9 squirrel video, 10 bank controlled
   function roomIdeaPool(milestone) {
-    var pool = roomIdeaRemaining.slice();
-    if (milestone === 12 && pool.indexOf('kitchen') < 0 && !revealedRooms.kitchen) pool.push('kitchen');
-    if (milestone === 15 && pool.indexOf('school') < 0 && !revealedRooms.school) pool.push('school');
-    if (milestone === 18 && pool.indexOf('clinic') < 0 && !revealedRooms.clinic) pool.push('clinic'); // v140
+    var pool = roomIdeaRemaining.slice(), add = ROOM_IDEA_ADD[milestone];
+    if (add && pool.indexOf(add) < 0 && !revealedRooms[add]) pool.push(add);
     return pool;
   }
   function startRoomIdeaGame(milestone) {
@@ -280,7 +283,8 @@
     if (id === 'dumbbell' || id === 'bonsai' || id === 'easelchalk' || id === 'treadmill') return tradeUnlocked && tradeGateOpen();
     if (id === 'storageroom') return storageUnlocked;
     if (IDEA_ROOMS.indexOf(id) >= 0) return !!revealedRooms[id]; // v137: hidden until the idea game reveals it
-    if (id === 'garden') return isBuilt('bonsai') || isBuilt('garden') || ANTS.some(function (a) { return a.job === 'weeder'; }); // v110: the weeder's room is offered once his training item is built
+    if (id === 'benchpress' || id === 'chinup') return false; // v142 gym stations only, never menu cards
+    if (id === 'garden') return !!revealedRooms.garden; // v142 garden joins idea pools at 7
     return bedGate;
   }
   var TRAINED = { miner: false, scout: false }; // v112: set in finishTrain when training COMPLETES (job assigned at goToTrade is not trained yet)
@@ -1103,7 +1107,7 @@
     // Brain earning CONTINUES past 5 toward 10 — nothing is capped here;
     // the 10th-brain bank game is untouched (cp6's own poll).
     if (BR.brains === 5 && !storageUnlocked && !storageIdeaGame && !storageIdeaSched) { storageIdeaSched = true; setTimeout(function () { storageIdeaSched = false; startStorageIdeaGame(); }, 500); }
-    if ((BR.brains === 7 || BR.brains === 12 || BR.brains === 15 || BR.brains === 18) && !roomIdeaDone[BR.brains] && !roomIdeaGame && !roomIdeaSched) { var _ms = BR.brains; roomIdeaSched = true; setTimeout(function () { roomIdeaSched = false; startRoomIdeaGame(_ms); }, 500); } // v137 room idea game
+    if ((BR.brains === 1 || BR.brains === 3 || BR.brains === 7 || BR.brains === 12 || BR.brains === 14 || BR.brains === 16 || BR.brains === 18) && !roomIdeaDone[BR.brains] && !roomIdeaGame && !roomIdeaSched) { var _ms = BR.brains; roomIdeaSched = true; setTimeout(function () { roomIdeaSched = false; startRoomIdeaGame(_ms); }, 500); } // v137 room idea game
     var n = BRAIN_COINS[0] + Math.floor(Math.random() * (BRAIN_COINS[1] - BRAIN_COINS[0] + 1));
     if (placed.some(function (p) { return p.id === 'queenschamber' && !p.building; })) n += 1; // v137: chamber bed brain timer pays +$1
     BR.coins += n;
@@ -2085,6 +2089,7 @@
         a.rideDur = escalatedDur(CYCLE1.PLAY_S, pc);
         a.slot.p.uses = pc + 1;
         RIDE_COUNT[a.slot.piece] = (RIDE_COUNT[a.slot.piece] || 0) + 1;
+        if (a.slot.p.roomSlot) { var _pr = placedByUid(a.slot.p.roomUid); if (_pr && _pr.id === 'playground') roomBonus(a.slot.p.cx, a.slot.p.floorY - 20); } // v142 +$1 playground ride
       }
       // v39: no `used` on the desk either — a desk FREES when its kid
       // leaves it for the next thing, never on grow (v43 drawer rule: the
@@ -2930,7 +2935,8 @@
   var KS_RAKE = loadLoopFrames({ dir: 'assets/garden/rake/chris_ant_garden_plow_hoe_v2_', n: 16, fps: 8, ax: 92, ay: 202, s: 0.115 }); // v110: existing garden plow/hoe loop, reused for the working weeder
   var KS_GYM = {
     treadmill: loadLoopFrames({ dir: 'assets/gym/treadmill_run/chris_ant_treadmill_run_', n: 16, fps: 16, ax: 220, ay: 394 }),
-    curls: loadLoopFrames({ dir: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_', n: 24, fps: 8, ax: 150, ay: 334 }) // v112: bench press removed (Chris, Dec 12)
+    curls: loadLoopFrames({ dir: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_', n: 24, fps: 8, ax: 150, ay: 334 }),
+    bench: loadLoopFrames({ dir: 'assets/gym/bench_press/chris_ant_bench_press_', n: 24, fps: 8, ax: 235, ay: 330 }) // v142 bench animation back in gym
   };
   // v112 (Chris, Dec 12): the microscope is REMOVED entirely (it served no
   // purpose) — item, training visual and menu card all gone.
@@ -2940,6 +2946,7 @@
     if (itemId === 'easelmap') return KS_MAP;
     if (itemId === 'dumbbell') return KS_GYM.curls;
     if (itemId === 'treadmill') return KS_GYM.treadmill;
+    if (itemId === 'benchpress') return KS_GYM.bench;
     return null;
   }
   function drawTrainLoop(loop, d, t0) {
@@ -2958,6 +2965,7 @@
     if (!tr) return;
     var p = placedByUid(tr.uid);
     if (!p) return;
+    if (tr.itemId === 'chinup') { var bob = Math.sin((QT - tr.t0) * 4) * 6; drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', p.cx, p.floorY - 30 + bob, false, a.m); return; } // v142 front ant up/down at bar
     if (tr.itemId === 'bonsai') { drawBonsaiPrune(a, p); return; } // v110: the bonsai stays visible; the ant prunes it
     var loop = trainLoopFor(tr.itemId);
     if (loop) {
@@ -3000,7 +3008,7 @@
     var out = [];
     for (var i = 0; i < placed.length; i++) {
       var p = placed[i], it = itemById(p.id);
-      if (it && it.trade === trade && !p.building) out.push(p);
+      if (it && (p.slotTrade || it.trade) === trade && !p.building) out.push(p); // v142 gym treadmill = soldier station
     }
     return out;
   }
@@ -3084,7 +3092,7 @@
     var best = null;
     for (var i = 0; i < placed.length; i++) {
       var p = placed[i], it = itemById(p.id);
-      if (!it || !it.trade || p.building) continue;
+      if (!it || !(p.slotTrade || it.trade) || p.building) continue;
       if (p.uses > 0) continue; // already used — not new
       if (tradeItemBusy(p.uid)) continue;
       if (!best || p.uid > best.uid) best = p; // most recently built new station
@@ -3093,11 +3101,12 @@
   }
   function tryAssignTrade(a) {
     if (!a || a.job || a.state !== 'idle' || a.m <= KID_SCALE || !a.schooled || a.moveHold) return false;
-    if (openRoomJobs().length && Math.random()<0.5 && tryAssignRoomJob(a)) return true; // v140 random room-job choice
+    var _opts = openRoomJobs().length + TRADE_ORDER.filter(function (t) { return !!tradeFreeStation(t); }).length; // v142 random career among free trades + built-room jobs with a slot
+    if (_opts && Math.random() < openRoomJobs().length / _opts && tryAssignRoomJob(a)) return true;
     if (!pickTrade() && tryAssignRoomJob(a)) return true;
     var ns = newTradeStation(); // v97: a brand-new trade item gets its first use directly
     if (ns) {
-      var ntrade = itemById(ns.id).trade;
+      var ntrade = ns.slotTrade || itemById(ns.id).trade;
       goToTrade(a, ns, ntrade);
       return true;
     }
@@ -4942,7 +4951,10 @@
     if(!room||room.building){resetRoomJobAnt(a);return;}
     if(a.patient)return;
     var c=roomCentre(room),s=stationSpot(rj.role,room);
-    if(rj.phase==='train'&&QT>=rj.until){rj.trained=true;rj.phase='station';rj.until=QT+3;renderMenu();return;}
+    if(rj.phase==='train'&&QT>=rj.until){rj.trained=true;rj.phase='station';rj.until=QT+3;
+      if(rj.role==='nurse'){var _ns=ANTS.filter(function(x){return x.job==='nurse'&&x.roomJob&&x.roomJob.roomUid===rj.roomUid&&x.roomJob.trained;});
+        if(_ns.length===2){var _pick=_ns[Math.floor(Math.random()*2)];_ns.forEach(function(x){x.roomJob.duty=(x===_pick?'nursery':'clinic');});}} // v142 one nurse randomly to nursery, permanent
+      renderMenu();return;}
     if(!rj.trained)return;
     if(rj.role==='culinary'){
       if(QT>=rj.until){rj.idx=(rj.idx+1)%2;var tx=c.x+(rj.idx?-42:38),ty=c.y-24;roomJobWalk(a,tx,ty,'station',6);}return;}
@@ -5033,7 +5045,7 @@
       return { x: cx, y: floorY - h * 0.175 };
     }
     if (id === 'queenschamber') return { x: cx - 1.7, y: floorY - itemH(itemById(id)) / 2 + 9 }; // v138: on the leaf bed in Chris's chamber picture (template foot spot)
-    if (id === 'kitchen' || id === 'nursery' || id === 'school' || id === 'clinic') return { x: cx, y: floorY - itemH(itemById(id)) / 2 + 48 }; // v138: front inside the hexagon (the tall furniture canvas puts floorY far below it)
+    if (id === 'kitchen' || id === 'nursery' || id === 'school' || id === 'clinic' || id === 'playground' || id === 'gym') return { x: cx, y: floorY - itemH(itemById(id)) / 2 + 48 }; // v138: front inside the hexagon (the tall furniture canvas puts floorY far below it)
     return { x: cx, y: floorY + 6 };
   }
   // ---- CHECKPOINT 2: flying eat/drink icons (v1 flyIcons, index.html ~973-978) ----
@@ -5106,13 +5118,18 @@
     // v138: slots sit ON the furniture in Chris's exact room pictures —
     // the three nursery baskets and four school desks, at their template
     // foot spots (world offsets from the hexagon centre).
-    var spec = room.id === 'nursery'
-      ? { id: 'eggbasket', w: 9.69, spots: [[-13.2, -55.1], [-47.1, -8.2], [28.3, 11.7]] }
-      : { id: 'desk', w: 12.5, spots: [[-20.0, 19.8], [19.8, 19.8], [-29.3, 44.9], [29.5, 44.9]] };
+    var specs = room.id === 'nursery' ? [{ id: 'eggbasket', w: 9.69, spots: [[-13.2, -55.1], [-47.1, -8.2], [28.3, 11.7]] }]
+      : room.id === 'playground' ? [ // v142 four park slots on the approved furniture
+          { id: 'swingset', w: 26.0, spots: [[18, -28]] }, { id: 'slide', w: 21.5, spots: [[-42, 8]] },
+          { id: 'spinningcircle', w: 27.7, spots: [[42, 18]] }, { id: 'teetertotter', w: 34.6, spots: [[-18, 52]] }]
+      : room.id === 'gym' ? [ // v142 four soldier stations; treadmill slot trains soldier here
+          { id: 'chinup', w: 32, trade: 'soldier', spots: [[-28, -18]] }, { id: 'benchpress', w: 33.2, trade: 'soldier', spots: [[38, -8]] },
+          { id: 'dumbbell', w: 23.5, trade: 'soldier', spots: [[-38, 52]] }, { id: 'treadmill', w: 34.5, trade: 'soldier', spots: [[38, 52]] }]
+      : [{ id: 'desk', w: 12.5, spots: [[-20.0, 19.8], [19.8, 19.8], [-29.3, 44.9], [29.5, 44.9]] }];
     var cy = room.floorY - itemH(itemById(room.id)) / 2; // hexagon centre
-    for (var i = 0; i < spec.spots.length; i++) {
-      placed.push({ uid: nextUid++, id: spec.id, cx: room.cx + spec.spots[i][0], floorY: cy + spec.spots[i][1], w: spec.w, building: false, t0: QT, cost: 0, roomSlot: true, roomUid: room.uid });
-    }
+    specs.forEach(function (spec) { spec.spots.forEach(function (sp) {
+      placed.push({ uid: nextUid++, id: spec.id, cx: room.cx + sp[0], floorY: cy + sp[1], w: spec.w, building: false, t0: QT, cost: 0, roomSlot: true, roomUid: room.uid, slotTrade: spec.trade || null, hideSlot: (room.id === 'playground' || room.id === 'gym') });
+    }); });
     if (room.id === 'school') for (var gi = 0; gi < GENS.length; gi++) if (GENS[gi].stage === 'playground' && GENS[gi].phase === 'wait') goToSchool(GENS[gi]);
   }
   function kitchenBountyMult(uid){var room=placedByUid(uid);if(!room)return 1;var c=roomCentre(room),f=false,w=false;placed.forEach(function(p){if(hexDist(p.cx,p.floorY,c.x,c.y,HEXW)<=0){if(p.id==='fridge')f=true;if(p.id==='watercooler')w=true;}});return (f&&w)?2:1;} // v140
@@ -5223,7 +5240,7 @@
           });
         });
       } else settleChamber();
-    } else if (id === 'storageroom' || id === 'garden' || id === 'nursery' || id === 'foodstorage' || id === 'school' || id === 'clinic') {
+    } else if (id === 'storageroom' || id === 'garden' || id === 'nursery' || id === 'foodstorage' || id === 'school' || id === 'clinic' || id === 'playground' || id === 'gym') {
       // v101: the queen has no reaction to the storage room — the SUPPLY
       // CHAIN ants go there. She walks to the spot, then returns home.
       // (Without a case here she would stay busy forever after the build:
@@ -5314,7 +5331,7 @@
         // auto-open switches to its tab) the moment the build completes.
         if (job.id === 'eggbasket' || job.id === 'fridge' || job.id === 'watercooler' || job.id === 'globe' || job.id === 'bonsai' || job.id === 'easelchalk' || job.id === 'easelmap' || job.id === 'storageroom' || job.id === 'garden') renderMenu();
         if (job.id === 'garden') onGardenBuilt(pp); // v110: plot weeders move in, plots fade
-        if (job.id === 'nursery' || job.id === 'school') spawnRoomSlots(pp); // v137: 3 baskets / 4 desks inside the room
+        if (job.id === 'nursery' || job.id === 'school' || job.id === 'playground' || job.id === 'gym') spawnRoomSlots(pp); // v137: 3 baskets / 4 desks inside the room
         if (IDEA_ROOMS.indexOf(job.id) >= 0) renderMenu();
         // The timer starts ONLY after the item is built (cloud gone), never
         // while the cloud is still going.
@@ -5476,7 +5493,7 @@
     }
     for (var j = basketQueue.length - 1; j >= 0; j--) if (basketQueue[j].uid === p.uid) basketQueue.splice(j, 1); // v126: only this basket's jobs
     if (id === 'fridge' || id === 'watercooler' || id === 'kitchen') clearRoomTimer(p.uid); // v126: only this copy's timer
-    if (id === 'nursery' || id === 'school') { // v137: destroying the room removes its slots (kids/eggs re-pick via releaseKidsFor)
+    if (id === 'nursery' || id === 'school' || id === 'playground' || id === 'gym') { // v137/v142: destroying the room removes its slots (kids/eggs re-pick via releaseKidsFor)
       for (var si = placed.length - 1; si >= 0; si--) if (placed[si].roomUid === p.uid) { var slot = placed.splice(si, 1)[0]; releaseKidsFor(slot); }
     }
     if (id === 'queenschamber' && QN.homeUid === p.uid) { QN.home = null; QN.settled = false; QN.homeUid = null; }
@@ -6299,6 +6316,7 @@
       if (drawBack) {
       drawWeedPlots(); // v110: auto-plots + growing vegetation on their hexagons
       placed.forEach(function (p) {
+        if (p.hideSlot) return; // v142 room furniture already shows the equipment; rider/training loops draw the ant
         // v34: a hatching basket draws v1's cracking-egg timeline, not the plain basket.
         if (p.id === 'eggbasket' && p.egg && p.egg.state === 'hatch') { drawHatchBasket(p); return; }
         // v39 fix 2: a desk with a kid STUDYING at it is hidden — the ksDesk
@@ -6566,9 +6584,9 @@
     _startStorageIdeaGame: startStorageIdeaGame, // v106: harness scaffolding (re-runs the game for the other two spots, like cp6's startIdeaGame)
     _acceptStorageIdea: acceptStorageIdea, // v106: harness scaffolding
     _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
-    _roomIdea: function () { return { revealed: Object.assign({}, revealedRooms), remaining: roomIdeaRemaining.slice(), done: Object.assign({}, roomIdeaDone), game: !!roomIdeaGame, pool7: roomIdeaPool(7), pool12: roomIdeaPool(12), pool15: roomIdeaPool(15) }; },
+    _roomIdea: function () { return { revealed: Object.assign({}, revealedRooms), remaining: roomIdeaRemaining.slice(), done: Object.assign({}, roomIdeaDone), game: !!roomIdeaGame, pool1: roomIdeaPool(1), pool3: roomIdeaPool(3), pool7: roomIdeaPool(7), pool12: roomIdeaPool(12), pool14: roomIdeaPool(14), pool16: roomIdeaPool(16), pool18: roomIdeaPool(18) }; },
     _startRoomIdeaGame: startRoomIdeaGame, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
-    _roomIdeaReset: function () { revealedRooms = {}; roomIdeaRemaining = ['queenschamber', 'nursery', 'foodstorage']; roomIdeaDone = {}; roomIdeaGame = null; roomIdeaSched = false; renderMenu(); },
+    _roomIdeaReset: function () { revealedRooms = {}; roomIdeaRemaining = ['kitchen', 'playground', 'school']; roomIdeaDone = {}; roomIdeaGame = null; roomIdeaSched = false; renderMenu(); },
     _revealRoom: function (id) { revealedRooms[id] = true; renderMenu(); },
     _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
     _riderDrawY: riderDrawY, _swingRiderDy: SWING_RIDER_DY, _bonsaiPruneSpec: bonsaiPruneSpec, _stepWeederAnt: stepWeederAnt, // v117: swing seat offset, bonsai tending spec, weeder wander/work movement (harness)
@@ -6774,7 +6792,7 @@
     if (tradeWorkerCount('scout') === 0) return 'Train a grown ant at the map easel to become a scout — he explores the surface and finds seeds.';
     if (storageUnlocked && !isBuilt('storageroom')) return 'You had an idea! Build a storage room on the cube tab to store seeds.'; // v106: the room comes from the 5-brain idea, not from the scout finding a seed
     if (!isBuilt('bonsai')) return 'Build the bonsai tree on the hammer tab to train a weeder — he grows food, water and seed money.';
-    if (!isBuilt('garden')) return 'Build a Garden on the cube tab — up to four weeders can work its quadrants.';
+    if (revealedRooms.garden && !isBuilt('garden')) return 'Build a Garden on the cube tab — up to four weeders can work its quadrants.';
     if (!isBuilt('easelchalk')) return 'Build the chalkboard on the hammer tab to train an accountant — he keeps the books.'; // v114: never name a future idea/prize
     if (!isBuilt('treadmill')) return 'Build the treadmill on the hammer tab to train a runner — he carries seed pieces home.';
     if (tradeWorkerCount('soldier') === 0) return 'Train a grown ant at the dumbbells to become a soldier — he patrols the mound and protects the colony.';
