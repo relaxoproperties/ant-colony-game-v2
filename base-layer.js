@@ -140,7 +140,7 @@
   // SUPERSEDED.)
   var ROOM_ITEMS = [
     { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room.png?v=108', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — runners pile seed balls here' },
-    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room.png?v=110', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Four garden boxes — weeders grow food, water and seed money here' }
+    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v136.png?v=136', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'One giant garden bed, four quadrants — weeders grow food, water and seed money here' }
   ];
   var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS, ROOM_ITEMS);
   var IMGS = {};
@@ -384,7 +384,7 @@
   var ELEVATOR_POLY = [[2808, 4778], [2825, 4778], [2831, 4824], [2821, 4864], [2832, 4904], [2824, 4944], [2833, 4968], [2833, 4992], [2801, 4992], [2801, 4966], [2810, 4938], [2802, 4898], [2811, 4858], [2803, 4818]];
   var ELEVATOR_BASE_Y = 4992; // the shaft's foot / hole bottom: feet above = behind, below = in front
   function rectOverlapsElevator(cx, floorY, w, h) { return rectsOverlap(rectOf(cx, floorY, w, h), ELEVATOR_BOX); }
-  function elevatorBehind(x, y) { return y < ELEVATOR_BASE_Y && x > ELEVATOR_BOX.x0 - 24 && x < ELEVATOR_BOX.x1 + 24; }
+  function elevatorBehind(x, y) { return y < ELEVATOR_BASE_Y && x > ELEVATOR_BOX.x0 - 6 && x < ELEVATOR_BOX.x1 + 6; } // v136: was +-24 (80 wide vs Chris's 32-wide shaft) — same oversized-zone flaw as the mound; occlusion poly already matched the shaft, classification now does too
   function antDrawY(a) { // the y an underground ant is actually drawn at (scout delivery legs draw at S.under)
     if (a.job === 'scout' && a.scout && a.scout.under && (a.scout.state === 'down' || a.scout.state === 'rest' || a.scout.state === 'downOut')) return a.scout.under.y;
     return a.y;
@@ -403,48 +403,19 @@
     if (typeof window !== 'undefined' && window.BASE_FOG) window.BASE_FOG.draw();
     ctx.restore();
   }
-  // Upstairs end of the same elevator: the mound. Measured from map-hd.jpg:
-  // dome x~2755-2865, y~4965-5035, hole on its front face. Same depth rule
-  // with the mound's foot as the base line; ants emerging/entering at the
-  // hole itself always draw in front (they are IN the doorway).
-  var MOUND_DEPTH_POLY = [[2762, 4986], [2792, 4966], [2840, 4966], [2866, 4992], [2862, 5028], [2828, 5040], [2780, 5038], [2756, 5018]];
-  var MOUND_BASE_Y = 5028;
-  function moundBehind(x, y) { return y < MOUND_BASE_Y && x > 2740 && x < 2882; }
-  // v134 (Chris, Dec 12): the v128 mound redraw painted ONLY art.map clipped
-  // to the octagon, covering the wide-grass feather + dug-mound stamp the
-  // surface stack had already drawn — a dark octagon patch around the mound
-  // upstairs. Fix: snapshot the mound region off the canvas BEFORE the
-  // behind-ants draw, then restore those exact pixels clipped to the
-  // polygon over them. Depth rule unchanged, patch gone.
-  var moundSnapC = null, moundSnap = null;
-  function captureMound() {
-    moundSnap = null;
-    if (typeof ctx === 'undefined' || !ctx.canvas || !ctx.getTransform) return;
-    var t = ctx.getTransform();
-    var pts = MOUND_DEPTH_POLY.map(function (p) { return [t.a * p[0] + t.c * p[1] + t.e, t.b * p[0] + t.d * p[1] + t.f]; });
-    var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
-    var sx = Math.max(0, Math.floor(Math.min.apply(null, xs))), sy = Math.max(0, Math.floor(Math.min.apply(null, ys)));
-    var ex = Math.min(ctx.canvas.width, Math.ceil(Math.max.apply(null, xs))), ey = Math.min(ctx.canvas.height, Math.ceil(Math.max.apply(null, ys)));
-    if (ex <= sx || ey <= sy) return;
-    if (!moundSnapC) moundSnapC = document.createElement('canvas');
-    if (moundSnapC.width !== ex - sx || moundSnapC.height !== ey - sy) { moundSnapC.width = ex - sx; moundSnapC.height = ey - sy; }
-    var g = moundSnapC.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
-    g.clearRect(0, 0, ex - sx, ey - sy);
-    g.drawImage(ctx.canvas, sx, sy, ex - sx, ey - sy, 0, 0, ex - sx, ey - sy);
-    moundSnap = { sx: sx, sy: sy, pts: pts };
-  }
-  function drawMoundDepth(withFog) { // restore the exact pre-ant mound pixels over the ants behind it
-    if (typeof ctx === 'undefined' || !moundSnap || !moundSnapC) return;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.beginPath();
-    moundSnap.pts.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
-    ctx.closePath(); ctx.clip();
-    ctx.drawImage(moundSnapC, moundSnap.sx, moundSnap.sy);
-    ctx.restore();
-  }
+  // Upstairs end of the same elevator: the mound. v136 (Chris, Dec 13):
+  // "we didn't have any problems upstairs before we made the elevator
+  // downstairs... What we used to do upstairs is that the ants just
+  // wouldn't walk through it, so by walking around it we were avoiding
+  // the whole problem." Correct: the v128 upstairs occlusion (and its
+  // v134 dark-patch snapshot fix) is REMOVED, restoring pre-elevator
+  // behaviour. Walk-around routing (v113/v125) keeps every ant's body
+  // clear of the mound body box (MOUND_BOX x 2774-2825, y 4981-5027,
+  // expanded by body clearance), so no ant overlaps the mound picture
+  // and none needs hiding — front (his red path), beside, and behind
+  // all stay fully visible. Hole entry/exit unchanged. The DOWNSTAIRS
+  // shaft depth above is untouched.
+  function moundBehind(x, y) { return false; } // v136: no upstairs occlusion
   // ---- v112/v115/v125 (Chris, Dec 12): ants walk AROUND items/objects ----
   // Visibility-graph routing over item/object boxes expanded by the
   // walker's BODY footprint (Minkowski sum), not just his feet point.
@@ -469,7 +440,7 @@
   // relative to the room centre cx / floorY).
   var ANT_CLEAR_X = 11.5, ANT_CLEAR_TOP = 1.5, ANT_CLEAR_BOT = 12.5;
   var ROOM_FURNITURE = {
-    garden: [[-51.8, -0.8, -124.5, -102.4], [0.8, 51.9, -124.5, -102.4], [-64.4, -33.3, -93.4, -43.4], [33.3, 64.4, -93.4, -43.4]],
+    garden: [], // v136: one giant bed — weeders stand IN their quadrant, so no furniture obstacle (was four box obstacles)
     storageroom: [[-63.8, -43.5, -97.6, -75.5], [43.5, 63.7, -97.6, -75.5], [-48.1, -29.7, -122.4, -102.4], [29.5, 47.9, -122.4, -102.4], [-33.8, -21.7, -139.1, -122.2], [-19.8, -7.8, -140.0, -123.1]]
   };
   function expandBox(b, scale) {
@@ -3993,7 +3964,7 @@
         ctx.restore();
       }; })(G) });
     }
-    if (!sfOn) { captureMound(); upDraw(true, false); drawMoundDepth(false); upDraw(false, false); return; }
+    if (!sfOn) { upDraw(false, false); return; } // v136: no mound occlusion upstairs
     var i, j, a;
     ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; // v1 drawUpSeeds (placeholder seed shape)
     for (i = 0; i < SCOUT_SMALL.length; i++) {
@@ -4045,10 +4016,10 @@
         if (SP.carrying) { ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.ellipse(SP.x, SP.y - 12, 2.2, 1.5, 0.4, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); } // the mini piece he carries, over his head like the scout's carried seed
       }; })(SP) });
     }
-    captureMound(); upDraw(true, false); drawMoundDepth(false); upDraw(false, false); // v128 mound depth, v134 exact-pixel snapshot
+    upDraw(false, false); // v136: ants walk AROUND the mound (v113) — no occlusion redraw
     var fc = sfFogCanvas(now); // v1 drawUp: the fog over the map (NP5 fog of war)
     if (fc) { ctx.save(); ctx.globalAlpha = SCOUT_FOG_ALPHA; ctx.imageSmoothingEnabled = true; ctx.drawImage(fc, 0, 0, SF_FW * SCOUT_FC, SF_FH * SCOUT_FC); ctx.restore(); }
-    captureMound(); upDraw(true, true); drawMoundDepth(true); upDraw(false, true); // v128: runners keep v111 after-fog visibility, still depth-sorted at the mound (v134 snapshot incl. fog)
+    upDraw(false, true); // v136: runners keep v111 after-fog visibility; no mound occlusion
   }
   // ---- v101: THE BIG REDESIGN — the supply chain (Chris, Dec 6) ----
   // When the scout finds a seed, the player builds a STORAGE ROOM (cube
@@ -4303,14 +4274,20 @@
   var GARDEN_REWARD_PER_ANT = { food: 3, water: 3, money: 2 };
   var WEED_PLOTS = []; // {id, antId, cellK, x, y, t, ready, growth, fading, fade}
   var weedPlotN = 0;
-  // Box centres / soil / work spots relative to the room centre, matching
-  // garden-room.png (two boxes along the back, one on each side, centre
-  // and front clear). World units; room width is HEXW.
+  // v136 (Chris, Dec 13): ONE GIANT GARDEN BED (garden-room-v136.png,
+  // hexagon-shaped, filling the room) instead of four plant holders —
+  // the rake animation never matched standing beside a box. The bed is
+  // divided into four QUADRANTS purely as assignment areas: max 4
+  // weeders, one per quadrant, each raking IN his quadrant while
+  // vegetation grows there. Same room rules, same animation.
+  // Quadrant centres / soil / work spots relative to the room centre,
+  // matching the bed picture (soil hex x +-55, y +-47 world units;
+  // cross dividers on the centre lines). Room width is HEXW.
   var GARDEN_BOXES = [
-    { x: -26.3, y: -43.5, soilX: -26.3, soilY: -47, soilW: 42, soilH: 9, workX: -26.3, workY: -27 },
-    { x: 26.3, y: -43.5, soilX: 26.3, soilY: -47, soilW: 42, soilH: 9, workX: 26.3, workY: -27 },
-    { x: -45.1, y: 1.6, soilX: -45.1, soilY: -3, soilW: 17, soilH: 38, workX: -28, workY: 9 },
-    { x: 45.1, y: 1.6, soilX: 45.1, soilY: -3, soilW: 17, soilH: 38, workX: 28, workY: 9 }
+    { x: -28, y: -24, soilX: -28, soilY: -24, soilW: 48, soilH: 40, workX: -28, workY: -18 },
+    { x: 28, y: -24, soilX: 28, soilY: -24, soilW: 48, soilH: 40, workX: 28, workY: -18 },
+    { x: -28, y: 24, soilX: -28, soilY: 24, soilW: 48, soilH: 40, workX: -28, workY: 30 },
+    { x: 28, y: 24, soilX: 28, soilY: 24, soilW: 48, soilH: 40, workX: 28, workY: 30 }
   ];
   function gardenCenter(p) { var it = itemById(p.id); return { x: p.cx, y: p.floorY - (it ? itemH(it) : p.w * 0.8) / 2 }; }
   function ensureGarden(p) { if (!p.garden) p.garden = { t: 0, ready: false, growth: 0.12, lastWorkers: 0 }; return p.garden; }
@@ -4402,7 +4379,7 @@
       var p = placedByUid(a.weed.gardenUid);
       if (!p || p.id !== 'garden' || p.building) return null;
       var c = gardenCenter(p), b = GARDEN_BOXES[a.weed.box] || GARDEN_BOXES[0];
-      var rx = a.weed.box < 2 ? 13 : 5, ry = a.weed.box < 2 ? 4 : 15; // back boxes: side to side; side boxes: up and down their length
+      var rx = 14, ry = 10; // v136: roam his quadrant of the giant bed, raking as he goes
       return { x: c.x + b.workX + Math.cos(ang) * rx, y: c.y + b.workY + Math.sin(ang) * ry };
     }
     return null;
@@ -4545,7 +4522,7 @@
   function drawGardenVegetation(p) {
     if (p.building) return;
     var g = ensureGarden(p), c = gardenCenter(p);
-    GARDEN_BOXES.forEach(function (b, i) { drawVegetation(c.x + b.soilX, c.y + b.soilY, b.soilW * 0.88, b.soilH, g.growth, p.uid * 10 + i + 1); });
+    GARDEN_BOXES.forEach(function (b, i) { drawVegetation(c.x + b.soilX, c.y + b.soilY + 4, b.soilW * 0.88, b.soilH * 0.72, g.growth, p.uid * 10 + i + 1); }); // v136: sprouts stay inside the quadrant soil, never over the bed edging
   }
   function drawWeedBubbles(now) {
     // Countdowns above the plot / Garden, then the harvest bubble at 00:00.
@@ -6306,7 +6283,7 @@
     if (tradeWorkerCount('scout') === 0) return 'Train a grown ant at the map easel to become a scout — he explores the surface and finds seeds.';
     if (storageUnlocked && !isBuilt('storageroom')) return 'You had an idea! Build a storage room on the cube tab to store seeds.'; // v106: the room comes from the 5-brain idea, not from the scout finding a seed
     if (!isBuilt('bonsai')) return 'Build the bonsai tree on the hammer tab to train a weeder — he grows food, water and seed money.';
-    if (!isBuilt('garden')) return 'Build a Garden on the cube tab — up to four weeders can work its boxes.';
+    if (!isBuilt('garden')) return 'Build a Garden on the cube tab — up to four weeders can work its quadrants.';
     if (!isBuilt('easelchalk')) return 'Build the chalkboard on the hammer tab to train an accountant — he keeps the books.'; // v114: never name a future idea/prize
     if (!isBuilt('treadmill')) return 'Build the treadmill on the hammer tab to train a runner — he carries seed pieces home.';
     if (tradeWorkerCount('soldier') === 0) return 'Train a grown ant at the dumbbells to become a soldier — he patrols the mound and protects the colony.';
