@@ -1257,22 +1257,18 @@
   // existing stall-end rule runs startGrow — the kid grows up (1.2s, v1
   // CYCLE1.GROW_S) — so the grow IS triggered by the desk timer completing.
   function drawSchoolStageTimer(now) {
-    for (var i = 0; i < GENS.length; i++) {
-      var g = GENS[i];
-      if (g.stage !== 'kidschool' || g.phase !== 'stall') continue;
-      for (var j = 0; j < g.kids.length; j++) {
-        var a = g.kids[j];
-        if (!a.toSchool || a.schoolDesk == null || a.state !== 'idle') continue;
-        var d = placedByUid(a.schoolDesk);
-        if (!d) continue;
-        // v97: per-desk-instance timer — this kid's own remaining study
-        // time (from HIS desk's use count), not the stage time. A kid at
-        // a new desk shows ~10 s even while a sibling at an old desk
-        // shows minutes. Falls back to the stage time if studyUntil was
-        // never set (defensive; the stall transition always sets it).
-        var end = (a.studyUntil != null ? a.studyUntil : g.until);
-        drawTag(d.cx, d.floorY - KSDESK_W - 8, brainMmss(end - QT), 1, 0);
-      }
+    // v143: draw per-ant, not per-generation. A kid can reach a desk while
+    // his sibling is still riding (gen still 'playground'), so gating on
+    // g.stage==='kidschool' && phase==='stall' hid his timer (Chris photo).
+    // Timer shows above desk while he occupies it, incl 00:00, until leaves.
+    for (var i = 0; i < ANTS.length; i++) {
+      var a = ANTS[i];
+      if (a.schoolDesk == null || a.studyUntil == null) continue;
+      if (!a.toSchool && !a.schooled) continue;
+      if (a.state !== 'idle' && a.state !== 'grow') continue;
+      var d = placedByUid(a.schoolDesk);
+      if (!d) continue;
+      drawTag(d.cx, d.floorY - KSDESK_W - 8, brainMmss(a.studyUntil - QT), 1, 0);
     }
   }
   function tapRoomTimerBubble(b) {
@@ -2634,7 +2630,7 @@
               if (!sa.toSchool || sa.schoolDesk == null || sa.moveHold) continue; // v138: held desk kid starts/resumes on arrival at the moved desk
               var sd = placedByUid(sa.schoolDesk);
               var suc = sd ? (sd.uses || 0) : 0;
-              sa.studyDur = escalatedDur(CYCLE1.SCHOOL_S, suc) * teacherFactor(sp.desk);
+              sa.studyDur = escalatedDur(CYCLE1.SCHOOL_S, suc) * teacherFactor(sd);
               sa.studyUntil = QT + sa.studyDur;
               if (sd) sd.uses = suc + 1;
               if (sa.studyDur > maxStudy) maxStudy = sa.studyDur;
