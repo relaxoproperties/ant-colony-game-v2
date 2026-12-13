@@ -147,7 +147,9 @@
     // cropped/padded only so the canvas centre is the template floor
     // centre — furniture at template scale and spots, nothing redrawn;
     // the school centre globe is Chris's own globe picture (the antique
-    // one did not match). Food Storage: seed bags where the storage
+    // one did not match), at the training globe's true scale w=13 world
+    // (v139: v138 matched the antique's 27.7-world width — huge). Food
+    // Storage: seed bags where the storage
     // room's barrels were, tables where its chests were, centre clear.
     // v137 ROOM IDEA GAME (Chris, Dec 13): rooms revealed one at a time by
     // the 7/12/15-brain idea games. Hidden until revealed — never named in
@@ -157,7 +159,7 @@
     { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room — babies hatch here' },
     { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v138.png?v=138', thumb: 'background-size:175% auto;background-position:center top;', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Stores seeds — runners pile seed balls here' },
     { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water for the colony — the queen eats and drinks here' },
-    { id: 'school', name: 'School', src: 'assets/items/school-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room — kids study here until they grow up' }
+    { id: 'school', name: 'School', src: 'assets/items/school-room-v139.png?v=139', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room — kids study here until they grow up' }
   ];
   var IDEA_ROOMS = ['queenschamber', 'nursery', 'foodstorage', 'kitchen', 'school'];
   var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS, ROOM_ITEMS);
@@ -502,7 +504,7 @@
     kitchen: [[-69.4, 8.0, -219.2, -84.6], [-35.3, -20.1, -129.6, -114.5], [-24.0, -10.0, -137.4, -84.6], [-2.6, 18.2, -83.6, -63.2], [3.5, 69.9, -219.2, -122.2], [20.4, 50.5, -94.0, -73.0], [52.3, 61.2, -112.8, -102.9]],
     queenschamber: [[-52.3, -34.4, -137.4, -105.7], [-51.7, -37.7, -197.8, -145.0], [-27.0, 23.4, -97.4, -73.4], [-27.0, 23.7, -164.4, -99.7], [24.9, 35.5, -143.3, -128.0], [33.7, 46.5, -126.0, -109.3], [37.7, 51.7, -197.8, -145.0]],
     nursery: [[-63.3, -37.5, -191.9, -116.4], [-30.1, -3.6, -219.2, -163.3], [8.1, 62.5, -219.2, -130.1], [18.7, 37.9, -120.4, -96.5]],
-    school: [[-68.0, -49.8, -122.3, -95.3], [-60.0, -45.3, -156.8, -133.9], [-47.2, -21.5, -218.7, -157.8], [-38.9, -19.7, -75.1, -63.3], [-29.6, -10.4, -100.2, -88.4], [-14.4, 14.4, -80.6, -49.8], [-13.3, 13.3, -152.6, -121.6], [7.8, 46.0, -130.8, -103.6], [10.2, 29.4, -100.2, -88.4], [19.9, 39.1, -75.1, -63.3], [22.1, 46.4, -218.7, -158.0], [43.8, 70.2, -168.5, -95.9]]
+    school: [[-68.0, -49.8, -122.3, -95.3], [-60.0, -45.3, -156.8, -133.9], [-47.2, -21.5, -218.7, -157.8], [-38.9, -19.7, -75.1, -63.3], [-29.6, -10.4, -100.2, -88.4], [-14.4, 14.4, -80.6, -49.8], [-6.2, 6.4, -135.6, -121.1], [7.8, 46.0, -130.8, -103.6], [10.2, 29.4, -100.2, -88.4], [19.9, 39.1, -75.1, -63.3], [22.1, 46.4, -218.7, -158.0], [43.8, 70.2, -168.5, -95.9]]
   };
   function expandBox(b, scale) {
     var f = (scale == null ? 1 : scale);
