@@ -140,8 +140,18 @@
   // SUPERSEDED.)
   var ROOM_ITEMS = [
     { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room.png?v=108', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — runners pile seed balls here' },
-    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v136.png?v=136', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'One giant garden bed, four quadrants — weeders grow food, water and seed money here' }
+    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'One giant garden bed, four quadrants — weeders grow food, water and seed money here' },
+    // v137 ROOM IDEA GAME (Chris, Dec 13): rooms revealed one at a time by
+    // the 7/12/15-brain idea games. Hidden until revealed — never named in
+    // any clue/description before then (no-spoiler law). Art is Chris's own
+    // 50-room set, hexagon-shaped; card picture = room picture.
+    { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: "The queen's chamber — her bed, in a room of her own" },
+    { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Three egg baskets in one room — babies hatch here' },
+    { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Stores seeds — runners pile seed balls here' },
+    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Food and water for the colony — the queen eats and drinks here' },
+    { id: 'school', name: 'School', src: 'assets/items/school-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Four desks in one room — kids study here until they grow up' }
   ];
+  var IDEA_ROOMS = ['queenschamber', 'nursery', 'foodstorage', 'kitchen', 'school'];
   var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS, ROOM_ITEMS);
   var IMGS = {};
   ALL_ITEMS.forEach(function (it) {
@@ -151,7 +161,7 @@
     it.h = it.w * 0.8; // replaced on load with the true aspect
     im.onload = function () { if (im.naturalHeight) it.h = it.w * im.naturalHeight / im.naturalWidth; };
   });
-  function isRoomItem(id) { return id === 'storageroom' || id === 'garden'; } // v110: both rooms fill a whole hexagon and use the v108 room placement
+  function isRoomItem(id) { return id === 'storageroom' || id === 'garden' || IDEA_ROOMS.indexOf(id) >= 0; } // v110: both rooms fill a whole hexagon and use the v108 room placement
   function itemById(id) { var found = null; ALL_ITEMS.forEach(function (x) { if (x.id === id) found = x; }); return found; } // CHECKPOINT 3: park + desk live in ALL_ITEMS too (queen-only search broke their prices and place())
   function placedByUid(uid) { for (var i = 0; i < placed.length; i++) if (placed[i].uid === uid) return placed[i]; return null; } // v39: find a placed item by uid (the ksDesk loop draws at its desk's position)
   function itemH(it) { var im = IMGS[it.id]; return (im && im.naturalWidth) ? it.w * im.naturalHeight / im.naturalWidth : it.w * 0.8; }
@@ -193,14 +203,49 @@
   // test shortcuts that start at 8/9 brains never trigger it.
   var storageIdeaGame = null;
   var storageIdeaSched = false;
+  // v137 ROOM IDEA GAME: at 7, 12 and 15 brains the three-brain game
+  // offers three brains; the player picks one and does NOT know which room
+  // he gets (Chris: "That's the part of the game that is fun and
+  // unpredictable"). Pools are internal only, never shown: 7 = Queen's
+  // Chamber/Nursery/Food Storage; 12 = the two not gotten + Kitchen;
+  // 15 = the two not gotten + School. One room revealed per milestone.
+  var revealedRooms = {};
+  var roomIdeaRemaining = ['queenschamber', 'nursery', 'foodstorage'];
+  var roomIdeaDone = {};
+  var roomIdeaGame = null, roomIdeaSched = false;
+  function roomIdeaPool(milestone) {
+    var pool = roomIdeaRemaining.slice();
+    if (milestone === 12 && pool.indexOf('kitchen') < 0 && !revealedRooms.kitchen) pool.push('kitchen');
+    if (milestone === 15 && pool.indexOf('school') < 0 && !revealedRooms.school) pool.push('school');
+    return pool;
+  }
+  function startRoomIdeaGame(milestone) {
+    if (roomIdeaDone[milestone] || roomIdeaGame || typeof startArrowGame !== 'function') return null;
+    var pool = roomIdeaPool(milestone);
+    if (pool.length !== 3) return null;
+    try { var m = document.querySelector('#buildMenu'); if (m) m.classList.remove('open'); if (typeof state === 'string' && state === 'menu') { state = 'underground'; if (typeof syncFloors === 'function') syncFloors(); } } catch (e) {}
+    var pop = {}; pool.forEach(function (id) { pop[id] = itemById(id).src; });
+    roomIdeaGame = startArrowGame('Queen', function (r) {
+      var id = r && r.id; roomIdeaGame = null;
+      if (pool.indexOf(id) < 0) return;
+      revealedRooms[id] = true; roomIdeaDone[milestone] = true;
+      roomIdeaRemaining = pool.filter(function (x) { return x !== id; }); // ungotten rooms carry forward
+      renderMenu();
+      try { var q = document.querySelector('#queenTarget'); if (q) q.click(); var tab = document.querySelector('#emptyTray [data-tab="rooms"]'); if (tab) tab.click(); } catch (e) {}
+    }, { container: (typeof game !== 'undefined' && game) || document.querySelector('#game'), brains: 3, ids: pool, popImg: pop });
+    return roomIdeaGame;
+  }
+  function roomBonus(x, y) { // v137: +$1 per room timer payout (big room instead of individual item)
+    BR.coins += 1; floatCoin(x, y - 6); refreshMenuAfford();
+  }
   var STORAGE_PIC = 'assets/items/storage-room.png?v=108'; // the reveal picture — the picked brain grows into the storage room at the centre (same src as the ROOM_ITEMS card, so the browser reuses it)
   function isVisible(id) {
     // v126 (Chris, Dec 12): there is only one queen, so only ONE leaf bed.
     // Once a bed exists (built, building, or being moved) its build card is
     // gone — hidden, never greyed. Move the bed instead; bulldoze it and
     // the card comes back so the player can build a replacement.
-    if (id === 'leafbed') return !placed.some(function (p) { return p.id === 'leafbed'; }) &&
-      !(typeof moveFrom !== 'undefined' && moveFrom && moveFrom.id === 'leafbed');
+    if (id === 'leafbed') return !placed.some(function (p) { return p.id === 'leafbed' || p.id === 'queenschamber'; }) &&
+      !(typeof moveFrom !== 'undefined' && moveFrom && moveFrom.id === 'leafbed'); // v137: chamber built = no second bed
     if (id === 'eggbasket') return bedGate;
     if (id === 'fridge' || id === 'watercooler') return bedGate && isBuilt('eggbasket');
     if (id === 'desk') return parkUnlocked && firstSlidePass;
@@ -222,6 +267,7 @@
     if (id === 'globe' || id === 'easelmap') return tradeUnlocked;
     if (id === 'dumbbell' || id === 'bonsai' || id === 'easelchalk' || id === 'treadmill') return tradeUnlocked && tradeGateOpen();
     if (id === 'storageroom') return storageUnlocked;
+    if (IDEA_ROOMS.indexOf(id) >= 0) return !!revealedRooms[id]; // v137: hidden until the idea game reveals it
     if (id === 'garden') return isBuilt('bonsai') || isBuilt('garden') || ANTS.some(function (a) { return a.job === 'weeder'; }); // v110: the weeder's room is offered once his training item is built
     return bedGate;
   }
@@ -283,7 +329,7 @@
   // ---- placed items (drawn in world space by drawUnderground) ----
   var placed = []; // {uid, id, cx, floorY, w, h, building, t0, cost}
   var nextUid = 1; // each placed copy gets its own id, so multiples of one type never get mixed up
-  function placedCount(id) { var n = 0; for (var i = 0; i < placed.length; i++) if (placed[i].id === id) n++; return n; }
+  function placedCount(id) { var n = 0; for (var i = 0; i < placed.length; i++) if (placed[i].id === id && !placed[i].roomSlot) n++; return n; } // v137: room slots (nursery baskets/school desks) don't raise item prices
   // A type counts as BUILT once a copy of it is on the floor and its build
   // cloud has cleared (building === false). A copy she is still walking to
   // or digging does not count yet — the basket only unlocks once the fridge
@@ -317,7 +363,7 @@
   // is first free, then $3, then $5, then stays $5 (0/3/5/5 capped).
   function priceForCount(id, count) {
     if (id === 'storageroom') return count === 0 ? 0 : 10;
-    if (id === 'garden') return 10;
+    if (id === 'garden' || IDEA_ROOMS.indexOf(id) >= 0) return 10; // v137: rooms $10 flat
     if (id === 'leafbed' || id === 'fridge' || id === 'watercooler') return count * 5;
     if (id === 'eggbasket') return count === 0 ? 0 : count === 1 ? 3 : 5;
     var it = itemById(id), freeFirst = !it || !it.first;
@@ -903,6 +949,7 @@
     step: stepFrame, // v49: advance the clock + step the logic without drawing (upstairs — the game keeps running while Chris is up there)
     drawUp: drawUpScout, // v49: draw the scout(s) on the surface while they are out (upstairs); v52: also the patrolling soldier(s)
     tapUp: tapUpScout, // v96 (Chris, Dec 6): a surface tap on/near a WAITING scout (parked on a giant seed) releases him to carry it home — index.html's endPtr calls this in state 'entered'. tapUpScout is a hoisted function declaration (defined in the scout section below), so this reference resolves.
+    elevatorBehind: elevatorBehind, // v137: cp6 queen journey draws in her depth layer
     queenHome: queenHome, // v84 (cp6): the bank build sends her back to the bed — the base layer's own queenHome, exposed so cp6 can call it (it lives inside this IIFE, so it was not reachable from cp6 before). One additive line; no behaviour change for checkpoints 1-5.
   };
 
@@ -1030,7 +1077,9 @@
     // Brain earning CONTINUES past 5 toward 10 — nothing is capped here;
     // the 10th-brain bank game is untouched (cp6's own poll).
     if (BR.brains === 5 && !storageUnlocked && !storageIdeaGame && !storageIdeaSched) { storageIdeaSched = true; setTimeout(function () { storageIdeaSched = false; startStorageIdeaGame(); }, 500); }
+    if ((BR.brains === 7 || BR.brains === 12 || BR.brains === 15) && !roomIdeaDone[BR.brains] && !roomIdeaGame && !roomIdeaSched) { var _ms = BR.brains; roomIdeaSched = true; setTimeout(function () { roomIdeaSched = false; startRoomIdeaGame(_ms); }, 500); } // v137 room idea game
     var n = BRAIN_COINS[0] + Math.floor(Math.random() * (BRAIN_COINS[1] - BRAIN_COINS[0] + 1));
+    if (placed.some(function (p) { return p.id === 'queenschamber' && !p.building; })) n += 1; // v137: chamber bed brain timer pays +$1
     BR.coins += n;
     floatTxt('+1', b.x, b.y);
     floatCoin(b.x, b.y - 6); // v97: green $ above the queen — she earned coins (offset from the +1 so they do not sit on top of each other)
@@ -1049,7 +1098,7 @@
   // cloud is gone), never while the cloud is still going. The meters exist
   // now (food/water at the top), but there is no drain, so the timer never
   // starves.
-  var ROOM_STALL_S = { fridge: 300, watercooler: 300 }; // v101: both 5:00 (v1 kitchen 300, water was 420)
+  var ROOM_STALL_S = { fridge: 300, watercooler: 300, kitchen: 300 }; // v137: Kitchen = fridge + cooler, same 5:00 // v101: both 5:00 (v1 kitchen 300, water was 420)
   // v126 (Chris, Dec 12): "Same if I add a fridge, it's supposed to act
   // just like a fridge, and same with the water cooler." Timers are PER
   // COPY (keyed by uid): each fridge/cooler has its own 5:00 countdown,
@@ -1087,12 +1136,12 @@
       var r = bubbleR();
       var im = IMGS[p.id];
       var h = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
-      return { kind: id === 'fridge' ? 'eat' : 'drink', id: id, uid: p.uid, x: p.cx, y: p.floorY - h - r * 2.2, r: r };
+      return { kind: id === 'fridge' ? 'eat' : id === 'kitchen' ? 'eatdrink' : 'drink', id: id, uid: p.uid, x: p.cx, y: p.id === 'kitchen' ? p.floorY - h / 2 : p.floorY - h - r * 2.2, r: r }; // v137: room bubble in the MIDDLE of the room
     }
     return null;
   }
   function roomTimerBubbles() { // v126: every ready fridge/cooler bubble
-    var out = [], ids = ['fridge', 'watercooler'];
+    var out = [], ids = ['fridge', 'watercooler', 'kitchen'];
     for (var k = 0; k < ids.length; k++)
       for (var i = 0; i < placed.length; i++) {
         if (placed[i].id !== ids[k]) continue;
@@ -1104,14 +1153,14 @@
   function drawRoomTimerBubbles(now) {
     for (var i = 0; i < placed.length; i++) { // v126: each copy draws its own
       var p = placed[i], id = p.id;
-      if ((id !== 'fridge' && id !== 'watercooler') || p.building) continue;
+      if ((id !== 'fridge' && id !== 'watercooler' && id !== 'kitchen') || p.building) continue;
       var im = IMGS[p.id];
       var h = (im && im.naturalWidth) ? p.w * im.naturalHeight / im.naturalWidth : p.w * 0.8;
       var left = roomTimerLeft(p.uid);
       // Countdown over the item while the timer runs: v1's drawTag (NP5),
       // zero-padded mmss, white with a dark outline — same as the brain counter.
       if (left !== null && left > 0) {
-        drawTag(p.cx, p.floorY - h - 8, brainMmss(left), 1, 0);
+        drawTag(p.cx, id === 'kitchen' ? p.floorY - h / 2 : p.floorY - h - 8, brainMmss(left), 1, 0); // v137: room timer in the MIDDLE of the room
       }
       // Leaf / drop bubble at 00:00 (v1's eat/drink bubble, same bubble style).
       var b = roomTimerBubble(id, p.uid);
@@ -2019,6 +2068,7 @@
   }
   function drawKid(a) {
     if (a.state === 'gone' || a.hidden) return;
+    if (a.bank && (a.bank.state === 'up' || a.bank.state === 'door' || a.bank.state === 'out')) return; // v137: bank ant is UPSTAIRS (drawn by cp6 drawBankAnts) — never drawn underground at surface coords
     if (a.job === 'soldier' && a.guard) return; // v52: guarding UPSTAIRS — drawn in drawUp, never underground
     if (a.state === 'ride') { drawRider(a); return; }
     // CHECKPOINT 4: a training ant is the training loop (ant + equipment,
@@ -2326,7 +2376,7 @@
     // v30 fix 4: only the kids who WENT to school grow — a kid who waited
     // near the birth area (never rode, or no free desk) stays a kid until
     // his own school trip.
-    g.kids.forEach(function (a) { if (a.toSchool && a.m <= KID_SCALE && !a.schooled) { a.state = 'grow'; a.growT0 = QT; a.growUntil = g.growEnd; } });
+    g.kids.forEach(function (a) { if (a.toSchool && a.m <= KID_SCALE && !a.schooled) { a.state = 'grow'; a.growT0 = QT; a.growUntil = g.growEnd; var _d = a.schoolDesk != null ? placedByUid(a.schoolDesk) : null; if (_d && _d.roomSlot) roomBonus(_d.cx, _d.floorY - 20); } }); // v137: school desk timer pays +$1 at grow-up
   }
   function tryAssignIdleKids(g) {
     // v39 (Chris's capacity rule): an idle kid takes a park slot whenever
@@ -2661,6 +2711,7 @@
     // the playground (the park tab). If park pieces are already built, the
     // new kids go straight to the playground (v1 afterHatch/goNext).
     p.egg = null; // the basket empties (v1: both eggs hatched -> empty)
+    if (p.roomSlot) roomBonus(p.cx, p.floorY - 20); // v137: nursery basket timer pays +$1 at hatch
     genN++;
     // v30 fix 4: the gen remembers its BIRTH SPOT (the basket it hatched
     // from) — an idle kid stays near it, never queues on a busy park item.
@@ -3731,28 +3782,78 @@
     S.target = { x: t.cx, y: t.cy }; S.upPath = null; S.state = 'out'; // v113: upPath routed on first step
   }
   function scoutLeadScouting(lead) { var S = lead && lead.scout; return !!(S && !scoutLeadFound(lead) && ['emerge', 'out', 'scouting'].indexOf(S.state) >= 0); } // cp4 albertScouting
-  function scoutLeadFound(lead) { var S = lead && lead.scout; return !!(S && (S.carry || ['toHole', 'goneDown', 'down', 'rest', 'downOut'].indexOf(S.state) >= 0)); } // cp4 albertFound — a parked finder (carry=true, waiting) counts as found, v128: a new graduate still joins this team and holds with them
-  function parkScoutAtSeed(a, seed) { // v96 (Chris, Dec 6): the scout STOPS ON the giant seed and WAITS for the player's tap. v128: the whole TEAM holds nearby around the seed while the finder waits/carries; after delivery he walks back and rejoins them before the next tile.
-    var S = a.scout; if (!S) return;
-    if (seed && seed.x != null) { S.x = seed.x; S.y = seed.y; }
-    S.state = 'waiting'; S.path = []; S.target = null; S.found = seed && (seed.kind || seed.id || true); S.carry = true; S.alpha = 1;
-    if (S.team) { S.team.holdSeed = { x: S.x, y: S.y }; S.team.delivering = false; S.team.returning = false; }
-    scoutFinderHeld = true;
-    if (seed) recordSeedFound(seed); // v101: the giant seed he parked on becomes a supply source (100 mini pieces) — a waiting supply ant is forced to it
+  function scoutLeadFound(lead) { var S = lead && lead.scout; return !!(S && (S.carry || ['toHole', 'goneDown', 'down', 'rest', 'downOut', 'toSeedFind', 'seedStop', 'trailHome', 'trailBack'].indexOf(S.state) >= 0)); } // v137: trail-laying team counts as found — joiners join the team // cp4 albertFound — a parked finder (carry=true, waiting) counts as found, v128: a new graduate still joins this team and holds with them
+  // v137 (Chris, Dec 13, longest run): PHEROMONE TRAIL. The scouts stop
+  // ON the giant seed the moment they find it (mid-tile — tile discovery
+  // pauses where it is), walk back to the ant mound laying a pheromone
+  // cloud trail ONE time, then return and resume scouting the SAME tile.
+  // Runners then collect the seed following the pheromones. No player
+  // tap: the old park-and-wait-for-tap (v96) is replaced — tapUpScout is
+  // now a no-op. The cloud is Chris's old-game pheromone animation
+  // (NP5 pherDraw/callAnt): GREEN radial-gradient puffs around the ant
+  // that DISSIPATE in 2 s — no permanent trail painted on the ground;
+  // only the route is remembered so runners can follow it.
+  var PHER_COL = ['120,235,110', '95,215,90', '80,200,80']; // v137: Chris's old-game pheromone greens (NP5 PHER.COL)
+  var PHER_FADE_S = 2.0, PHER_WALK_K = 69 * 0.175 / 26.1; // NP5 pherDraw: 2 s dissipation, radius (22+10u)*WALK_K
+  var PHER_TRAILS = []; // {seedId, x, y, puffs:[{x,y}], done} — persists while the seed remains; removed when depleted
+  var PHER_PUFF_GAP = 14; // world units between cloud puffs along the trail
+  function pherTrailFor(seedId) { for (var i = 0; i < PHER_TRAILS.length; i++) if (PHER_TRAILS[i].seedId === seedId) return PHER_TRAILS[i]; return null; }
+  function pherLayPuff(trail, x, y) { // route point remembered for runners; visible cloud dissipates in PHER_FADE_S
+    var last = trail.puffs[trail.puffs.length - 1];
+    if (!last || Math.hypot(x - last.x, y - last.y) >= PHER_PUFF_GAP) trail.puffs.push({ x: x, y: y, t: QT, c: PHER_COL[trail.puffs.length % 3] });
   }
-  function tapUpScout(w) { // v96 (Chris, Dec 6): the tap release v1 never had in the code read — a tap on/near a WAITING scout (parked on a giant seed) releases him to carry it home. Returns true when a scout was released, false otherwise (no waiting scout near the tap — the tap does nothing).
-    if (!w || w.x == null || w.y == null) return false;
-    for (var i = 0; i < ANTS.length; i++) {
-      var a = ANTS[i], S = a.scout;
-      if (!a || a.job !== 'scout' || !S || S.state !== 'waiting' || S.found == null) continue;
-      if (Math.hypot(S.x - w.x, S.y - w.y) > SCOUT_TAP_R) continue;
-      S.state = 'toHole'; S.path = routeUp(S.x, S.y, SCOUT_HOLE_UP.x, SCOUT_HOLE_UP.y); S.target = null; // v113: off his seed to its edge, around mound/seeds, in at the hole
-      if (S.team) S.team.delivering = true; // v128: team holds at the seed while he carries it home
-      scoutFinderHeld = false;
-      return true;
+  function pherCloudAround(trail, x, y) { // NP5 callAnt: green cloud around the ant, 3 spots, staggered, two rounds, dissipates
+    var k = PHER_WALK_K, spots = [[-30 * k, -6], [30 * k, -6], [0, -20 * k]];
+    for (var p = 0; p < 2; p++) for (var i = 0; i < 3; i++)
+      trail.puffs.push({ x: x + spots[i][0], y: y + spots[i][1], t: QT + i * 0.1 + p * (PHER_FADE_S / 2 + 0.3), c: PHER_COL[i], cloud: true });
+  }
+  function scoutGiantFound(a) { // a revealed giant on his tile that has no trail yet — the find triggers mid-tile, not at tile completion
+    var S = a.scout; if (!S || !S.tile) return null;
+    var giants = scoutGiantOnTile(S.tile[0], S.tile[1]);
+    for (var i = 0; i < giants.length; i++) {
+      var g = giants[i];
+      if (g.trailLaid || g.trailStarted) continue;
+      if (scoutFogAt(g.x, g.y) > SCOUT_FOG_CLEAR) continue; // still in fog — not found yet
+      return g;
     }
-    return false;
+    return null;
   }
+  function startSeedFind(a, seed) { // stop ON the seed: walk to it first if he is not already there
+    var S = a.scout; if (!S || !seed) return;
+    seed.trailStarted = true;
+    S.found = seed.kind || seed.id; S.carry = false; S.target = null; S.upPath = null;
+    S.trailSeed = seed; S.resumeTile = S.tile ? S.tile.slice() : null;
+    if (S.team) { S.team.trailSeed = { id: seed.id, x: seed.x, y: seed.y }; S.team.holdSeed = null; S.team.delivering = false; S.team.returning = false; }
+    recordSeedFound(seed); // supply source from the find; runners wait for the trail (trailReady gate)
+    if (Math.hypot(S.x - seed.x, S.y - seed.y) < 4) { S.x = seed.x; S.y = seed.y; S.state = 'seedStop'; S.ph = 0; scoutFinderHeld = true; }
+    else { S.state = 'toSeedFind'; S.path = routeUp(S.x, S.y, seed.x, seed.y); }
+  }
+  function parkScoutAtSeed(a, seed) { startSeedFind(a, seed); } // v137: old name kept for callers; behaviour is now stop -> trail -> resume, no tap wait
+  function beginTrailHome(a) { // lay the pheromone cloud trail back to the mound, one time
+    var S = a.scout, seed = S.trailSeed; if (!seed) return;
+    scoutFinderHeld = false;
+    var trail = pherTrailFor(seed.id);
+    if (!trail) { trail = { seedId: seed.id, x: seed.x, y: seed.y, puffs: [], done: false }; PHER_TRAILS.push(trail); }
+    S.pherTrail = trail; pherLayPuff(trail, S.x, S.y); pherCloudAround(trail, S.x, S.y); // green cloud around the ant on the seed, dissipates
+    S.state = 'trailHome'; S.path = routeUp(S.x, S.y, SCOUT_HOLE_UP.x, SCOUT_HOLE_UP.y);
+  }
+  function finishTrailHome(a) { // at the mound: trail complete — runners may now follow it; scouts head back to resume the tile
+    var S = a.scout, seed = S.trailSeed;
+    if (S.pherTrail) { pherLayPuff(S.pherTrail, S.x, S.y); S.pherTrail.done = true; }
+    if (seed) { seed.trailLaid = true; activateSupplyTrail(seed.id); }
+    scoutSeedsFound++; if (!scoutFirstSeed) scoutFirstSeed = true; // the find counts once the trail is laid
+    S.state = 'trailBack';
+    var back = seed || { x: S.x, y: S.y };
+    S.path = routeUp(S.x, S.y, back.x, back.y, { stopAtEdge: true });
+  }
+  function finishTrailBack(a) { // resume scouting the SAME tile, discovery progress (fog) preserved
+    var S = a.scout;
+    if (S.resumeTile) S.tile = S.resumeTile;
+    S.trailSeed = null; S.pherTrail = null; S.found = null; S.target = null; S.upPath = null;
+    if (S.team) S.team.trailSeed = null;
+    S.state = 'scouting';
+  }
+  function tapUpScout(w) { return false; } // v137: no tap any more — the trail is automatic on find (Chris, Dec 13)
   function stepScoutAnt(a, dt) { // v1 stepScout, per team leader (v128)
     var S = a.scout;
     if (!S) return;
@@ -3812,7 +3913,27 @@
       }
       return;
     }
-    if (S.state === 'waiting') return; // v96: parked ON a giant seed, waiting for the player's tap (parkScoutAtSeed) — he stays put here until tapUpScout releases him. (Map-done scouts never reach 'waiting': scoutPick sends them home via toHole.)
+    if (S.state === 'toSeedFind') { // v137: walking to the seed he just found, to stop ON it
+      scoutWalkSimple(S, dt, SCOUT_WALK, function () { var sd = S.trailSeed; if (sd) { S.x = sd.x; S.y = sd.y; } S.state = 'seedStop'; S.ph = 0; scoutFinderHeld = true; });
+      return;
+    }
+    if (S.state === 'seedStop') { // v137: stopped ON the seed a moment, then lay the trail home — no tap, no standing around
+      S.ph += dt;
+      if (S.ph >= 1) beginTrailHome(a);
+      return;
+    }
+    if (S.state === 'trailHome') { // v137: laying the pheromone cloud trail back to the mound
+      scoutWalkSimple(S, dt, SCOUT_WALK, function () { finishTrailHome(a); });
+      if (S.pherTrail) pherLayPuff(S.pherTrail, S.x, S.y);
+      S.alpha = clamp(Math.hypot(S.x - SCOUT_HOLE_UP.x, S.y - SCOUT_HOLE_UP.y) / 12, 0, 1) * 0.5 + 0.5;
+      return;
+    }
+    if (S.state === 'trailBack') { // v137: back to the tile to resume scouting where he left off
+      S.alpha = clamp(S.alpha + dt / 0.4, 0, 1);
+      scoutWalkSimple(S, dt, SCOUT_WALK, function () { finishTrailBack(a); });
+      return;
+    }
+    if (S.state === 'waiting') { S.state = 'scouting'; return; } // v137: legacy parked state no longer occurs — resume instead of standing around
     // --- v1 NP5 search loop (unchanged): nearest fog in the tile, clear as he walks, tile done -> seeds -> giant or next tile ---
     var left = SCOUT_WALK * dt, guard;
     for (guard = 0; guard < 6 && left > 0 && S.state !== 'toHole'; guard++) {
@@ -3831,8 +3952,8 @@
             if (!scoutFirstSeed) { scoutFirstSeed = true; } // v106 (Chris, Dec 8): the first SMALL seed NO LONGER unlocks the storage room (v101 did — SUPERSEDED). It still pays its 2-3 coins, as before; the room now comes from the 5-brain idea game, and the supply chain starts from GIANT seeds (recordSeedFound) once the room is built.
           }
           if (seedsGot) refreshMenuAfford(); // v97: the balance changed, refresh the BUILD buttons
-          var giants = scoutGiantOnTile(cr[0], cr[1]);
-          if (giants.length) { parkScoutAtSeed(a, giants[0]); break; } // v96: STOP ON the giant seed and WAIT for the player's tap (v1 cp4 holdFinder/parkAtSeed) — he does NOT walk home yet; tapUpScout releases him to carry it home. Giant only after this tile is fully revealed.
+          var foundGiant = scoutGiantFound(a);
+          if (foundGiant) { startSeedFind(a, foundGiant); break; } // v137: stop on the seed, lay the pheromone trail home, resume this tile — no tap
           scoutPick(a);
           if (S.state === 'toHole') break;
           continue;
@@ -3857,6 +3978,8 @@
       S.wf += st / (KSTEP * K_SIDE_AD * KW);
       if (S.tile) scoutClearFogIn(S.x, S.y, SCOUT_R, S.tile[0], S.tile[1]);
       collectSmallSeedsNear(S.x, S.y); // v128: collected on the move by whichever scout passes
+      var midGiant = scoutGiantFound(a); // v137: found mid-tile (fog lifted off the seed) — stop on it now, do not finish the tile first
+      if (midGiant) { startSeedFind(a, midGiant); break; }
       if (st >= dd - 1e-6) { S.upPath.shift(); if (!S.upPath.length) { S.target = null; S.upPath = null; } }
     }
   }
@@ -3881,6 +4004,17 @@
       walkTo({ x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y }, false, function () {
         a.follow = null; a.state = 'idle'; a.hidden = false; a.x = BC.HOLE_W.x; a.y = BC.HOLE_W.y + 120;
       });
+    } else if (team.trailSeed && ['toSeedFind', 'seedStop', 'trailHome', 'trailBack'].indexOf(S.state) >= 0) {
+      // v137: the whole team stops on the seed, walks the pheromone trail
+      // back to the mound with the leader, then returns to resume the tile.
+      f.state = 'trail';
+      var toff = FOLLOW_OFF[(f.slot || 1) % FOLLOW_OFF.length];
+      var tx = S.x + toff.dx, ty = S.y + toff.dy;
+      if (!f.path || !f.path.length || !f.trailDest || Math.hypot(f.trailDest.x - tx, f.trailDest.y - ty) > 24) {
+        f.path = routeUp(f.x, f.y, tx, ty, { stopAtEdge: true });
+        f.trailDest = { x: tx, y: ty }; f.destKey = null;
+      }
+      scoutWalkSimple(f, dt, SCOUT_WALK, function () { f.trailDest = null; });
     } else if (team.holdSeed && (S.state === 'waiting' || team.delivering || team.returning)) {
       // Giant seed: the team holds nearby around the seed while the finder
       // waits for the tap, carries it home, and walks back to rejoin.
@@ -3979,10 +4113,10 @@
       if (a.job !== 'scout') continue;
       if (a.scout) {
         var S = a.scout;
-        if (['emerge', 'out', 'scouting', 'waiting', 'toHole'].indexOf(S.state) < 0) continue;
+        if (['emerge', 'out', 'scouting', 'waiting', 'toHole', 'toSeedFind', 'seedStop', 'trailHome', 'trailBack'].indexOf(S.state) < 0) continue; // v137: trail states draw upstairs
         var atHole = (S.state === 'emerge' || S.state === 'toHole') && Math.hypot(S.x - SCOUT_HOLE_UP.x, S.y - SCOUT_HOLE_UP.y) < 26;
         upEntries.push({ behind: !atHole && moundBehind(S.x, S.y), runner: false, fn: (function (a, S) { return function () {
-          var walking = S.state !== 'waiting';
+          var walking = S.state !== 'waiting' && S.state !== 'seedStop'; // v137: stopped ON the seed = idle
           var frame = walking ? 'side_' + pad2n(Math.floor(S.wf) % 16) + '.png' : 'idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png';
           ctx.save(); ctx.globalAlpha *= (S.alpha == null ? 1 : S.alpha);
           if (walking) drawKidWalk(frame, S.x, S.y, Math.cos(S.dir || 0) < 0, 1); // v53: walking size = queen walking size
@@ -4019,7 +4153,24 @@
     upDraw(false, false); // v136: ants walk AROUND the mound (v113) — no occlusion redraw
     var fc = sfFogCanvas(now); // v1 drawUp: the fog over the map (NP5 fog of war)
     if (fc) { ctx.save(); ctx.globalAlpha = SCOUT_FOG_ALPHA; ctx.imageSmoothingEnabled = true; ctx.drawImage(fc, 0, 0, SF_FW * SCOUT_FC, SF_FH * SCOUT_FC); ctx.restore(); }
+    drawPheromoneTrails(now); // v137: cloud trail over the fog so the player sees the path the runners follow
     upDraw(false, true); // v136: runners keep v111 after-fog visibility; no mound occlusion
+  }
+  function drawPheromoneTrails(now) { // v137: Chris's old-game pheromone cloud (NP5 pherDraw ported) — GREEN radial puffs that DISSIPATE in 2 s; route remembered invisibly for runners, no permanent trail painted
+    for (var i = 0; i < PHER_TRAILS.length; i++) {
+      var tr = PHER_TRAILS[i];
+      for (var j = 0; j < tr.puffs.length; j++) {
+        var pf = tr.puffs[j], u = (QT - pf.t) / PHER_FADE_S;
+        if (u < 0 || u >= 1) continue; // dissipated
+        var a = Math.pow(Math.sin(Math.PI * u), 1.5) * 0.55, r = (22 + 10 * u) * PHER_WALK_K * (pf.cloud ? 1 : 0.55);
+        ctx.save();
+        var g = ctx.createRadialGradient(pf.x, pf.y, 0, pf.x, pf.y, r);
+        g.addColorStop(0, 'rgba(' + pf.c + ',' + a.toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(' + pf.c + ',0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pf.x, pf.y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
   }
   // ---- v101: THE BIG REDESIGN — the supply chain (Chris, Dec 6) ----
   // When the scout finds a seed, the player builds a STORAGE ROOM (cube
@@ -4062,6 +4213,7 @@
       if (SCOUT_GIANTS[i].id === rec.id) { SCOUT_GIANTS[i].gone = true; break; }
     }
     rec.antId = null; // no ant serves a gone seed (the carrier keeps his piece and reassigns after unloading)
+    PHER_TRAILS = PHER_TRAILS.filter(function (t) { return t.seedId !== rec.id; }); // v137: seed gone — its pheromone trail fades with it
   }
   function drawGoneGiants() { // v108: a depleted giant seed is GONE — bare ground where it lay (the seed is baked into the map image, so cover it with a soft earth patch)
     for (var i = 0; i < SCOUT_GIANTS.length; i++) {
@@ -4077,22 +4229,47 @@
       ctx.restore();
     }
   }
-  function seedsNeedingAnt() { return SUPPLY_SEEDS.filter(function (s) { return s.piecesLeft > 0 && !s.antId; }); }
+  function seedsNeedingAnt() { return SUPPLY_SEEDS.filter(function (s) { return s.piecesLeft > 0 && !s.antId && s.trailReady; }); } // v137: runners wait for the pheromone trail
   function recordSeedFound(seed) { // the scout just parked on a giant seed — it becomes a supply source with 100 pieces
     if (!seed || !seed.id) return null;
     for (var i = 0; i < SUPPLY_SEEDS.length; i++) if (SUPPLY_SEEDS[i].id === seed.id) return SUPPLY_SEEDS[i]; // already known (a second scout parking on the same giant)
-    var rec = { id: seed.id, kind: seed.kind || 'seed', x: seed.x, y: seed.y, piecesLeft: SEED_PIECES, antId: null };
+    var rec = { id: seed.id, kind: seed.kind || 'seed', x: seed.x, y: seed.y, piecesLeft: SEED_PIECES, antId: null, trailReady: !seed.trailStarted } // v137: gated only when scouts are laying the trail; direct registration (no trail) is ready; // v137: trailReady when the scouts finish laying the trail
     SUPPLY_SEEDS.push(rec);
     // A seed with no supply ant gets one FORCED: any trained supply ant
     // waiting for a seed takes it now (each waiting ant takes the next
     // seed still waiting, so two seeds found at once get two ants).
     // v108: a WANDERING ant (no chain — walking his tile outside) is
     // assigned too, and resumes the supply on the new seed.
+    if (rec.trailReady) activateSupplyTrail(rec.id); // no trail being laid (direct registration): runners take it now
+    return rec; // v137: otherwise assignment happens in activateSupplyTrail, once the trail reaches the mound — runners follow the pheromones, they do not head out before the trail exists
+  }
+  function activateSupplyTrail(seedId) { // v137: trail laid to the mound — waiting/wandering runners now take the seed, following the pheromones
+    var rec = supplySeedById(seedId); if (!rec) return;
+    rec.trailReady = true;
     for (var j = 0; j < ANTS.length; j++) {
       var a = ANTS[j];
       if (a.job === 'runner' && a.supply && !a.supply.seedId && (a.supply.state === 'wait' || a.supply.state === 'wander') && assignSupplySeed(a)) supplyToSeed(a);
     }
-    return rec;
+  }
+  function trailPathToSeed(S, seed) { // v137: mound -> seed ALONG the pheromone puffs (reversed), stopping at the seed's edge to load
+    var tr = pherTrailFor(seed.id);
+    if (!tr || !tr.puffs.length) return null;
+    var pts = [];
+    for (var i = tr.puffs.length - 1; i >= 0; i--) {
+      var pf = tr.puffs[i];
+      if (Math.hypot(pf.x - seed.x, pf.y - seed.y) < 66) continue; // load at the edge, never walk onto the seed
+      pts.push({ x: pf.x, y: pf.y });
+    }
+    if (!pts.length) return null;
+    var head = routeUp(S.x, S.y, pts[0].x, pts[0].y); // get to the trail's mound end first
+    return head.concat(pts);
+  }
+  function trailPathToHole(S, seed) { // v137: seed -> mound along the puffs, then in at the hole
+    var tr = seed && pherTrailFor(seed.id);
+    if (!tr || !tr.puffs.length) return null;
+    var pts = tr.puffs.map(function (pf) { return { x: pf.x, y: pf.y }; });
+    pts.push({ x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y });
+    return pts;
   }
   function assignSupplySeed(a) { // the v101 assignment rule (see the header): forced first, random after
     if (!a.supply) return false;
@@ -4100,7 +4277,7 @@
     var pick = null;
     if (needy.length) pick = needy[0]; // FORCED: the first discovered seed still waiting for its ant
     else {
-      var live = SUPPLY_SEEDS.filter(function (s) { return s.piecesLeft > 0; });
+      var live = SUPPLY_SEEDS.filter(function (s) { return s.piecesLeft > 0 && s.trailReady; }); // v137
       if (live.length) pick = live[Math.floor(Math.random() * live.length)]; // every seed has its ant — pick randomly
     }
     if (!pick) return false;
@@ -4109,7 +4286,7 @@
     return true;
   }
   function supplyRoomWithSpace() { // the first built storage room with room left (placement order)
-    for (var i = 0; i < placed.length; i++) { var p = placed[i]; if (p.id === 'storageroom' && !p.building && (p.pieces || 0) < ROOM_CAPACITY) return p; }
+    for (var i = 0; i < placed.length; i++) { var p = placed[i]; if ((p.id === 'storageroom' || p.id === 'foodstorage') && !p.building && (p.pieces || 0) < ROOM_CAPACITY) return p; } // v137: Food Storage acts like a storage room
     return null;
   }
   function startSupply(a) { // a chalkboard graduate becomes a supply chain ant — his chain is his job (v108: not forever — he moves on when that seed is depleted)
@@ -4153,7 +4330,7 @@
     if (!seed || seed.piecesLeft <= 0) { S.seedId = null; supplyToWander(a); return; } // his seed is gone — walk outside until a new one is found
     if (a.hidden) { // already upstairs (wandering, or standing on a depleted seed) — walk straight to the new seed, no underground leg
       S.state = 'toSeed';
-      S.path = routeUp(S.x, S.y, seed.x, seed.y, { stopAtEdge: true }); // v113: around mound/other seeds, load at this seed's edge
+      S.path = trailPathToSeed(S, seed) || routeUp(S.x, S.y, seed.x, seed.y, { stopAtEdge: true }); // v137: follow the pheromone trail; v113 route as fallback
       S.alpha = 1;
       return;
     }
@@ -4161,14 +4338,14 @@
     walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
       a.state = 'out'; a.hidden = true; // upstairs now — drawn by drawUpScout, never underground
       S.x = SCOUT_HOLE_UP.x; S.y = SCOUT_HOLE_UP.y; S.alpha = 0;
-      S.path = routeUp(S.x, S.y, seed.x, seed.y, { stopAtEdge: true }); // v113: out at the emerge spot, around the mound, load at the seed's edge
+      S.path = trailPathToSeed(S, seed) || routeUp(S.x, S.y, seed.x, seed.y, { stopAtEdge: true }); // v137: out of the mound, follow the pheromones to the seed
       S.state = 'toSeed';
     });
   }
   function supplyToRoom(a) { // walk back to the hole with his piece, then down to a room with space
     var S = a.supply; if (!S) return;
     S.state = 'toHoleUp';
-    S.path = routeUp(S.x, S.y, SCOUT_HOLE_UP.x, SCOUT_HOLE_UP.y); // v113: around mound/seeds, in at the hole
+    S.path = trailPathToHole(S, supplySeedById(S.seedId)) || routeUp(S.x, S.y, SCOUT_HOLE_UP.x, SCOUT_HOLE_UP.y); // v137: back along the pheromone trail, in at the hole
   }
   function stepSupplyAnt(a, dt) { // one supply ant's round trip, stepped from stepTrade
     var S = a.supply; if (!S) return;
@@ -4224,6 +4401,7 @@
       if (!rm || (rm.pieces || 0) >= ROOM_CAPACITY) rm = supplyRoomWithSpace(); // his room filled (or was erased) while he walked — use another with space
       if (!rm) { S.carrying = false; a.state = 'idle'; S.state = 'waitRoom'; return; } // every room full — he waits here until the player builds another
       rm.pieces = (rm.pieces || 0) + 1;
+      if (rm.id === 'foodstorage' && rm.pieces >= ROOM_CAPACITY) roomBonus(rm.cx, rm.floorY - 40); // v137: +$1 when the Food Storage fills (its completed cycle)
       S.carrying = false;
       S.roomUid = rm.uid;
       var sd = supplySeedById(S.seedId);
@@ -4522,18 +4700,27 @@
   function drawGardenVegetation(p) {
     if (p.building) return;
     var g = ensureGarden(p), c = gardenCenter(p);
-    GARDEN_BOXES.forEach(function (b, i) { drawVegetation(c.x + b.soilX, c.y + b.soilY + 4, b.soilW * 0.88, b.soilH * 0.72, g.growth, p.uid * 10 + i + 1); }); // v136: sprouts stay inside the quadrant soil, never over the bed edging
+    // v137 (Chris, Dec 13): dirt goes all the way to the edge, NO wood
+    // border — and vegetation is clipped to the dirt hexagon itself, so
+    // no plant can ever grow outside the bed.
+    var rx = p.w * 317 / 700, ry = rx * 276 / 317;
+    ctx.save(); ctx.beginPath();
+    var hp = [[-rx, 0], [-rx / 2, -ry], [rx / 2, -ry], [rx, 0], [rx / 2, ry], [-rx / 2, ry]];
+    hp.forEach(function (q, i) { if (i) ctx.lineTo(c.x + q[0], c.y + q[1]); else ctx.moveTo(c.x + q[0], c.y + q[1]); });
+    ctx.closePath(); ctx.clip();
+    GARDEN_BOXES.forEach(function (b, i) { drawVegetation(c.x + b.soilX, c.y + b.soilY + 4, b.soilW * 0.98, b.soilH * 0.82, g.growth, p.uid * 10 + i + 1); });
+    ctx.restore();
   }
   function drawWeedBubbles(now) {
     // Countdowns above the plot / Garden, then the harvest bubble at 00:00.
     WEED_PLOTS.forEach(function (plot) {
       if (plot.fading) return;
-      drawTag(plot.x, plot.y - 66, brainMmss(WEED_PLOT_S - plot.t), 1, 0);
+      drawTag(plot.x, plot.y, brainMmss(WEED_PLOT_S - plot.t), 1, 0); // v137: hexagon timer in the MIDDLE
     });
     placed.forEach(function (p) {
       if (p.id !== 'garden' || p.building) return;
       var g = ensureGarden(p), it = itemById(p.id), h = it ? itemH(it) : p.w * 0.8;
-      drawTag(p.cx, p.floorY - h - bubbleR() * 2.6, brainMmss(GARDEN_S - g.t), 1, 0);
+      drawTag(p.cx, p.floorY - h / 2, brainMmss(GARDEN_S - g.t), 1, 0); // v137: room timer in the MIDDLE of the room
     });
     weedBubbles().forEach(function (b) {
       var k = 1 + .06 * Math.sin(now / 200), Rr = b.r * k, lw = 3 / (spp * view.s);
@@ -4730,6 +4917,7 @@
       var h = it ? itemH(it) : 0;
       return { x: cx, y: floorY - h * 0.175 };
     }
+    if (id === 'queenschamber') return { x: cx, y: floorY - itemH(itemById(id)) * 0.42 }; // v137: her bed in the middle of the chamber
     return { x: cx, y: floorY + 6 };
   }
   // ---- CHECKPOINT 2: flying eat/drink icons (v1 flyIcons, index.html ~973-978) ----
@@ -4796,6 +4984,14 @@
         }, k * FLY_STAGGER_MS);
       })(i);
     }
+  }
+  function spawnRoomSlots(room) { // v137: Nursery = 3 egg baskets, School = 4 desks, as real slots inside the room (drawer + re-pick rules apply like items)
+    if (placed.some(function (p) { return p.roomUid === room.uid; })) return;
+    var spec = room.id === 'nursery' ? { id: 'eggbasket', n: 3, w: 9.69, gap: 34 } : { id: 'desk', n: 4, w: 12.5, gap: 30 };
+    for (var i = 0; i < spec.n; i++) {
+      placed.push({ uid: nextUid++, id: spec.id, cx: room.cx + (i - (spec.n - 1) / 2) * spec.gap, floorY: room.floorY - 16, w: spec.w, building: false, t0: QT, cost: 0, roomSlot: true, roomUid: room.uid });
+    }
+    if (room.id === 'school') for (var gi = 0; gi < GENS.length; gi++) if (GENS[gi].stage === 'playground' && GENS[gi].phase === 'wait') goToSchool(GENS[gi]);
   }
   function runItemScript(id, cx, floorY, uid) {
     var spot = itemSpot(id, cx, floorY);
@@ -4876,7 +5072,34 @@
         });
         tryAssignTrades();
       });
-    } else if (id === 'storageroom' || id === 'garden') {
+    } else if (id === 'kitchen') { // v137: eats AND drinks, +$1 room bonus, then home
+      QN.busy = true;
+      queenTo(spot.x, spot.y, function () {
+        flyIcons('food', cx, floorY - itemH(itemById('kitchen')) / 2);
+        flyIcons('water', cx, floorY - itemH(itemById('kitchen')) / 2);
+        roomBonus(cx, floorY - itemH(itemById('kitchen')) / 2);
+        queenWait(EAT_WAIT_S, function () { queenHome(function () { QN.busy = false; runningScriptId = null; runPending(); }); });
+      });
+    } else if (id === 'queenschamber') { // v137: chamber bed becomes home; she goes back and DESTROYS her old leaf bed, then settles in the chamber
+      QN.busy = true;
+      var oldBed = null;
+      for (var bi = 0; bi < placed.length; bi++) if (placed[bi].id === 'leafbed') { oldBed = placed[bi]; break; }
+      var settleChamber = function () {
+        queenTo(spot.x, spot.y, function () {
+          QN.home = { x: spot.x, y: spot.y }; QN.settled = true; if (uid != null) QN.homeUid = uid;
+          queenWait(BED_WAIT_S, function () { QN.busy = false; runningScriptId = null; openBedGate(); runPending(); });
+        });
+      };
+      if (oldBed) {
+        queenTo(oldBed.cx, oldBed.floorY + 6, function () {
+          queenWait(1, function () { // she destroys the old bed herself
+            var idx = placed.indexOf(oldBed);
+            if (idx >= 0) { placed.splice(idx, 1); onItemRemoved(oldBed); }
+            renderMenu(); settleChamber();
+          });
+        });
+      } else settleChamber();
+    } else if (id === 'storageroom' || id === 'garden' || id === 'nursery' || id === 'foodstorage' || id === 'school') {
       // v101: the queen has no reaction to the storage room — the SUPPLY
       // CHAIN ants go there. She walks to the spot, then returns home.
       // (Without a case here she would stay busy forever after the build:
@@ -4966,9 +5189,11 @@
         // auto-open switches to its tab) the moment the build completes.
         if (job.id === 'eggbasket' || job.id === 'fridge' || job.id === 'watercooler' || job.id === 'globe' || job.id === 'bonsai' || job.id === 'easelchalk' || job.id === 'easelmap' || job.id === 'storageroom' || job.id === 'garden') renderMenu();
         if (job.id === 'garden') onGardenBuilt(pp); // v110: plot weeders move in, plots fade
+        if (job.id === 'nursery' || job.id === 'school') spawnRoomSlots(pp); // v137: 3 baskets / 4 desks inside the room
+        if (IDEA_ROOMS.indexOf(job.id) >= 0) renderMenu();
         // The timer starts ONLY after the item is built (cloud gone), never
         // while the cloud is still going.
-        if ((job.id === 'fridge' || job.id === 'watercooler') && !roomTimers[job.uid]) startRoomTimer(job.id, job.uid); // v126: the new copy's own timer (a moved copy keeps its running timer)
+        if ((job.id === 'fridge' || job.id === 'watercooler' || job.id === 'kitchen') && !roomTimers[job.uid]) startRoomTimer(job.id, job.uid); // v126: the new copy's own timer (a moved copy keeps its running timer)
         runItemScript(job.id, job.cx, job.floorY, job.uid); // her reaction, then the unlock chain
       });
     });
@@ -4995,7 +5220,11 @@
       else pendingScripts.splice(i, 1);
     }
     for (var j = basketQueue.length - 1; j >= 0; j--) if (basketQueue[j].uid === p.uid) basketQueue.splice(j, 1); // v126: only this basket's jobs
-    if (id === 'fridge' || id === 'watercooler') clearRoomTimer(p.uid); // v126: only this copy's timer
+    if (id === 'fridge' || id === 'watercooler' || id === 'kitchen') clearRoomTimer(p.uid); // v126: only this copy's timer
+    if (id === 'nursery' || id === 'school') { // v137: destroying the room removes its slots (kids/eggs re-pick via releaseKidsFor)
+      for (var si = placed.length - 1; si >= 0; si--) if (placed[si].roomUid === p.uid) { var slot = placed.splice(si, 1)[0]; releaseKidsFor(slot); }
+    }
+    if (id === 'queenschamber' && QN.homeUid === p.uid) { QN.home = null; QN.settled = false; QN.homeUid = null; }
     if (id === 'eggbasket' && !remaining) basketJob = null;
     if (id === 'slide' || id === 'swingset' || id === 'teetertotter' || id === 'spinningcircle' || id === 'desk') releaseKidsFor(p); // CHECKPOINT 3: free any kid riding it / at school there
     if (itemById(id) && itemById(id).trade) releaseTradeFor(p); // free any ant walking to train / training there
@@ -5842,7 +6071,7 @@
           ctx.drawImage(im, p.cx - p.w / 2, p.floorY - h, p.w, h);
           ctx.restore();
         }
-        if (p.id === 'storageroom') drawSupplyPile(p); // v101: the pile of seed balls growing in the room's centre
+        if (p.id === 'storageroom' || p.id === 'foodstorage') drawSupplyPile(p); // v101: the pile of seed balls growing in the room's centre
         if (p.id === 'garden') drawGardenVegetation(p); // v110: vegetation growing in the four boxes
       });
       // CHECKPOINT 3: the kids — drawn after the placed items, y-sorted by
@@ -5998,7 +6227,7 @@
       return {
         storageUnlocked: storageUnlocked,
         seedPieces: SEED_PIECES, roomCapacity: ROOM_CAPACITY,
-        seeds: SUPPLY_SEEDS.map(function (s) { return { id: s.id, kind: s.kind, x: +s.x.toFixed(1), y: +s.y.toFixed(1), piecesLeft: s.piecesLeft, antId: s.antId }; }),
+        seeds: SUPPLY_SEEDS.map(function (s) { return { id: s.id, kind: s.kind, x: +s.x.toFixed(1), y: +s.y.toFixed(1), piecesLeft: s.piecesLeft, antId: s.antId, trailReady: !!s.trailReady }; }), // v137
         rooms: placed.filter(function (p) { return p.id === 'storageroom'; }).map(function (p) { return { uid: p.uid, cx: p.cx, floorY: p.floorY, building: !!p.building, pieces: p.pieces || 0 }; }),
         ants: ANTS.filter(function (a) { return a.job === 'runner'; }).map(function (a) { return { id: a.id, state: a.state, hidden: !!a.hidden, supply: a.supply ? { seedId: a.supply.seedId, state: a.supply.state, carrying: !!a.supply.carrying } : null }; })
       };
@@ -6080,6 +6309,10 @@
     _startStorageIdeaGame: startStorageIdeaGame, // v106: harness scaffolding (re-runs the game for the other two spots, like cp6's startIdeaGame)
     _acceptStorageIdea: acceptStorageIdea, // v106: harness scaffolding
     _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
+    _roomIdea: function () { return { revealed: Object.assign({}, revealedRooms), remaining: roomIdeaRemaining.slice(), done: Object.assign({}, roomIdeaDone), game: !!roomIdeaGame, pool7: roomIdeaPool(7), pool12: roomIdeaPool(12), pool15: roomIdeaPool(15) }; },
+    _startRoomIdeaGame: startRoomIdeaGame, _roomIdeaGame: function () { return roomIdeaGame; },
+    _roomIdeaReset: function () { revealedRooms = {}; roomIdeaRemaining = ['queenschamber', 'nursery', 'foodstorage']; roomIdeaDone = {}; roomIdeaGame = null; roomIdeaSched = false; renderMenu(); },
+    _revealRoom: function (id) { revealedRooms[id] = true; renderMenu(); },
     _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
     _riderDrawY: riderDrawY, _swingRiderDy: SWING_RIDER_DY, _bonsaiPruneSpec: bonsaiPruneSpec, _stepWeederAnt: stepWeederAnt, // v117: swing seat offset, bonsai tending spec, weeder wander/work movement (harness)
     _parkEquipmentPose: parkEquipmentPose, _parkEquipSpec: PARK_EQUIP, get _QT() { return QT; }, // v127: swing seat/plank pose at a ride elapsed time (harness)
@@ -6104,7 +6337,8 @@
     },
     get scoutMask() { return SFM; }, // the live surface-fog mask (harness seeds/clears it, like BASE_FOG.mask)
     get scoutDiscovered() { return scoutDiscovered; }, // the live discovered-tile set (harness adds tiles for the map-done test)
-    finderHeld: function () { return scoutFinderHeld; }, // v96: the held-finder flag (v1 cp4 C4.finderHeld) — true while a scout is parked on a giant seed waiting for the player's tap
+    finderHeld: function () { return scoutFinderHeld; },
+    _pherTrails: function () { return PHER_TRAILS.map(function (t) { return { seedId: t.seedId, x: t.x, y: t.y, done: !!t.done, puffs: t.puffs.map(function (q) { return { x: +q.x.toFixed(1), y: +q.y.toFixed(1) }; }) }; }); }, // v137 // v96: the held-finder flag (v1 cp4 C4.finderHeld) — true while a scout is parked on a giant seed waiting for the player's tap
     _scoutTileRect: scoutTileRect,
     _scoutTileValid: scoutTileValid,
     _scoutStart: startScouting, // harness drives a graduate into a scout team (v128)
@@ -6254,7 +6488,7 @@
     (t.sections || []).forEach(function (s) { out = out.concat(s.items); });
     return out;
   }
-  function roomsTabVisible() { return storageUnlocked || isVisible('garden') || isBuilt('garden'); } // v110: cube tab also opens for the Garden
+  function roomsTabVisible() { return storageUnlocked || isVisible('garden') || isBuilt('garden') || IDEA_ROOMS.some(function (id) { return revealedRooms[id]; }); } // v110: cube tab also opens for the Garden
   function tabForItem(id) { // which tab holds an item (for the v101 auto-open)
     for (var i = 0; i < TABS.length; i++) {
       var its = tabItems(TABS[i]);
