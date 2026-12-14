@@ -267,7 +267,7 @@ function startQueenBank(){if(QB.step||BANK.built)return false;
  // while she should still have been walking downstairs. Now she always
  // walks downstairs to the pipe first (drawn only downstairs), emerges
  // at the mound, then walks to the acorn.
- QB.step='toPipe';QB.t=0;QB.path=routeQueenCp6(queen.x,queen.y,appear.x,appear.y) // v115: around items to the pipe, never through them
+ QB.step='toPipe';QB.t=0;QB.path=routeQueenCp6(queen.x,queen.y,(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W.x:appear.x,(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W.y:appear.y) // v144 black-hole door only // v115: around items to the pipe, never through them
  plog('queenBank hex='+(BANK.hex&&BANK.hex.join(',')));return true}
 
 function stepQueenBank(dt,now){if(!QB.step)return;QB.t+=dt;
@@ -277,7 +277,7 @@ function stepQueenBank(dt,now){if(!QB.step)return;QB.t+=dt;
  else if(QB.step==='up')qWalk(dt,function(){QB.step='hammer';QB.t=0;QB.ht0=now;QB.face=1});
  else if(QB.step==='hammer'){if(QB.t>=BUILD_S){BANK.built=true;BANK.builtT=now-900;BANK.acorn=false;markBuilt();QB.step='back';QB.t=0;const wp=bankPt('walk');QB.path=[wp].concat(routeUpCp6(wp.x,wp.y,hole.x,hole.y));plog('bankBuilt on hex '+(BANK.hex&&BANK.hex.join(',')))}} // v79: builtT is 900 ms in the past — the bank already faded in under the cloud during the last 1.7 s of the hammer, so the post-build fade is done.
  else if(QB.step==='back')qWalk(dt,function(){QB.step='down';QB.t=0});
- else if(QB.step==='down'){if(QB.t>=GONE_S){const appear=appearPt();queen.x=appear.x;queen.y=appear.y;QB.step=null;
+ else if(QB.step==='down'){if(QB.t>=GONE_S){const appear=appearPt();queen.x=(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W.x:appear.x;queen.y=(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W.y:appear.y;QB.step=null; // v144 emerge at door, queenHome routes out
   // v84 (Chris Dec 2 — "How come the queen doesn't go back in the bed after building the seed money bank?"): the bank build never sent her home — she just stood at the entrance, and the brain timer only runs while she rests idle on the bed, so she could never earn another brain. Every other queen action ends with the base layer's queenHome(), so she walks back to the leaf bed and settles on it. queenHome is the base layer's own mechanism (queenTo + stepQueen + QN.cb); cp6 only calls it — it does not walk her itself and never sets queen.x/y for the walk home. (queenHome lives inside the base-layer IIFE, so v84 exposes it on window.BASE_QUEEN — one additive line, no behaviour change for checkpoints 1-5.)
   try{if(window.BASE_QUEEN&&typeof BASE_QUEEN.queenHome==='function')BASE_QUEEN.queenHome(function(){plog('queenBank done: queen home on bed')});else plog('queenBank done: queenHome missing — queen at entrance')}catch(e){plog('queenHome failed '+(e&&e.message))}}}
  if((typeof state==='string')&&state==='underground'&&typeof positionTarget==='function')positionTarget()}
@@ -392,7 +392,7 @@ function startBankJourney(a){
  a.schoolDesk=null;a.toSchool=false;a.hidden=false;
  a.bank={state:'toPipe',t:0};C6.transit.push(a);
  if(a.job==='accountant'){a.accountant=a.accountant||{state:'wait',hold:false};a.accountant.state='toBank';a.accountant.hold=false}
- const ap=appearPt();a.state='walk';a.path=(typeof window!=='undefined'&&window.BASE_ROUTE)?window.BASE_ROUTE(a.x,a.y,ap.x,ap.y):[{x:ap.x,y:ap.y}];a.routeDest={x:ap.x,y:ap.y};a.cb=function(){antAtPipe(a)}; // v112: walk around items to the pipe
+ const ap=(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W:appearPt();a.state='walk';a.path=(typeof window!=='undefined'&&window.BASE_ROUTE)?window.BASE_ROUTE(a.x,a.y,ap.x,ap.y):[{x:ap.x,y:ap.y}];a.routeDest={x:ap.x,y:ap.y};a.cb=function(){antAtPipe(a)}; // v144 door only // v112: walk around items to the pipe
  plog('ant '+a.id+' ('+(a.job||'bank')+') heading to bank');return true}
 function acceptAccountant(a){ // v110: chalkboard graduate; waits sensibly if bank unbuilt/full
  if(!a||a.job!=='accountant')return false;
@@ -423,7 +423,7 @@ function sendAntHome(a){if(!a||!a.bank)return false;const ix=C6.inside.indexOf(a
  a.hidden=false;const d=bankPt('door');a.x=d.x;a.y=d.y;a.bank.state='out';
  const hole=holeUp();a.state='walk';a.path=routeUpCp6(d.x,d.y,hole.x,hole.y);a.cb=function(){antOutAtHole(a)};plog('ant '+a.id+' sent home');return true} // v113: around the mound, in at the hole
 function antOutAtHole(a){if(!a.bank||a.bank.state!=='out')return;a.hidden=true;a.bank.state='pipeHome';a.bank.t=0;a.state='idle';a.path=[];a.cb=null}
-function antHomeDone(a){const ap=appearPt();a.x=ap.x;a.y=ap.y;a.hidden=false;a.state='idle';if(a.job!=='accountant')a.job=null;else if(a.accountant){a.accountant.state='wait'}a.bank=null;a.path=[];a.cb=null;
+function antHomeDone(a){const ap=appearPt();a.x=(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W.x:ap.x;a.y=(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W.y:ap.y;a.hidden=false;a.state='walk';a.path=(typeof window!=='undefined'&&window.BASE_ROUTE)?window.BASE_ROUTE(a.x,a.y,ap.x,ap.y):[{x:ap.x,y:ap.y}];a.routeDest={x:ap.x,y:ap.y};a.cb=function(){a.state='idle'}; // v144 out the doorif(a.job!=='accountant')a.job=null;else if(a.accountant){a.accountant.state='wait'}a.bank=null;a.path=[];a.cb=null;
  const ti=C6.transit.indexOf(a);if(ti>=0)C6.transit.splice(ti,1);plog('ant '+a.id+' home')}
 function releaseAntHome(a,instant){if(!a)return;const ix=C6.inside.indexOf(a);if(ix>=0)C6.inside.splice(ix,1);
  const ti=C6.transit.indexOf(a);if(ti>=0)C6.transit.splice(ti,1);
