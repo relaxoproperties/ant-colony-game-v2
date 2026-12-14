@@ -592,8 +592,23 @@
     }
     return out.length ? out : [{ x: dx, y: dy }];
   }
-  function routeAround(sx, sy, dx, dy, scale) { return routeBody(sx, sy, dx, dy, antObstacles(scale), false); }
-  function routeQueen(sx, sy, dx, dy) { return routeBody(sx, sy, dx, dy, antObstacles(1), true); }
+  // v144 ELEVATOR LAW (Chris): ANY ant changing floors uses the usual
+  // black-hole door only. Walk AROUND the avoid-square (never through
+  // it), approach the door from the front/south, final leg straight
+  // into the hole; emerging, first leg straight out of the hole to the
+  // door approach. Walking BEHIND the tower/shaft for depth is unchanged
+  // (elevatorBehind occlusion) — only floor change is via the door.
+  function elevatorDoorPath(sx, sy, dx, dy, scale, queen) {
+    var H = (typeof BC !== 'undefined' && BC.HOLE_W) ? BC.HOLE_W : null;
+    if (!H) return null;
+    var door = { x: H.x, y: H.y + 78 };
+    var obs = antObstacles(scale);
+    if (Math.hypot(dx - H.x, dy - H.y) < 2) return routeBody(sx, sy, door.x, door.y, obs, queen).concat([{ x: H.x, y: H.y }]);
+    if (Math.hypot(sx - H.x, sy - H.y) < 2) return [door].concat(routeBody(door.x, door.y, dx, dy, obs, queen));
+    return null;
+  }
+  function routeAround(sx, sy, dx, dy, scale) { return elevatorDoorPath(sx, sy, dx, dy, scale, false) || routeBody(sx, sy, dx, dy, antObstacles(scale), false); }
+  function routeQueen(sx, sy, dx, dy) { return elevatorDoorPath(sx, sy, dx, dy, 1, true) || routeBody(sx, sy, dx, dy, antObstacles(1), true); }
   function segBlockedObs(sx, sy, dx, dy, obs) { // re-route check: leaving an item's clearance is not a blockage; entering/crossing one is
     for (var i = 0; i < obs.length; i++) {
       if (pointInBox(sx, sy, obs[i])) continue;
@@ -1405,6 +1420,7 @@
   function layEggs(p) { // v126: lays in THE basket given (default: the first)
     if (!p) p = basketPlaced();
     if (!p) return;
+    p.layTapped = false; // v144
     p.egg = {
       state: 'two', laidAt: QT, tendsDone: 0, tapped: false,
       tendDueAt: QT + EGG_CYCLE.TEND_AT_S[0], tendAppearedAt: null, spoilAt: null, hatchAt: null
@@ -1689,15 +1705,15 @@
       // bulldozed and spoiled before any hatch leaves an empty basket with
       // no bubble — recover by bulldozing and rebuilding (the build script
       // lays automatically).
-      if (parkUnlocked) out.push({ kind: 'lay', uid: p.uid, x: bx, y: by, r: r });
+      if (parkUnlocked && !p.layTapped) out.push({ kind: 'lay', uid: p.uid, x: bx, y: by, r: r }); // v144: bubble disappears once clicked
       return;
     }
     var e = p.egg;
     if (e.state === 'two' && e.tendAppearedAt != null && !e.tapped) {
       if(!(p.roomSlot&&ANTS.some(function(a){return a.job==='nurse'&&a.roomJob&&a.roomJob.duty==='nursery'&&a.roomJob.trained;}))) out.push({ kind: 'tend', uid: p.uid, x: bx, y: by, r: r }); // v140 nursery nurse auto-tends
     }
-    if (e.state === 'spoiled') {
-      out.push({ kind: 'spoil', uid: p.uid, x: bx, y: by, r: r });
+    if (e.state === 'spoiled' && !e.spoilTapped) {
+      out.push({ kind: 'spoil', uid: p.uid, x: bx, y: by, r: r }); // v144
     }
   }
   function drawBasketBubbles(now) {
@@ -1762,13 +1778,13 @@
   function tapBasketBubble(b) {
     var p = b.uid != null ? basketByUid(b.uid) : basketPlaced(); // v126: the tapped basket
     if (!p) return;
-    if (b.kind === 'lay') { runBasketJob('lay', p.uid); return; } // v41: re-lay from the empty basket's pacifier bubble
+    if (b.kind === 'lay') { p.layTapped = true; runBasketJob('lay', p.uid); return; } // v144: disappear on click like other bubbles // v41: re-lay from the empty basket's pacifier bubble
     if (!p.egg) return;
     if (b.kind === 'tend') {
       p.egg.tapped = true; // v1: the tap counts as the tend in time (spoil clock stops)
       runBasketJob('tend', p.uid);
     } else if (b.kind === 'spoil') {
-      runBasketJob('remove', p.uid);
+      p.egg.spoilTapped = true; runBasketJob('remove', p.uid); // v144
     }
   }
 
@@ -2060,7 +2076,9 @@
     var a = { id: 'k' + (++antN), gen: g, x: x, y: y, state: 'idle', path: [], cb: null, wf: 0, flip: false, m: KID_SCALE, ph: Math.random() * 3, slot: null, arrT: null, growT0: null, hidden: false, rode: false, schooled: false, toSchool: false, schoolDesk: null, wanderAt: 0 };
     ANTS.push(a); g.kids.push(a); return a;
   }
-  function walkAnt(a, p, cb) { a.state = 'walk'; a.path = routeAround(a.x, a.y, p.x, p.y, a.m); a.routeDest = { x: p.x, y: p.y }; a.routeN = placed.length; a.cb = cb || null; } // v1 walkAnt; v125: routed around placed items/room furniture with THIS ant's body clearance (kid half, grown full)
+  function walkAnt(a, p, cb) { a.state = 'walk';
+    // v144 (Chris): elevator entry through the DOOR. Route around the back/side of the avoid-square to the front door approach south of the hole, then straight in — never enter through the side of the shaft where he disappears. Applies to scout/soldier/runner (all walkAnt to HOLE_W).
+    a.path = routeAround(a.x, a.y, p.x, p.y, a.m); a.routeDest = { x: p.x, y: p.y }; a.routeN = placed.length; a.cb = cb || null; } // v1 walkAnt; v125: routed around placed items/room furniture with THIS ant's body clearance (kid half, grown full)
   function stepAnt(a, dt) { // v1 stepAnt (world coords)
     if (a.state !== 'walk') return;
     if (a.path.length && a.routeDest && a.routeN !== placed.length) { a.routeN = placed.length; var px125 = a.x, py125 = a.y, blocked125 = false; for (var pi125 = 0; pi125 < a.path.length; pi125++) { var last125 = pi125 === a.path.length - 1; if (!(last125 && antObstacles(a.m).some(function (b) { return pointInBox(a.routeDest.x, a.routeDest.y, b); })) && segBlocked(px125, py125, a.path[pi125].x, a.path[pi125].y, a.m)) { blocked125 = true; break; } px125 = a.path[pi125].x; py125 = a.path[pi125].y; } if (blocked125) a.path = routeAround(a.x, a.y, a.routeDest.x, a.routeDest.y, a.m); } // v125: re-route around an item built anywhere in his remaining path, body and all
@@ -3936,7 +3954,7 @@
       if (S.ph >= 0.6) {
         var drop = { x: BC.HOLE_W.x, y: BC.HOLE_W.y + 120 };
         S.state = 'down';
-        S.under = { x: BC.HOLE_W.x, y: BC.HOLE_W.y + 30, path: routeAround(BC.HOLE_W.x, BC.HOLE_W.y + 30, drop.x, drop.y), wf: 0, flip: false, trail: [] }; // v112: around items
+        S.under = { x: BC.HOLE_W.x, y: BC.HOLE_W.y, path: routeAround(BC.HOLE_W.x, BC.HOLE_W.y, drop.x, drop.y), wf: 0, flip: false, trail: [] }; // v144 emerge through black-hole door // v112: around items
         a.hidden = false; // drawn underground from here (drawKid, under pos)
       }
       return;
@@ -3953,7 +3971,7 @@
     if (S.state === 'rest') {
       if (scoutScoutsHome) { S.ph = 0; return; } // cp4: map done — he stays home for good (rest held)
       S.ph += dt;
-      if (S.ph >= 3) { S.state = 'downOut'; S.under.path = routeAround(S.under.x, S.under.y, BC.HOLE_W.x, BC.HOLE_W.y + 30); } // v112: around items
+      if (S.ph >= 3) { S.state = 'downOut'; S.under.path = routeAround(S.under.x, S.under.y, BC.HOLE_W.x, BC.HOLE_W.y); } // v144 door
       return;
     }
     if (S.state === 'downOut') {
@@ -4054,7 +4072,7 @@
     if (scoutScoutsHome && team.mapDone) { // map done: come home through the hole and stay downstairs
       f.state = 'home';
       walkTo({ x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y }, false, function () {
-        a.follow = null; a.state = 'idle'; a.hidden = false; a.x = BC.HOLE_W.x; a.y = BC.HOLE_W.y + 120;
+        a.follow = null; a.hidden = false; a.x = BC.HOLE_W.x; a.y = BC.HOLE_W.y; walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y + 120 }, function () { a.state = 'idle'; }); // v144 out the door
       });
     } else if (team.trailSeed && ['toSeedFind', 'seedStop', 'trailHome', 'trailBack'].indexOf(S.state) >= 0) {
       // v137: the whole team stops on the seed, walks the pheromone trail
@@ -4439,7 +4457,7 @@
       S.ph += dt;
       if (S.ph < 0.6) return;
       a.hidden = false; // drawn underground from here (drawKid, under pos)
-      a.x = BC.HOLE_W.x; a.y = BC.HOLE_W.y + 30;
+      a.x = BC.HOLE_W.x; a.y = BC.HOLE_W.y; // v144 emerge through black-hole door, walkAnt routes out
       var room = supplyRoomWithSpace();
       S.state = 'toRoom';
       if (!room) { a.state = 'idle'; S.state = 'waitRoom'; return; } // no room with space (the last one filled while he was out) — wait underground until the player builds another
