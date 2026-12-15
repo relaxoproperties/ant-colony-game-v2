@@ -603,8 +603,20 @@
     if (!H) return null;
     var door = { x: H.x, y: H.y + 78 };
     var obs = antObstacles(scale);
-    if (Math.hypot(dx - H.x, dy - H.y) < 2) return routeBody(sx, sy, door.x, door.y, obs, queen).concat([{ x: H.x, y: H.y }]);
-    if (Math.hypot(sx - H.x, sy - H.y) < 2) return [door].concat(routeBody(door.x, door.y, dx, dy, obs, queen));
+    // v146: the avoid-square's only way in/out is the south door
+    // approach. An ant left standing inside it (APPEAR, or the runner
+    // waiting at the hole for a storage room) must leave/arrive via
+    // the door — routeBody's nearest-edge exit pushed him out the TOP
+    // of the square, through the tower, or looped him around it.
+    var sq = obs[0]; // elevatorSquare is always first in antObstacles
+    var startInSq = pointInBox(sx, sy, sq), destInSq = pointInBox(dx, dy, sq);
+    if (Math.hypot(dx - H.x, dy - H.y) < 2) {
+      if (startInSq) return [{ x: H.x, y: H.y }]; // already at the door — no loop around the top
+      return routeBody(sx, sy, door.x, door.y, obs, queen).concat([{ x: H.x, y: H.y }]);
+    }
+    if (startInSq && destInSq) return [door, { x: dx, y: dy }];
+    if (startInSq) return [door].concat(routeBody(door.x, door.y, dx, dy, obs, queen));
+    if (destInSq) return routeBody(sx, sy, door.x, door.y, obs, queen).concat([{ x: dx, y: dy }]);
     return null;
   }
   function routeAround(sx, sy, dx, dy, scale) { return elevatorDoorPath(sx, sy, dx, dy, scale, false) || routeBody(sx, sy, dx, dy, antObstacles(scale), false); }
