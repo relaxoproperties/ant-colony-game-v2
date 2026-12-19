@@ -445,6 +445,7 @@ function renderBankPanel(){if(!C6.panel||!BANK.built)return;const g=(typeof game
  while(el.children.length)el.removeChild(el.children[0]);
  const mk=function(tag,txt,cls){const d=document.createElement(tag);if(cls)d.className=cls;if(txt!=null)d.textContent=txt;el.appendChild(d);return d};
  mk('div','Seed Money Bank','bl-bname');
+ mk('div','Pays seed money on a timer: $5 every 2 minutes. Up to 4 accountants can work inside — each one adds +$5 and takes 15 seconds off the wait (best: $25 every minute). Tap the money bubble above the bank to collect.','bl-bdesc'); // v148 explanation (Chris)
  const L=bankIn();
  const spec=bankSpec();const sub=BANK.ready?'$'+BANK.ready+' ready to collect':'Next $'+spec.payout+' in '+mmss(spec.interval-BANK.t)+' ('+spec.accountants+'/'+CAP_BANK+' accountants)';
  mk('div',sub,'bl-bq');
