@@ -112,7 +112,7 @@
       }
       brain = spots[1].el;
     }
-    el('ag-ant', '<img alt="" draggable="false" src="' + BASE + 'assets/ant.png">', scene);
+    el('ag-ant', '<img alt="" draggable="false" src="' + BASE + 'assets/ant-queen-v149.png">', scene);
     var arrow = el('ag-arrow', ARROW_SVG, scene);
     var fx = el('ag-fx', '', root);
     // fireflies
