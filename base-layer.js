@@ -620,6 +620,24 @@
     return null;
   }
   function routeAround(sx, sy, dx, dy, scale) { return elevatorDoorPath(sx, sy, dx, dy, scale, false) || routeBody(sx, sy, dx, dy, antObstacles(scale), false); }
+  // v150 (Chris, Dec 19): any ant going UPSTAIRS glitched at the hole.
+  // Three separate systems, do not confuse them: (1) the upstairs
+  // journey to the black hole was PERFECT before and is now broken —
+  // the v144 front-door approach sent him south of the hole, then
+  // straight north across the FRONT face of the elevator. Restore the
+  // original route: around the avoid-square and into the black circle
+  // from behind (routeBody's entry point for the hole is the square's
+  // north edge, nearest the hole). (2) Disappearing BEHIND the
+  // elevator is good — elevatorBehind occlusion untouched. (3) The
+  // avoid-square around the hole, walking around it, is good — the
+  // square stays in antObstacles untouched. Emerging/downstairs legs
+  // are untouched.
+  function holeBehindPath(sx, sy, scale, queen) {
+    var H = (typeof BC !== 'undefined' && BC.HOLE_W) ? BC.HOLE_W : null;
+    if (!H) return [{ x: sx, y: sy }];
+    return routeBody(sx, sy, H.x, H.y, antObstacles(scale), queen);
+  }
+  if (typeof window !== 'undefined') window.BASE_ROUTE_HOLE = holeBehindPath; // cp6: accountant + queen upstairs journeys use the same behind-the-tower route
   function routeQueen(sx, sy, dx, dy) { return elevatorDoorPath(sx, sy, dx, dy, 1, true) || routeBody(sx, sy, dx, dy, antObstacles(1), true); }
   function segBlockedObs(sx, sy, dx, dy, obs) { // re-route check: leaving an item's clearance is not a blockage; entering/crossing one is
     for (var i = 0; i < obs.length; i++) {
@@ -2090,10 +2108,12 @@
   }
   function walkAnt(a, p, cb) { a.state = 'walk';
     // v144 (Chris): elevator entry through the DOOR. Route around the back/side of the avoid-square to the front door approach south of the hole, then straight in — never enter through the side of the shaft where he disappears. Applies to scout/soldier/runner (all walkAnt to HOLE_W).
-    a.path = routeAround(a.x, a.y, p.x, p.y, a.m); a.routeDest = { x: p.x, y: p.y }; a.routeN = placed.length; a.cb = cb || null; } // v1 walkAnt; v125: routed around placed items/room furniture with THIS ant's body clearance (kid half, grown full)
+    a.path = routeAround(a.x, a.y, p.x, p.y, a.m); a.routeDest = { x: p.x, y: p.y }; a.routeN = placed.length; a.cb = cb || null; a.holeRoute = false; } // v1 walkAnt; v125: routed around placed items/room furniture with THIS ant's body clearance (kid half, grown full)
+  function walkAntToHole(a, cb) { a.state = 'walk'; // v150: upstairs journey — original route restored, around the square into the black circle hole
+    a.path = holeBehindPath(a.x, a.y, a.m, false); a.routeDest = { x: BC.HOLE_W.x, y: BC.HOLE_W.y }; a.routeN = placed.length; a.cb = cb || null; a.holeRoute = true; }
   function stepAnt(a, dt) { // v1 stepAnt (world coords)
     if (a.state !== 'walk') return;
-    if (a.path.length && a.routeDest && a.routeN !== placed.length) { a.routeN = placed.length; var px125 = a.x, py125 = a.y, blocked125 = false; for (var pi125 = 0; pi125 < a.path.length; pi125++) { var last125 = pi125 === a.path.length - 1; if (!(last125 && antObstacles(a.m).some(function (b) { return pointInBox(a.routeDest.x, a.routeDest.y, b); })) && segBlocked(px125, py125, a.path[pi125].x, a.path[pi125].y, a.m)) { blocked125 = true; break; } px125 = a.path[pi125].x; py125 = a.path[pi125].y; } if (blocked125) a.path = routeAround(a.x, a.y, a.routeDest.x, a.routeDest.y, a.m); } // v125: re-route around an item built anywhere in his remaining path, body and all
+    if (a.path.length && a.routeDest && a.routeN !== placed.length) { a.routeN = placed.length; var px125 = a.x, py125 = a.y, blocked125 = false; for (var pi125 = 0; pi125 < a.path.length; pi125++) { var last125 = pi125 === a.path.length - 1; if (!(last125 && antObstacles(a.m).some(function (b) { return pointInBox(a.routeDest.x, a.routeDest.y, b); })) && segBlocked(px125, py125, a.path[pi125].x, a.path[pi125].y, a.m)) { blocked125 = true; break; } px125 = a.path[pi125].x; py125 = a.path[pi125].y; } if (blocked125) a.path = a.holeRoute ? holeBehindPath(a.x, a.y, a.m, false) : routeAround(a.x, a.y, a.routeDest.x, a.routeDest.y, a.m); } // v125: re-route around an item built anywhere in his remaining path, body and all
     // CHECKPOINT 4: a miner walks at MINER_SPEED (a.spd) to his hex — 3x
     // slower than a scout. Every other ant uses the v1 speed below.
     var sp = (a.spd != null) ? a.spd : (a.m <= KID_SCALE ? KID_SPEED : AD_SPEED * a.m);
@@ -4133,7 +4153,7 @@
     if (f.moving && f.alpha >= 1) f.state = f.state; // state already reflects join/explore/hold/home
   }
   function startScouting(a) { // v128: join the existing scout team (cap 9), else start a new team as its leader
-    walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
+    walkAntToHole(a, function () {
       a.state = 'out'; a.hidden = true;
       scoutTeamPrune();
       if ((a.scout && a.scout.team) || (a.follow && a.follow.team)) return; // already on a team
@@ -4398,7 +4418,7 @@
       return;
     }
     S.state = 'toWanderHole';
-    walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
+    walkAntToHole(a, function () {
       a.state = 'out'; a.hidden = true; // upstairs now — drawn by drawUpScout, never underground
       S.x = SCOUT_HOLE_UP.x; S.y = SCOUT_HOLE_UP.y; S.alpha = 0;
       var wp1 = supplyWanderPoint(); S.path = routeUp(S.x, S.y, wp1.x, wp1.y); // v113: out at the emerge spot, around the mound
@@ -4417,7 +4437,7 @@
       return;
     }
     S.state = 'toHoleDown';
-    walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
+    walkAntToHole(a, function () {
       a.state = 'out'; a.hidden = true; // upstairs now — drawn by drawUpScout, never underground
       S.x = SCOUT_HOLE_UP.x; S.y = SCOUT_HOLE_UP.y; S.alpha = 0;
       S.path = trailPathToSeed(S, seed) || routeUp(S.x, S.y, seed.x, seed.y, { stopAtEdge: true }); // v137: out of the mound, follow the pheromones to the seed
@@ -4925,7 +4945,7 @@
     return pts;
   }
   function startGuarding(a) { // v1 cp4 soldierStep: walk to the underground hole, then emerge upstairs to patrol
-    walkAnt(a, { x: BC.HOLE_W.x, y: BC.HOLE_W.y }, function () {
+    walkAntToHole(a, function () {
       a.state = 'gone'; a.hidden = true; // upstairs now — never drawn underground while guarding
       a.guard = { x: SCOUT_HOLE_UP.x, y: SCOUT_HOLE_UP.y, alpha: 0, wf: 0, dir: 0, rev: false, path: [], wait: GUARD_GONE_S };
       a.guard.path = routeUpLegs(a.guard.x, a.guard.y, guardRoute(a, false)); // v113: out around the mound to the patrol route
