@@ -141,7 +141,7 @@
   // storage room. (v101 unlocked it when the scout found his first seed —
   // SUPERSEDED.)
   var ROOM_ITEMS = [
-    { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room.png?v=108', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — runners pile seed balls here' },
+    { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room-v147.png?v=147', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — runners pile seed balls here' },
     { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'One giant garden bed, four quadrants — weeders grow food, water and seed money here' },
     // v138 (Chris, Dec 13): room pictures are FURNITURE ONLY. Chamber /
     // Nursery / Kitchen / School use Chris's exact existing furniture
@@ -253,7 +253,7 @@
   function roomBonus(x, y) { // v137: +$1 per room timer payout (big room instead of individual item)
     BR.coins += 1; floatCoin(x, y - 6); refreshMenuAfford();
   }
-  var STORAGE_PIC = 'assets/items/storage-room.png?v=108'; // the reveal picture — the picked brain grows into the storage room at the centre (same src as the ROOM_ITEMS card, so the browser reuses it)
+  var STORAGE_PIC = 'assets/items/storage-room-v147.png?v=147'; // the reveal picture — the picked brain grows into the storage room at the centre (same src as the ROOM_ITEMS card, so the browser reuses it)
   function isVisible(id) {
     // v126 (Chris, Dec 12): there is only one queen, so only ONE leaf bed.
     // Once a bed exists (built, building, or being moved) its build card is
