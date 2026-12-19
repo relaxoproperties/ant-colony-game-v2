@@ -157,14 +157,14 @@
     // the 7/12/15-brain idea games. Hidden until revealed — never named in
     // any clue/description before then (no-spoiler law). Art is Chris's own
     // 50-room set, hexagon-shaped; card picture = room picture.
-    { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen\'s own room and bed. She rests here for a brain idea every 2 minutes, and each brain pays +$1 extra. Building this replaces her leaf bed.' },
-    { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room. Eggs are tended and hatch here just like a normal basket, and each hatch pays +$1 extra.' },
-    { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v138.png?v=138', thumb: 'background-size:175% auto;background-position:center top;', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Runners pile seed pieces in the middle, just like a storage room. Holds 100 pieces — one whole big seed — and pays +$1 when it fills up.' },
-    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen eats and drinks here in one trip: +35 food, +40 water and +$1. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). A fridge and water cooler moved inside doubles the food, water and bonus.' },
-    { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room. Kids study here and grow into adults; each grow-up pays +$1. One teacher can work here and cuts study time in half.' },
+    { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen\'s own room and bed. She rests here for a brain idea every 2 minutes, and each brain pays +$1 extra. Building this replaces her leaf bed.' },
+    { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room. Eggs are tended and hatch here just like a normal basket.' },
+    { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Runners pile seed pieces in the middle, just like a storage room. Holds 100 pieces — one whole big seed — and pays +$1 when it fills up.' },
+    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen eats and drinks here in one trip: +35 food and +40 water. If both meters end up full, it pays a +$1 bonus. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). A fridge and water cooler moved inside doubles the food, water and bonus.' },
+    { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room. Kids study here and grow into adults. One teacher can work here and cuts study time in half.' },
     { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to help tend eggs. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
-    { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v142.png?v=142', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swing set, teeter totter and Spinner in one room. Baby ants play here before school, and each ride pays +$1 extra.' },
-    { id: 'gym', name: 'Gym', src: 'assets/items/gym-room-v142.png?v=142', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four training stations in one room. Adult ants train here to become Soldiers, who patrol upstairs around the mound.' }
+    { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swing set, teeter totter and Spinner in one room. Baby ants play here before school.' },
+    { id: 'gym', name: 'Gym', src: 'assets/items/gym-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four training stations in one room. Adult ants train here to become Soldiers, who patrol upstairs around the mound.' }
   ];
   var IDEA_ROOMS = ['kitchen', 'playground', 'school', 'clinic', 'garden', 'queenschamber', 'nursery', 'gym', 'foodstorage']; // v142
   var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS, ROOM_ITEMS);
@@ -808,13 +808,17 @@
     if (isRoomItem(p.id)) return rectOf(p.cx, p.floorY - ph / 2 + HEXW * Math.sqrt(3) / 4, HEXW, HEXW * Math.sqrt(3) / 2);
     return rectOf(p.cx, p.floorY, p.w, ph);
   }
-  function roomContaining(cx, floorY) { for (var i=0;i<placed.length;i++){var p=placed[i]; if((p.id==='school'||p.id==='kitchen')&&!p.building){var cy=p.floorY-itemH(itemById(p.id))/2; if(hexDist(cx,floorY,p.cx,cy,HEXW)<=0) return p;}} return null; } // v140 furnish
+  function roomContaining(cx, floorY) { for (var i=0;i<placed.length;i++){var p=placed[i]; if(isRoomItem(p.id)&&!p.building){var cy=p.floorY-itemH(itemById(p.id))/2; if(hexDist(cx,floorY,p.cx,cy,HEXW)<=0) return p;}} return null; } // v152: furnish ANY room (Chris)
   function overlapsPlaced(cx, floorY, w, h) {
     var r = rectOf(cx, floorY, w, h), host = roomContaining(cx, floorY);
+    if (host) { // v152 protected areas: seed-pile centre / garden bed
+      var hcy = host.floorY - itemH(itemById(host.id)) / 2;
+      if (host.id === 'storageroom' || host.id === 'foodstorage') { if (rectsOverlap(r, rectOf(host.cx, hcy + 26, 52, 52))) return true; }
+      if (host.id === 'garden') { if (rectsOverlap(r, rectOf(host.cx, hcy + 58, 125, 116))) return true; }
+    }
     return placed.some(function (p) {
-      if (host && p.uid === host.uid) return false; // v140: item inside school/kitchen
-      if (host && isRoomItem(p.id)) return false;
-      return rectsOverlap(r, placedRect(p));
+      if (host && p.uid === host.uid) return false; // item inside its host room
+      return rectsOverlap(r, placedRect(p)); // room slots + other items keep boundaries, no overlap
     });
   }
   function hexOccupied(cell, forId) { // v108/v110: a Weeder auto-plot needs a cleared hexagon with no item box touching it and no other plot. (Room placement uses roomHexOccupied below — Chris's Dec 12 rule is different.)
@@ -2139,7 +2143,6 @@
         a.rideDur = escalatedDur(CYCLE1.PLAY_S, pc);
         a.slot.p.uses = pc + 1;
         RIDE_COUNT[a.slot.piece] = (RIDE_COUNT[a.slot.piece] || 0) + 1;
-        if (a.slot.p.roomSlot) { var _pr = placedByUid(a.slot.p.roomUid); if (_pr && _pr.id === 'playground') roomBonus(a.slot.p.cx, a.slot.p.floorY - 20); } // v142 +$1 playground ride
       }
       // v39: no `used` on the desk either — a desk FREES when its kid
       // leaves it for the next thing, never on grow (v43 drawer rule: the
@@ -2467,7 +2470,7 @@
     // v30 fix 4: only the kids who WENT to school grow — a kid who waited
     // near the birth area (never rode, or no free desk) stays a kid until
     // his own school trip.
-    g.kids.forEach(function (a) { if (a.toSchool && a.m <= KID_SCALE && !a.schooled) { a.state = 'grow'; a.growT0 = QT; a.growUntil = g.growEnd; var _d = a.schoolDesk != null ? placedByUid(a.schoolDesk) : null; if (_d && _d.roomSlot) roomBonus(_d.cx, _d.floorY - 20); } }); // v137: school desk timer pays +$1 at grow-up
+    g.kids.forEach(function (a) { if (a.toSchool && a.m <= KID_SCALE && !a.schooled) { a.state = 'grow'; a.growT0 = QT; a.growUntil = g.growEnd; } }); // v152: school pays no money (Chris)
   }
   function tryAssignIdleKids(g) {
     // v39 (Chris's capacity rule): an idle kid takes a park slot whenever
@@ -2803,7 +2806,7 @@
     // the playground (the park tab). If park pieces are already built, the
     // new kids go straight to the playground (v1 afterHatch/goNext).
     p.egg = null; // the basket empties (v1: both eggs hatched -> empty)
-    if (p.roomSlot) roomBonus(p.cx, p.floorY - 20); // v137: nursery basket timer pays +$1 at hatch
+    // v152: nursery pays no money (Chris)
     genN++;
     // v30 fix 4: the gen remembers its BIRTH SPOT (the basket it hatched
     // from) — an idle kid stays near it, never queues on a busy park item.
@@ -5168,13 +5171,13 @@
     // v138: slots sit ON the furniture in Chris's exact room pictures —
     // the three nursery baskets and four school desks, at their template
     // foot spots (world offsets from the hexagon centre).
-    var specs = room.id === 'nursery' ? [{ id: 'eggbasket', w: 9.69, spots: [[-13.2, -55.1], [-47.1, -8.2], [28.3, 11.7]] }]
+    var specs = room.id === 'nursery' ? [{ id: 'eggbasket', w: 9.69, spots: [[-9.6, -32.8], [-49.4, 26.9], [27.6, 33.8]] }] // v152 baskets in approved picture
       : room.id === 'playground' ? [ // v142 four park slots on the approved furniture
-          { id: 'swingset', w: 26.0, spots: [[18, -28]] }, { id: 'slide', w: 21.5, spots: [[-42, 8]] },
-          { id: 'spinningcircle', w: 27.7, spots: [[42, 18]] }, { id: 'teetertotter', w: 34.6, spots: [[-18, 52]] }]
+          { id: 'swingset', w: 26.0, spots: [[0, -39.4]] }, { id: 'slide', w: 21.5, spots: [[-39.4, -10.3]] },
+          { id: 'spinningcircle', w: 27.7, spots: [[42.3, 14.8]] }, { id: 'teetertotter', w: 34.6, spots: [[0, 53.2]] }] // v152 true-size pieces
       : room.id === 'gym' ? [ // v142 four soldier stations; treadmill slot trains soldier here
-          { id: 'chinup', w: 32, trade: 'soldier', spots: [[-28, -18]] }, { id: 'benchpress', w: 33.2, trade: 'soldier', spots: [[38, -8]] },
-          { id: 'dumbbell', w: 23.5, trade: 'soldier', spots: [[-38, 52]] }, { id: 'treadmill', w: 34.5, trade: 'soldier', spots: [[38, 52]] }]
+          { id: 'chinup', w: 32, trade: 'soldier', spots: [[-17.3, -23.8]] }, { id: 'benchpress', w: 33.2, trade: 'soldier', spots: [[15.6, -36.8]] },
+          { id: 'dumbbell', w: 23.5, trade: 'soldier', spots: [[-37.3, 38.5]] }, { id: 'treadmill', w: 34.5, trade: 'soldier', spots: [[34.2, 29.8]] }] // v152 true-size stations
       : [{ id: 'desk', w: 12.5, spots: [[-20.0, 19.8], [19.8, 19.8], [-29.3, 44.9], [29.5, 44.9]] }];
     var cy = room.floorY - itemH(itemById(room.id)) / 2; // hexagon centre
     specs.forEach(function (spec) { spec.spots.forEach(function (sp) {
@@ -5268,7 +5271,7 @@
         var _km = kitchenBountyMult(uid); // v140 fridge+cooler inside doubles
         flyIcons('food', cx, floorY - itemH(itemById('kitchen')) / 2, _km);
         flyIcons('water', cx, floorY - itemH(itemById('kitchen')) / 2, _km);
-        roomBonus(cx, floorY - itemH(itemById('kitchen')) / 2); if(_km>1) roomBonus(cx, floorY - itemH(itemById('kitchen')) / 2);
+        if (Math.min(100, MV.food + 35 * _km) >= 100 && Math.min(100, MV.water + 40 * _km) >= 100) { roomBonus(cx, floorY - itemH(itemById('kitchen')) / 2); if (_km > 1) roomBonus(cx, floorY - itemH(itemById('kitchen')) / 2); } // v152: kitchen money only when both meters end full
         queenWait(EAT_WAIT_S, function () { queenHome(function () { QN.busy = false; runningScriptId = null; runPending(); }); });
       });
     } else if (id === 'queenschamber') { // v137: chamber bed becomes home; she goes back and DESTROYS her old leaf bed, then settles in the chamber
@@ -6586,7 +6589,7 @@
     basketBubbles: basketBubbles,
     tapBrainBubble: tapBrainBubble,
     tapRoomTimerBubble: tapRoomTimerBubble,
-    _descFor: descFor, _allItems: ALL_ITEMS, _showBubble: showBubble, // v148 explanation audit (read-only)
+    _descFor: descFor, _overlapsPlaced: overlapsPlaced, _roomContaining: roomContaining, _allItems: ALL_ITEMS, _showBubble: showBubble, // v148 explanation audit (read-only)
     tapBasketBubble: tapBasketBubble,
     get eraseMode() { return eraseMode; }, // v28: menu-bulldozer erase mode, armed or not
     get placed() { return placed.slice(); },
@@ -7184,7 +7187,7 @@
   // v148 (Chris, Dec 19): tapping any placed item or room explains what
   // it does, in plain words with the real numbers, beside Move/Destroy.
   // Room slots get their room context (a Gym treadmill trains a Soldier,
-  // not a Runner; School/Nursery/Playground slots pay the +$1 room bonus).
+  // not a Runner). v152: playground/school/nursery pay no money.
   // No future-idea spoilers: texts never name a room not yet revealed.
   function descFor(p) {
     if (!p) return '';
@@ -7192,9 +7195,9 @@
     if (p.roomSlot) {
       var room = placedByUid(p.roomUid), rid = room ? room.id : '';
       if (rid === 'gym') return 'Gym station. Adult ants train here to become Soldiers, who patrol upstairs around the mound.';
-      if (rid === 'playground') return base + ' This ride pays +$1 extra.';
-      if (rid === 'school') return base + ' This desk pays +$1 when the kid grows up, and a teacher in the room cuts study time in half.';
-      if (rid === 'nursery') return base + ' This basket pays +$1 extra when the babies hatch.';
+      if (rid === 'playground') return base;
+      if (rid === 'school') return base + ' A teacher in the room cuts study time in half.';
+      if (rid === 'nursery') return base;
     }
     return base;
   }
