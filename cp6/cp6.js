@@ -267,7 +267,7 @@ function startQueenBank(){if(QB.step||BANK.built)return false;
  // while she should still have been walking downstairs. Now she always
  // walks downstairs to the pipe first (drawn only downstairs), emerges
  // at the mound, then walks to the acorn.
- QB.step='toPipe';QB.t=0;QB.path=(typeof window!=='undefined'&&window.BASE_ROUTE_HOLE)?window.BASE_ROUTE_HOLE(queen.x,queen.y,1,true):routeQueenCp6(queen.x,queen.y,appear.x,appear.y) // v150 original upstairs route restored: around the square into the black circle hole // v115: around items to the pipe, never through them
+ QB.step='toPipe';QB.t=0;QB.path=(typeof window!=='undefined'&&window.BASE_ROUTE_HOLE)?window.BASE_ROUTE_HOLE(queen.x,queen.y,1,true):routeQueenCp6(queen.x,queen.y,appear.x,appear.y) // v151 upstairs in front to black circle hole, no cutout // v115: around items to the pipe, never through them
  plog('queenBank hex='+(BANK.hex&&BANK.hex.join(',')));return true}
 
 function stepQueenBank(dt,now){if(!QB.step)return;QB.t+=dt;
@@ -392,7 +392,7 @@ function startBankJourney(a){
  a.schoolDesk=null;a.toSchool=false;a.hidden=false;
  a.bank={state:'toPipe',t:0};C6.transit.push(a);
  if(a.job==='accountant'){a.accountant=a.accountant||{state:'wait',hold:false};a.accountant.state='toBank';a.accountant.hold=false}
- const ap=(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W:appearPt();a.state='walk';a.path=(typeof window!=='undefined'&&window.BASE_ROUTE_HOLE)?window.BASE_ROUTE_HOLE(a.x,a.y,1,false):[{x:ap.x,y:ap.y}];a.routeDest={x:ap.x,y:ap.y};a.holeRoute=true;a.cb=function(){antAtPipe(a)}; // v150 original upstairs route restored // v112: walk around items to the pipe
+ const ap=(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W:appearPt();a.state='walk';a.path=(typeof window!=='undefined'&&window.BASE_ROUTE_HOLE)?window.BASE_ROUTE_HOLE(a.x,a.y,1,false):[{x:ap.x,y:ap.y}];a.routeDest={x:ap.x,y:ap.y};a.holeRoute=true;a.cb=function(){antAtPipe(a)}; // v151 upstairs in front to hole // v112: walk around items to the pipe
  plog('ant '+a.id+' ('+(a.job||'bank')+') heading to bank');return true}
 function acceptAccountant(a){ // v110: chalkboard graduate; waits sensibly if bank unbuilt/full
  if(!a||a.job!=='accountant')return false;
@@ -611,7 +611,8 @@ function init(){if(C6.ready)return;
    // layer (the old wrapper ignored phase and drew her in both passes,
    // on top of everything). While she is upstairs (up/hammer/back) or
    // in the pipe (gone/down) she is never drawn downstairs at all.
-   if(QB.step==='toPipe'&&typeof sprite==='function'&&typeof art==='object'&&art.walk){const behind=(window.BASE_QUEEN&&typeof BASE_QUEEN.elevatorBehind==='function')?BASE_QUEEN.elevatorBehind(queen.x,queen.y):false;if(!phase||(phase==='back'&&behind)||(phase==='front'&&!behind)){try{sprite(art.walk,Math.floor(QB.wf)%16,16,queen.x,queen.y,qUnderW(),1,QB.face>0)}catch(e){}}}
+   if(QB.step==='toPipe'&&typeof sprite==='function'&&typeof art==='object'&&art.walk){const behind=false; // v151 queen upstairs in front, fully visible, no shaft cutout
+if(!phase||(phase==='back'&&behind)||(phase==='front'&&!behind)){try{sprite(art.walk,Math.floor(QB.wf)%16,16,queen.x,queen.y,qUnderW(),1,QB.face>0)}catch(e){}}}
    return}
   return d0(now,phase)},d0);BASE_QUEEN.__cp6DrawWrapped=true}}catch(e){plog('draw wrap failed '+(e&&e.message))}
  // CP LINK: the tap's world point is taken at POINTERDOWN (the opening's own pointer code can move the surface camera before pointerup,
