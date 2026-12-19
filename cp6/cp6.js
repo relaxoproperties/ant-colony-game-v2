@@ -267,7 +267,7 @@ function startQueenBank(){if(QB.step||BANK.built)return false;
  // while she should still have been walking downstairs. Now she always
  // walks downstairs to the pipe first (drawn only downstairs), emerges
  // at the mound, then walks to the acorn.
- QB.step='toPipe';QB.t=0;QB.path=routeQueenCp6(queen.x,queen.y,(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W.x:appear.x,(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W.y:appear.y) // v144 black-hole door only // v115: around items to the pipe, never through them
+ QB.step='toPipe';QB.t=0;QB.path=(typeof window!=='undefined'&&window.BASE_ROUTE_HOLE)?window.BASE_ROUTE_HOLE(queen.x,queen.y,1,true):routeQueenCp6(queen.x,queen.y,appear.x,appear.y) // v150 original upstairs route restored: around the square into the black circle hole // v115: around items to the pipe, never through them
  plog('queenBank hex='+(BANK.hex&&BANK.hex.join(',')));return true}
 
 function stepQueenBank(dt,now){if(!QB.step)return;QB.t+=dt;
@@ -392,7 +392,7 @@ function startBankJourney(a){
  a.schoolDesk=null;a.toSchool=false;a.hidden=false;
  a.bank={state:'toPipe',t:0};C6.transit.push(a);
  if(a.job==='accountant'){a.accountant=a.accountant||{state:'wait',hold:false};a.accountant.state='toBank';a.accountant.hold=false}
- const ap=(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W:appearPt();a.state='walk';a.path=(typeof window!=='undefined'&&window.BASE_ROUTE)?window.BASE_ROUTE(a.x,a.y,ap.x,ap.y):[{x:ap.x,y:ap.y}];a.routeDest={x:ap.x,y:ap.y};a.cb=function(){antAtPipe(a)}; // v144 door only // v112: walk around items to the pipe
+ const ap=(typeof BC!=='undefined'&&BC.HOLE_W)?BC.HOLE_W:appearPt();a.state='walk';a.path=(typeof window!=='undefined'&&window.BASE_ROUTE_HOLE)?window.BASE_ROUTE_HOLE(a.x,a.y,1,false):[{x:ap.x,y:ap.y}];a.routeDest={x:ap.x,y:ap.y};a.holeRoute=true;a.cb=function(){antAtPipe(a)}; // v150 original upstairs route restored // v112: walk around items to the pipe
  plog('ant '+a.id+' ('+(a.job||'bank')+') heading to bank');return true}
 function acceptAccountant(a){ // v110: chalkboard graduate; waits sensibly if bank unbuilt/full
  if(!a||a.job!=='accountant')return false;
