@@ -61,10 +61,10 @@
   // (visible heights 20.63 and 18.57 world). Queen size NEVER changes.
   // Default spots are inside the entrance hex (fallbacks only; the player places them).
   var ITEMS = [
-    { id: 'leafbed',    name: 'Leaf bed',    src: 'assets/items/leaf-bed.png',    cx: 2790, floorY: 5050, w: 27.34, desc: 'The queen\'s bed — she rests here to think up ideas' },
-    { id: 'eggbasket',  name: 'Egg basket',  src: 'assets/items/egg-basket.png',  cx: 2835, floorY: 5045, w: 9.69, thumb: 'background-size:78% auto;', desc: 'Where the queen lays her eggs — babies hatch here' },
-    { id: 'fridge',     name: 'Fridge',      src: 'assets/items/fridge.png?v=27', cx: 2770, floorY: 5060, w: 18.0, thumb: 'background-position:center 13px;', desc: 'Food for the colony — the queen eats here to fill the food meter' },
-    { id: 'watercooler',name: 'Water cooler',src: 'assets/items/water-cooler.png',cx: 2855, floorY: 5055, w: 19.5, thumb: 'background-position:center 19px;', desc: 'Water for the colony — the queen drinks here to fill the water meter' }
+    { id: 'leafbed',    name: 'Leaf bed',    src: 'assets/items/leaf-bed.png',    cx: 2790, floorY: 5050, w: 27.34, desc: 'The queen rests here. Every 2 minutes resting, a brain bubble pops up — tap it to collect the idea and 2–3 coins. The timer pauses while she is away.' },
+    { id: 'eggbasket',  name: 'Egg basket',  src: 'assets/items/egg-basket.png',  cx: 2835, floorY: 5045, w: 9.69, thumb: 'background-size:78% auto;', desc: 'The queen lays 2 eggs here. At 2 minutes tap the heart bubble to tend them; babies hatch at 4 minutes. Ignore the heart for 2 minutes and the eggs spoil.' },
+    { id: 'fridge',     name: 'Fridge',      src: 'assets/items/fridge.png?v=27', cx: 2770, floorY: 5060, w: 18.0, thumb: 'background-position:center 13px;', desc: 'Every 5 minutes a leaf bubble pops up. Tap it and the queen eats here: +35 food. Each fridge runs on its own timer.' },
+    { id: 'watercooler',name: 'Water cooler',src: 'assets/items/water-cooler.png',cx: 2855, floorY: 5055, w: 19.5, thumb: 'background-position:center 19px;', desc: 'Every 5 minutes a water-drop bubble pops up. Tap it and the queen drinks here: +40 water. Each cooler runs on its own timer.' }
   ];
   // ---- CHECKPOINT 3: the park items (Chris, Nov 16) ----
   // The park tab's four items. Sizes are v1's playground-A /
@@ -82,17 +82,17 @@
   // 2 redesigned placement to the single entrance hexagon, and Chris's
   // checkpoint 3 words describe items on a tab, not a new area.
   var PARK_ITEMS = [
-    { id: 'slide',         name: 'Slide',          src: 'assets/items/slide.png',           cx: 2812, floorY: 5080, w: 21.5, first: 0, desc: 'Babies slide down for fun while they wait to grow up' },
-    { id: 'swingset',      name: 'Swing set',      src: 'assets/items/swing-set.png',       cx: 2770, floorY: 5075, w: 26.0, first: 5, desc: 'Babies swing for fun while they wait to grow up' },
-    { id: 'teetertotter',  name: 'Teeter totter',  src: 'assets/items/teeter-totter.png',   cx: 2860, floorY: 5075, w: 34.6, first: 5, desc: 'Babies ride the teeter totter for fun while they wait to grow up' },
-    { id: 'spinningcircle',name: 'Spinner',src: 'assets/items/spinning-circle.png', cx: 2812, floorY: 5100, w: 27.7, first: 5, desc: 'Babies spin around for fun while they wait to grow up' }
+    { id: 'slide',         name: 'Slide',          src: 'assets/items/slide.png',           cx: 2812, floorY: 5080, w: 21.5, first: 0, desc: 'Baby ants slide here before school, one at a time. First ride is 12 seconds; later rides on this slide take longer.' },
+    { id: 'swingset',      name: 'Swing set',      src: 'assets/items/swing-set.png',       cx: 2770, floorY: 5075, w: 26.0, first: 5, desc: 'Baby ants swing here before school, one at a time. First ride is 12 seconds; later rides on this swing set take longer.' },
+    { id: 'teetertotter',  name: 'Teeter totter',  src: 'assets/items/teeter-totter.png',   cx: 2860, floorY: 5075, w: 34.6, first: 5, desc: 'Baby ants ride here before school, one at a time. First ride is 12 seconds; later rides on this teeter totter take longer.' },
+    { id: 'spinningcircle',name: 'Spinner',src: 'assets/items/spinning-circle.png', cx: 2812, floorY: 5100, w: 27.7, first: 5, desc: 'Baby ants spin here before school, one at a time. First ride is 12 seconds; later rides on this Spinner take longer.' }
   ];
   // ---- CHECKPOINT 3: the school tab (Chris, Nov 16, v32) ----
   // The desk does NOT live on the park tab. It has its OWN school tab, which
   // appears only after the first slide pass (like the park tab appears only
   // after the first hatch). The school tab's picture is the desk.
   var SCHOOL_ITEMS = [
-    { id: 'desk',          name: 'Desk',           src: 'assets/items/desk.png',            cx: 2790, floorY: 5090, w: 12.5, first: 0, desc: 'Kids study at the desk until they grow up into adult ants' }
+    { id: 'desk',          name: 'Desk',           src: 'assets/items/desk.png',            cx: 2790, floorY: 5090, w: 12.5, first: 0, desc: 'Kids study here, then grow into adult ants. One kid at a time. First study is 10 seconds; later studies at this desk take longer.' }
   ];
   // ---- CHECKPOINT 4: the trade school items (Chris, Nov 17) ----
   // Trade order: MINER -> SCOUT -> SOLDIER. The globe (miner) is FREE
@@ -117,14 +117,14 @@
   // treadmill and bench press drop from $10 to $5; first copies that are
   // free stay free.)
   var TRADE_ITEMS = [
-    { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a miner — he digs new hexagons to grow the colony' },
-    { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree-v117.png?v=117', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a weeder — he prunes the bonsai, then grows food in a garden' },
-    { id: 'easelchalk', name: 'Chalkboard', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an accountant — he keeps the books for the colony' },
-    { id: 'easelmap',   name: 'Map',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a scout — he explores the surface and finds seeds' },
-    { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
-    { id: 'benchpress', name: 'Bench press', src: 'assets/gym/bench_press/chris_ant_bench_press_empty_equipment.png?v=142', cx: 2812, floorY: 5085, w: 33.2, first: 0, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v142 gym station only, hidden card
-    { id: 'chinup', name: 'Chin-up', src: 'assets/furniture/training-camp-A/training-camp-A-chin-up-frame-twig-full.png?v=142', cx: 2812, floorY: 5085, w: 32, first: 0, trade: 'soldier', desc: 'Trains a soldier — he patrols the mound and protects the colony' }, // v142 gym station only, hidden card
-    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 0, trade: 'runner', desc: 'Trains a runner — he carries seed pieces home' }
+    { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a Minor (miner). He digs new hexagons underground so the colony has more room to build. More miners dig together, faster.' },
+    { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree-v117.png?v=117', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a Weeder. He claims a hexagon and grows plants there. Every 5 minutes tap his bubble for +5 food, +5 water and +$3.' },
+    { id: 'easelchalk', name: 'Chalkboard', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an Accountant. He keeps the colony\'s books and looks after its seed money.' },
+    { id: 'easelmap',   name: 'Map',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a Scout. He explores the surface, clears the fog, collects small seeds for coins, and marks big seeds so runners can fetch them.' },
+    { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a Soldier. He patrols upstairs around the mound to protect the colony.' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
+    { id: 'benchpress', name: 'Bench press', src: 'assets/gym/bench_press/chris_ant_bench_press_empty_equipment.png?v=142', cx: 2812, floorY: 5085, w: 33.2, first: 0, trade: 'soldier', desc: 'Trains a Soldier. He patrols upstairs around the mound to protect the colony.' }, // v142 gym station only, hidden card
+    { id: 'chinup', name: 'Chin-up', src: 'assets/furniture/training-camp-A/training-camp-A-chin-up-frame-twig-full.png?v=142', cx: 2812, floorY: 5085, w: 32, first: 0, trade: 'soldier', desc: 'Trains a Soldier. He patrols upstairs around the mound to protect the colony.' }, // v142 gym station only, hidden card
+    { id: 'treadmill',  name: 'Treadmill',          src: 'assets/gym/treadmill_run/chris_ant_treadmill_run_empty_equipment.png?v=44',       cx: 2770, floorY: 5085, w: 34.5, first: 0, trade: 'runner', desc: 'Trains a Runner. He carries seed pieces home from big seeds outside, one piece at a time. If there is nowhere to put a piece yet, he waits by the door with it.' }
   ];
   // v101 (Chris, Dec 6): the scout's FREE item is the MAP easel — the
   // chalkboard is no longer a scout trainer at all (it is the supply chain
@@ -141,8 +141,8 @@
   // storage room. (v101 unlocked it when the scout found his first seed —
   // SUPERSEDED.)
   var ROOM_ITEMS = [
-    { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room-v147.png?v=147', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Stores seeds — runners pile seed balls here' },
-    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'One giant garden bed, four quadrants — weeders grow food, water and seed money here' },
+    { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room-v147.png?v=147', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Runners pile seed pieces in the middle of this room. It holds 100 pieces — one whole big seed. When it fills up, build another.' },
+    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Up to 4 Weeders work here, one in each quarter of the bed. Every 2 minutes tap the bubble: +3 food, +3 water and +$2 for each Weeder working.' },
     // v138 (Chris, Dec 13): room pictures are FURNITURE ONLY. Chamber /
     // Nursery / Kitchen / School use Chris's exact existing furniture
     // assets (royal-chamber / nursery-v4 / kitchen / school layers),
@@ -157,14 +157,14 @@
     // the 7/12/15-brain idea games. Hidden until revealed — never named in
     // any clue/description before then (no-spoiler law). Art is Chris's own
     // 50-room set, hexagon-shaped; card picture = room picture.
-    { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: "The queen's chamber — her bed, in a room of her own" },
-    { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room — babies hatch here' },
-    { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v138.png?v=138', thumb: 'background-size:175% auto;background-position:center top;', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Stores seeds — runners pile seed balls here' },
-    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water for the colony — the queen eats and drinks here' },
-    { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room — kids study here until they grow up' },
-    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four beds — tired ants rest here' },
-    { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v142.png?v=142', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swings, teeter totter and spinner in one room — babies play here' },
-    { id: 'gym', name: 'Gym', src: 'assets/items/gym-room-v142.png?v=142', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Treadmill, dumbbells, bench press and chin-up — soldiers train here' }
+    { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen\'s own room and bed. She rests here for a brain idea every 2 minutes, and each brain pays +$1 extra. Building this replaces her leaf bed.' },
+    { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v138.png?v=138', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room. Eggs are tended and hatch here just like a normal basket, and each hatch pays +$1 extra.' },
+    { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v138.png?v=138', thumb: 'background-size:175% auto;background-position:center top;', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Runners pile seed pieces in the middle, just like a storage room. Holds 100 pieces — one whole big seed — and pays +$1 when it fills up.' },
+    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen eats and drinks here in one trip: +35 food, +40 water and +$1. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). A fridge and water cooler moved inside doubles the food, water and bonus.' },
+    { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room. Kids study here and grow into adults; each grow-up pays +$1. One teacher can work here and cuts study time in half.' },
+    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to help tend eggs. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
+    { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v142.png?v=142', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swing set, teeter totter and Spinner in one room. Baby ants play here before school, and each ride pays +$1 extra.' },
+    { id: 'gym', name: 'Gym', src: 'assets/items/gym-room-v142.png?v=142', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four training stations in one room. Adult ants train here to become Soldiers, who patrol upstairs around the mound.' }
   ];
   var IDEA_ROOMS = ['kitchen', 'playground', 'school', 'clinic', 'garden', 'queenschamber', 'nursery', 'gym', 'foodstorage']; // v142
   var ALL_ITEMS = ITEMS.concat(PARK_ITEMS, SCHOOL_ITEMS, TRADE_ITEMS, ROOM_ITEMS);
@@ -6570,6 +6570,7 @@
     basketBubbles: basketBubbles,
     tapBrainBubble: tapBrainBubble,
     tapRoomTimerBubble: tapRoomTimerBubble,
+    _descFor: descFor, _allItems: ALL_ITEMS, _showBubble: showBubble, // v148 explanation audit (read-only)
     tapBasketBubble: tapBasketBubble,
     get eraseMode() { return eraseMode; }, // v28: menu-bulldozer erase mode, armed or not
     get placed() { return placed.slice(); },
@@ -6743,9 +6744,9 @@
     '.bm3-meter .bar b{display:block;height:100%;width:0;transition:width .3s}' +
     '.bm3-meter em{flex:none;min-width:34px;text-align:right;font:800 calc(13*var(--u))/1 \'BM3 Sans\',\'DejaVu Sans\',sans-serif;color:#fff;font-style:normal;text-shadow:0 1px 2px #000}' +
     // CHECKPOINT 2: the item bubble (tap a placed item).
-    '.bl-bubble{position:absolute;z-index:6;display:none;min-width:190px;max-width:260px;background:linear-gradient(#2b1c11,#1e130d);border:2px solid #82562f;border-radius:14px;padding:10px 12px;box-shadow:0 4px 18px #00000080;text-align:center}' +
+    '.bl-bubble{position:absolute;z-index:6;display:none;min-width:210px;max-width:290px;background:linear-gradient(#2b1c11,#1e130d);border:2px solid #82562f;border-radius:14px;padding:10px 12px;box-shadow:0 4px 18px #00000080;text-align:center}' +
     '.bl-bname{color:#f3e6c8;font-size:15px;font-weight:700;margin-bottom:8px}' +
-    '.bl-bdesc{color:#d8c49a;font-size:12px;line-height:1.35;margin:-4px 2px 8px}' + // v101: the item's one-line description under its name in the tap bubble
+    '.bl-bdesc{color:#e6d3ab;font-size:13px;line-height:1.45;margin:-4px 2px 10px}' + // v101: the item's one-line description under its name in the tap bubble
     '.bl-bq{color:#f3e6c8;font-size:14px;margin-bottom:10px}' +
     '.bl-brow{display:flex;gap:8px;justify-content:center}' +
     '.bl-brow button{border:0;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;cursor:pointer}' +
@@ -7164,6 +7165,23 @@
     if (game) game.appendChild(bubbleEl);
     return bubbleEl;
   }
+  // v148 (Chris, Dec 19): tapping any placed item or room explains what
+  // it does, in plain words with the real numbers, beside Move/Destroy.
+  // Room slots get their room context (a Gym treadmill trains a Soldier,
+  // not a Runner; School/Nursery/Playground slots pay the +$1 room bonus).
+  // No future-idea spoilers: texts never name a room not yet revealed.
+  function descFor(p) {
+    if (!p) return '';
+    var it = itemById(p.id), base = it && it.desc ? it.desc : '';
+    if (p.roomSlot) {
+      var room = placedByUid(p.roomUid), rid = room ? room.id : '';
+      if (rid === 'gym') return 'Gym station. Adult ants train here to become Soldiers, who patrol upstairs around the mound.';
+      if (rid === 'playground') return base + ' This ride pays +$1 extra.';
+      if (rid === 'school') return base + ' This desk pays +$1 when the kid grows up, and a teacher in the room cuts study time in half.';
+      if (rid === 'nursery') return base + ' This basket pays +$1 extra when the babies hatch.';
+    }
+    return base;
+  }
   function renderBubble() {
     var el = ensureBubble();
     if (!bubbleUid) return;
@@ -7177,7 +7195,7 @@
     // trains scout, dumbbell = trains soldier, and one for every other
     // item). The queen (brain) menu is NOT touched by this — it stays
     // description-free, word + number only (his Dec 6, 08:39 rule).
-    var desc = it && it.desc ? it.desc : '';
+    var desc = descFor(bp); // v148: plain explanation, with room-slot context
     if (bubbleMode === 'confirm') {
       el.innerHTML = '<div class="bl-bq">Are you sure you want to destroy it?</div>' +
         '<div class="bl-brow"><button type="button" class="bl-byes" data-act="yes">Yes</button>' +
@@ -7327,7 +7345,7 @@
         var tb = hitTimerBubble(w);
         if (tb) {
           if (tb.kind === 'brain') tapBrainBubble(tb);
-          else if (tb.kind === 'eat' || tb.kind === 'drink') tapRoomTimerBubble(tb);
+          else if (tb.kind === 'eat' || tb.kind === 'drink' || tb.kind === 'eatdrink') tapRoomTimerBubble(tb); // v148: kitchen bubble tap was unhandled — tapping it did nothing
           else if (tb.kind === 'tend' || tb.kind === 'spoil' || tb.kind === 'lay') tapBasketBubble(tb);
           else if (tb.kind === 'weedplot' || tb.kind === 'garden') tapWeedBubble(tb);
           return;
