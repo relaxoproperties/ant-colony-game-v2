@@ -162,7 +162,7 @@
     { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Runners pile seed pieces in the middle, just like a storage room. Holds 100 pieces — one whole big seed — and pays +$1 when it fills up.' },
     { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen eats and drinks here in one trip: +35 food and +40 water. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). A fridge and water cooler moved inside doubles the food and water. Whenever both meters reach 100, from any source, the queen gets a +$1 reward — once per fill.' },
     { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room. Kids study here and grow into adults. One teacher can work here and cuts study time in half.' },
-    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to help tend eggs. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
+    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to tend egg baskets. Fully staffed (doctor + clinic nurse trained) it pays +$1 every 5 minutes. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
     { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swing set, teeter totter and Spinner in one room. Baby ants play here before school.' },
     { id: 'gym', name: 'Gym', src: 'assets/items/gym-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four training stations in one room. Adult ants train here to become Soldiers, who patrol upstairs around the mound.' }
   ];
@@ -912,9 +912,17 @@
     }
     return null;
   }
-  function removeItem(uid) {
+  function removeItem(uid) { // v160 (Chris): deleting pays salvage — item +$1, room +$2. Only this player-destroy path pays; queen destroying her leaf bed and room-slot cleanup bypass it and pay nothing. Room slots pay nothing.
     for (var i = placed.length - 1; i >= 0; i--) {
-      if (placed[i].uid === uid) { var p = placed.splice(i, 1)[0]; renderMenu(); onItemRemoved(p); return true; }
+      if (placed[i].uid === uid) {
+        var p = placed.splice(i, 1)[0];
+        if (!p.roomSlot) {
+          var salvage = isRoomItem(p.id) ? 2 : 1;
+          BR.coins += salvage;
+          floatCoin(p.cx, (isRoomItem(p.id) ? roomCentre(p).y : p.floorY - 10) - 6, 1000, salvage === 2 ? '$$' : '$');
+        }
+        renderMenu(); onItemRemoved(p); return true;
+      }
     }
     return false;
   }
@@ -1183,12 +1191,12 @@
   // (#58d64d, the seed-money pill). Same DOM-float pattern as floatTxt
   // (gold "+1"), but green, bigger, and a 1 s pop+fade: it pops to 1.25x
   // with a bright green glow, then floats up and fades over 1 s.
-  function floatCoin(wx, wy, durMs) { // v157: optional longer life for the full-meters reward
+  function floatCoin(wx, wy, durMs, txt) { // v157: optional longer life; v160: txt for $$ salvage
     var game = document.querySelector('#game');
     if (!game) return;
     var s = worldToScreen(wx, wy);
     var d = document.createElement('div');
-    d.textContent = '$';
+    d.textContent = txt || '$';
     d.style.cssText = "position:absolute;left:" + s.x + "px;top:" + s.y + "px;transform:translate(-50%,-50%) scale(1);z-index:9460;pointer-events:none;color:#58d64d;font:800 26px/1 'BM3 Sans','DejaVu Sans',sans-serif;text-shadow:0 0 10px #58d64d,0 2px 3px #000;transition:opacity " + ((durMs || 1000) / 1000) + "s,margin-top " + ((durMs || 1000) / 1000) + "s,transform .3s";
     game.appendChild(d);
     requestAnimationFrame(function () { d.style.transform = 'translate(-50%,-50%) scale(1.25)'; d.style.opacity = '0'; d.style.marginTop = '-32px'; });
@@ -1790,7 +1798,7 @@
     }
     var e = p.egg;
     if (e.state === 'two' && e.tendAppearedAt != null && !e.tapped) {
-      if(!(p.roomSlot&&ANTS.some(function(a){return a.job==='nurse'&&a.roomJob&&a.roomJob.duty==='nursery'&&a.roomJob.trained;}))) out.push({ kind: 'tend', uid: p.uid, x: bx, y: by, r: r }); // v140 nursery nurse auto-tends
+      if(!ANTS.some(function(a){return a.job==='nurse'&&a.roomJob&&a.roomJob.duty==='nursery'&&a.roomJob.trained;})) out.push({ kind: 'tend', uid: p.uid, x: bx, y: by, r: r }); // v160: basket nurse auto-tends EVERY egg basket, nursery or not (Chris)
     }
     if (e.state === 'spoiled' && !e.spoilTapped) {
       out.push({ kind: 'spoil', uid: p.uid, x: bx, y: by, r: r }); // v144
@@ -2215,6 +2223,11 @@
       if (a.job==='teacher' && a.roomJob.phase==='station') { var _r=placedByUid(a.roomJob.roomUid); if(_r){var _c=roomCentre(_r); if(drawTrainLoop(KS_CHALK,{cx:_c.x,floorY:_c.y-30},QT- (QT%4))) return;} }
       if (a.job==='teacher' && a.roomJob.phase==='desk') { var _m=a.m; a.m=1; drawKsDesk(a); a.m=_m; return; }
       var _s=stationSpot(a.job, placedByUid(a.roomJob.roomUid)||{cx:a.x,floorY:a.y+60,id:'clinic'});
+      if (a.job==='doctor'||a.job==='nurse') { // v160: crisp hands, no rocks; face stored per destination (computer/microscope/bed/basket)
+        if (a.roomJob.phase==='walkaround') { drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, (a.roomJob.face||_s.face)<0, a.m); return; }
+        var _f=a.roomJob.face||_s.face||1;
+        if (!drawTrainLoop(KS_CLINIC_HANDS,{cx:a.x,floorY:a.y},a.roomJob.animT0||0,_f<0)) drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, _f<0, a.m);
+        return; }
       var _old=a.mine; a.mine={digT0:0,target:{x:a.x+(_s.face||1)*10,y:a.y}}; drawMinerDig(a); a.mine=_old; return; }
     if (a.state === 'train') { drawTrainAnt(a); return; }
     if (a.job === 'weeder' && a.weed && a.weed.state === 'work') {
@@ -2233,7 +2246,8 @@
       if (!plot159 || !plot159.working) { idle155(0); return; }
       if (plot159.stage === 1) { if (!drawTrainLoop(KS_GARDEN_PLANT, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return; }
       if (plot159.stage === 2) { if (!drawTrainLoop(KS_GARDEN_WATER, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return; }
-      if (!drawTrainLoop(KS_RAKE, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return;
+      if (plot159.stage === 0 && drawTrainLoop(KS_RAKE, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) return; // v160: rake animation ONLY while tilling stage 0
+      idle155(0); return;
     }
     if (a.state === 'dig') { drawMinerDig(a); return; }
     // v51: a scout carrying/delivering downstairs (v1 'down' / 'rest' /
@@ -3066,6 +3080,7 @@
   var KS_GARDEN_PLANT = loadLoopFrames({ dir: 'assets/garden/plant/chris_ant_garden_plant_v156_', n: 12, fps: 8, ax: 200, ay: 525, s: 0.066 });
   var KS_GARDEN_WATER = loadLoopFrames({ dir: 'assets/garden/water/chris_ant_garden_water_v156_', n: 12, fps: 8, ax: 200, ay: 525, s: 0.066 });
   var KS_GARDEN_COLLECT = loadLoopFrames({ dir: 'assets/garden/collect/chris_ant_garden_collect_v156_', n: 12, fps: 8, ax: 200, ay: 525, s: 0.066 });
+  var KS_CLINIC_HANDS = loadLoopFrames({ dir: 'assets/clinic/hands/chris_ant_clinic_hands_v160_', n: 12, fps: 8, ax: 200, ay: 525, s: 0.053 }); // v160: crisp hands up/down (approved plant pose, seed dots removed) — typing/microscope/bed-check/tend, NO digging rocks
   var KS_GYM = {
     treadmill: loadLoopFrames({ dir: 'assets/gym/treadmill_run/chris_ant_treadmill_run_', n: 16, fps: 16, ax: 220, ay: 394 }),
     curls: loadLoopFrames({ dir: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_', n: 24, fps: 8, ax: 150, ay: 334 }),
@@ -3082,13 +3097,14 @@
     if (itemId === 'benchpress') return KS_GYM.bench;
     return null;
   }
-  function drawTrainLoop(loop, d, t0) {
+  function drawTrainLoop(loop, d, t0, flip) { // v160: optional flip so clinic hands face the computer/microscope/bed/basket
     var idx = Math.floor((QT - t0) * loop.fps) % loop.n;
     if (idx < 0) idx += loop.n;
     var im = loop.frames[idx];
     if (!im || !im.complete || !im.naturalWidth) return false;
     var s = loop.s || LOOP_S, w = im.naturalWidth * s, h = im.naturalHeight * s; // v51 fix 3: chalk/map loops carry their own scale (loop.s) so the easel matches the static item; every other loop uses LOOP_S
-    ctx.drawImage(im, d.cx - loop.ax * s, d.floorY - loop.ay * s, w, h);
+    if (flip) { ctx.save(); ctx.translate(d.cx, 0); ctx.scale(-1, 1); ctx.drawImage(im, -loop.ax * s, d.floorY - loop.ay * s, w, h); ctx.restore(); }
+    else ctx.drawImage(im, d.cx - loop.ax * s, d.floorY - loop.ay * s, w, h);
     return true;
   }
   function drawTrainAnt(a) {
@@ -3606,8 +3622,9 @@
     var t0 = (a.mine && a.mine.digT0 != null) ? a.mine.digT0 : QT;
     var f = Math.floor((QT - t0) * 8) % 6;
     if (f < 0) f += 6;
-    var PW_S = MINER_PW_S; // v53: body width = queen walking body width (17.86 world)
-    var W = 64 * PW_S, H = 61 * PW_S;
+    var FW = strip.naturalWidth / 6, FH = strip.naturalHeight; // v160: hi-res strip (512x488/frame, same pose/geometry at 8x) — scale back so body size/feet are identical
+    var PW_S = MINER_PW_S * 64 / FW; // v53: body width = queen walking body width (17.86 world)
+    var W = FW * PW_S, H = FH * PW_S;
     // Face the hexagon he is digging. v47 fix 2 (Chris, Nov 18): he was
     // digging BACKWARDS — the flip was inverted. The plain-work strip
     // faces RIGHT by default (verified by looking at the frames: the ant's
@@ -3630,7 +3647,7 @@
     ctx.translate(a.x, a.y);
     ctx.scale(faceRight ? 1 : -1, 1);
     // Feet (frame row 40) land on a.y; frame centred on a.x.
-    ctx.drawImage(strip, f * 64, 0, 64, 61, -W / 2, -MINER_FEET_ROW * PW_S, W, H);
+    ctx.drawImage(strip, f * FW, 0, FW, FH, -W / 2, -MINER_FEET_ROW * (MINER_PW_S), W, H); // feet row 40/61 of frame = MINER_FEET_ROW at original scale
     ctx.restore();
     // v48 (Chris, Nov 18): NO dust cloud on the digging miner — the v1
     // dustAt puffs here looked like "a little tornado cloud" and he
@@ -5009,7 +5026,7 @@
         plot.t += dt;
         if (plot.stage === 0) plot.dirt = Math.min(1, plot.t / WEED_PLOT_STAGE_S);
         plot.growth = farmGrowth(plot, WEED_PLOT_STAGE_S);
-        if (plot.t >= WEED_PLOT_STAGE_S) { plot.t = 0; plot.working = false; plot.ready = true; plot.stage = Math.min(3, plot.stage + 1); if (plot.stage >= 1) plot.dirt = 1; plot.growth = farmGrowth(plot, WEED_PLOT_STAGE_S); }
+        if (plot.t >= WEED_PLOT_STAGE_S) { plot.t = 0; plot.working = false; plot.ready = true; plot.stage = Math.min(3, plot.stage + 1); if (plot.stage >= 1) plot.dirt = 1; plot.growth = farmGrowth(plot, WEED_PLOT_STAGE_S); a.path = []; a.cb = null; a.state = 'idle'; } // v160: stage done — stop, wait by the next bubble; never replough
       }
     }
     placed.forEach(function (p) { // v155: per-quadrant cycle timers
@@ -5020,7 +5037,7 @@
         if (!q.working || !gardenWorkerFor(p.uid, box)) return;
         q.t += dt;
         if (q.stage === 0) q.dirt = Math.min(1, q.t / GARDEN_STAGE_S); // dirt fades dark while tilling
-        if (q.t >= GARDEN_STAGE_S) { q.t = 0; q.working = false; q.ready = true; q.stage = Math.min(3, q.stage + 1); if (q.stage >= 1) q.dirt = 1; }
+        if (q.t >= GARDEN_STAGE_S) { q.t = 0; q.working = false; q.ready = true; q.stage = Math.min(3, q.stage + 1); if (q.stage >= 1) q.dirt = 1; var _gw = gardenWorkerFor(p.uid, box); if (_gw) { _gw.path = []; _gw.cb = null; _gw.state = 'idle'; } } // v160: wait by next bubble
       });
     });
   }
@@ -5365,15 +5382,15 @@
   function stationSpot(role,p){var c=roomCentre(p);
     if(role==='teacher')return{x:c.x,y:c.y-38,face:1,anim:'chalk'};
     if(role==='culinary')return{x:c.x-28,y:c.y-28,face:-1,anim:'dig'};
-    if(role==='doctor')return{x:c.x+24,y:c.y-42,face:1,anim:'dig'};
-    if(role==='nurse')return{x:c.x-24,y:c.y-42,face:-1,anim:'dig'};
+    if(role==='doctor')return{x:c.x+24,y:c.y-42,face:1,anim:'hands'}; // v160 facing microscope (right table)
+    if(role==='nurse')return{x:c.x-24,y:c.y-42,face:-1,anim:'hands'}; // v160 facing computer (left table)
     return{x:c.x,y:c.y,face:1,anim:'idle'};}
   function assignRoomJob(a,opt){a.schoolDesk=null;a.toSchool=false;a.job=opt.role;
     var nurses=roomJobCount('nurse',opt.room.uid);
-    a.roomJob={role:opt.role,roomUid:opt.room.uid,trained:false,phase:'trainWalk',until:0,idx:0,
-      duty:(opt.role==='nurse'?(nurses===0?'clinic':'nursery'):opt.role)};
     var s=stationSpot(opt.role,opt.room);
-    walkAnt(a,{x:s.x,y:s.y},function(){if(a.roomJob){a.roomJob.phase='train';a.roomJob.until=QT+30;a.state='roomwork';}});}
+    a.roomJob={role:opt.role,roomUid:opt.room.uid,trained:false,phase:'trainWalk',until:0,idx:0,face:s.face||1,animT0:QT,
+      duty:(opt.role==='nurse'?(nurses===0?'clinic':'nursery'):opt.role)};
+    walkAnt(a,{x:s.x,y:s.y},function(){if(a.roomJob){a.roomJob.phase='train';a.roomJob.until=QT+30;a.roomJob.animT0=QT;a.state='roomwork';}});}
   function tryAssignRoomJob(a){if(!a||a.job||a.state!=='idle'||a.m<=KID_SCALE||!a.schooled||a.moveHold)return false;
     var open=openRoomJobs(); if(!open.length)return false;
     // random choice among room jobs and trades: caller decides; here pick least crowded room role
@@ -5382,7 +5399,7 @@
     var tied=open.filter(function(o){return roomJobCount(o.role,o.room.uid)===min;});
     assignRoomJob(a,tied[Math.floor(Math.random()*tied.length)]);return true;}
   function roomByUid(uid){return placedByUid(uid);}
-  function roomJobWalk(a,x,y,phase,wait){a.state='walk';walkAnt(a,{x:x,y:y},function(){if(a.roomJob){a.roomJob.phase=phase;a.roomJob.until=QT+(wait||3);a.state='roomwork';}});}
+  function roomJobWalk(a,x,y,phase,wait,face){if(face&&a.roomJob)a.roomJob.face=face;a.state='walk';walkAnt(a,{x:x,y:y},function(){if(a.roomJob){a.roomJob.phase=phase;a.roomJob.until=QT+(wait||3);a.roomJob.animT0=QT;a.state='roomwork';}});} // v160: face = what he looks at on arrival
   function stepRoomJob(a,dt){var rj=a.roomJob;if(!rj)return;var room=roomByUid(rj.roomUid);
     if(!room||room.building){resetRoomJobAnt(a);return;}
     if(a.patient)return;
@@ -5394,19 +5411,34 @@
     if(!rj.trained)return;
     if(rj.role==='culinary'){
       if(QT>=rj.until){rj.idx=(rj.idx+1)%2;var tx=c.x+(rj.idx?-42:38),ty=c.y-24;roomJobWalk(a,tx,ty,'station',6);}return;}
-    if(rj.role==='nurse'&&rj.duty==='nursery'){
-      var target=null;placed.forEach(function(p){if(p.id==='eggbasket'&&p.roomSlot&&p.egg&&p.egg.tendAppearedAt!=null)target=p;});
-      if(target&&rj.phase!=='tendWalk'){rj.phase='tendWalk';a.state='walk';walkAnt(a,{x:target.cx,y:target.floorY+8},function(){if(target.egg&&target.egg.tendAppearedAt!=null)markTend(target);if(a.roomJob){a.roomJob.phase='station';a.roomJob.until=QT+2;a.state='roomwork';}});return;}
-      if(QT>=rj.until){var nur=null;placed.forEach(function(p){if(p.id==='nursery')nur=p;});var nc=nur?roomCentre(nur):c;roomJobWalk(a,nc.x+(Math.random()*40-20),nc.y+30,'station',4);}return;}
+    if(rj.role==='nurse'&&rj.duty==='nursery'){ // v160 (Chris): she tends EVERY egg basket — standalone baskets and Nursery baskets alike; she does not stay in the clinic
+      var target=null,td=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'&&p.egg&&p.egg.tendAppearedAt!=null&&!p.egg.tapped){var d=Math.hypot(p.cx-a.x,p.floorY-a.y);if(d<td){td=d;target=p;}}});
+      if(target&&rj.phase!=='tendWalk'&&rj.phase!=='tend'){var side=a.x<=target.cx?-1:1;rj.phase='tendWalk';rj.face=-side;a.state='walk';
+        walkAnt(a,{x:target.cx+side*14,y:target.floorY+8},function(){if(target.egg&&target.egg.tendAppearedAt!=null)markTend(target);if(a.roomJob){a.roomJob.phase='tend';a.roomJob.until=QT+2;a.roomJob.animT0=QT;a.roomJob.face=-side;a.state='roomwork';}});return;} // stands beside the basket, facing it
+      if(rj.phase==='tendWalk')return;
+      if(QT>=rj.until){var home=null,hd=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'){var d=Math.hypot(p.cx-a.x,p.floorY-a.y);if(d<hd){hd=d;home=p;}}});
+        if(home){var hs=a.x<=home.cx?-1:1;roomJobWalk(a,home.cx+hs*16,home.floorY+10,'station',4,-hs);} // wait by the nearest basket, facing it
+        else{var nur=null;placed.forEach(function(p){if(p.id==='nursery')nur=p;});var nc=nur?roomCentre(nur):c;roomJobWalk(a,nc.x+(Math.random()*40-20),nc.y+30,'station',4,1);}}return;}
     // teacher / doctor / clinic nurse routine loop
     if(QT<rj.until||a.state==='walk')return;
     rj.idx=(rj.idx+1)%4;
-    if(rj.idx===0)roomJobWalk(a,s.x,s.y,'station',rj.role==='teacher'?4:3);
-    else if(rj.idx===1){var px=c.x+(rj.role==='teacher'?0:(Math.random()<.5?-24:24)),py=c.y+(rj.role==='teacher'?-8:8);roomJobWalk(a,px,py,'check',3);}
-    else if(rj.idx===2){if(rj.role==='teacher')roomJobWalk(a,c.x,c.y-18,'desk',3);else roomJobWalk(a,c.x+(Math.random()*56-28),c.y+42,'walkaround',3);}
-    else roomJobWalk(a,s.x,s.y,'station',3);}
+    if(rj.idx===0)roomJobWalk(a,s.x,s.y,'station',rj.role==='teacher'?4:3,s.face);
+    else if(rj.idx===1){var bside=Math.random()<.5?-1:1;var px=c.x+(rj.role==='teacher'?0:bside*24),py=c.y+(rj.role==='teacher'?-8:8);roomJobWalk(a,px,py,'check',3,rj.role==='teacher'?undefined:bside);} // v160: face that side's beds
+    else if(rj.idx===2){if(rj.role==='teacher')roomJobWalk(a,c.x,c.y-18,'desk',3);else{var wx=c.x+(Math.random()*56-28);roomJobWalk(a,wx,c.y+42,'walkaround',3,wx>=c.x?1:-1);}}
+    else roomJobWalk(a,s.x,s.y,'station',3,s.face);}
   function resetRoomJobAnt(a){a.job=null;a.roomJob=null;a.patient=null;a.state='idle';a.path=[];a.cb=null;}
   function releaseRoomJobsFor(p){ANTS.forEach(function(a){if(a.roomJob&&a.roomJob.roomUid===p.uid)resetRoomJobAnt(a);if(a.patient&&a.patient.roomUid===p.uid)a.patient=null;});}
+  // v160 (Chris): Clinic pays +$1 every 5 minutes when fully staffed —
+  // trained doctor + trained clinic nurse (the basket nurse is out tending
+  // eggs and does not count). Timer pauses while unstaffed, never resets.
+  function clinicFullyStaffed(uid){
+    var doc=false,nur=false;
+    ANTS.forEach(function(a){if(a.roomJob&&a.roomJob.roomUid===uid&&a.roomJob.trained){if(a.job==='doctor')doc=true;if(a.job==='nurse'&&a.roomJob.duty==='clinic')nur=true;}});
+    return doc&&nur;}
+  function stepClinicPay(dt){placed.forEach(function(p){if(p.id!=='clinic'||p.building)return;
+    if(!clinicFullyStaffed(p.uid))return;
+    p.clinicPayT=(p.clinicPayT||0)+dt;
+    if(p.clinicPayT>=300){p.clinicPayT-=300;var c=roomCentre(p);roomBonus(c.x,c.y);}});}
   // starvation
   var starveNextDeath=null;
   function clinicBeds(){var out=[];placed.forEach(function(p){if(p.id==='clinic'&&!p.building){var c=roomCentre(p);[[-24,-6],[24,-6],[-31,38],[31,38]].forEach(function(o,i){out.push({roomUid:p.uid,bed:i,x:c.x+o[0],y:c.y+o[1]});});}});return out;}
@@ -5443,6 +5475,7 @@
       else if (a.roomJob) stepRoomJob(a, dt); // v140
     }
     stepWeedJobs(dt); // v110: plot/Garden timers + vegetation growth
+    stepClinicPay(dt); // v160: clinic +$1/5min fully staffed
     tryAssignTrades();
   }
   function releaseTradeFor(p) {
@@ -6853,7 +6886,7 @@
       // v1: the item is added with t0 = DIG_PEND (not dug yet — no cloud,
       // invisible). The queen walks to the spot first; the cloud starts only
       // when she arrives; the timer starts only after the item is built.
-      var newPlaced = { uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost, uses: moved ? (moved.uses || 0) : 0, pieces: moved ? (moved.pieces || 0) : 0, garden: moved ? moved.garden : null, egg: moved ? (moved.egg || null) : null }; // v126: a moved basket keeps its eggs
+      var newPlaced = { uid: uid, id: it.id, cx: pcx, floorY: pfy, w: it.w, building: true, t0: DIG_PEND, cost: cost, uses: moved ? (moved.uses || 0) : 0, pieces: moved ? (moved.pieces || 0) : 0, garden: moved ? moved.garden : null, egg: moved ? (moved.egg || null) : null, roomSlot: moved ? moved.roomSlot : undefined, roomUid: moved ? moved.roomUid : undefined, hideSlot: moved ? moved.hideSlot : undefined, slotTrade: moved ? moved.slotTrade : undefined, clinicPayT: moved ? moved.clinicPayT : undefined }; // v126: a moved basket keeps its eggs; v160: a moved room slot stays a slot (no salvage farm)
       if (moved) { newPlaced._heldSlots = moved._heldSlots || null; newPlaced._eggHoldAt = moved._eggHoldAt != null ? moved._eggHoldAt : null; newPlaced._queenHome = moved._queenHome || null; } // v138: held room slots / paused egg clock / queen home ride along with the move
       placed.push(newPlaced);
       if (it.id === 'garden') ensureGarden(newPlaced);
@@ -7026,7 +7059,7 @@
     _acceptStorageIdea: acceptStorageIdea, // v106: harness scaffolding
     _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
     _roomIdea: function () { return { revealed: Object.assign({}, revealedRooms), remaining: roomIdeaRemaining.slice(), done: Object.assign({}, roomIdeaDone), game: !!roomIdeaGame, pool1: roomIdeaPool(1), pool3: roomIdeaPool(3), pool7: roomIdeaPool(7), pool12: roomIdeaPool(12), pool14: roomIdeaPool(14), pool16: roomIdeaPool(16), pool18: roomIdeaPool(18) }; },
-    _startRoomIdeaGame: startRoomIdeaGame, _v157:{checkFullMetersReward:checkFullMetersReward,fullPaid:function(){return fullMetersPaid;},coins:function(){return BR.coins;}}, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
+    _startRoomIdeaGame: startRoomIdeaGame, _v157:{checkFullMetersReward:checkFullMetersReward,fullPaid:function(){return fullMetersPaid;},coins:function(){return BR.coins;}}, _v160:{clinicFullyStaffed:clinicFullyStaffed,stepClinicPay:stepClinicPay,clinicPayT:function(uid){var p=placedByUid(uid);return p?p.clinicPayT||0:null;}}, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
     _roomIdeaReset: function () { revealedRooms = {}; roomIdeaRemaining = ['kitchen', 'playground', 'school']; roomIdeaDone = {}; roomIdeaGame = null; roomIdeaSched = false; renderMenu(); },
     _revealRoom: function (id) { revealedRooms[id] = true; renderMenu(); },
     _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
@@ -7607,7 +7640,7 @@
     // description-free, word + number only (his Dec 6, 08:39 rule).
     var desc = descFor(bp); // v148: plain explanation, with room-slot context
     if (bubbleMode === 'confirm') {
-      el.innerHTML = '<div class="bl-bq">Are you sure you want to destroy it?</div>' +
+      el.innerHTML = '<div class="bl-bq">Are you sure you want to destroy it?' + (bp.roomSlot ? '' : ' You get $' + (isRoomItem(bp.id) ? 2 : 1) + '.') + '</div>' + // v160 salvage
         '<div class="bl-brow"><button type="button" class="bl-byes" data-act="yes">Yes</button>' +
         '<button type="button" class="bl-bno" data-act="no">No</button></div>';
     } else {
