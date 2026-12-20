@@ -142,7 +142,7 @@
   // SUPERSEDED.)
   var ROOM_ITEMS = [
     { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room-v147.png?v=147', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Runners pile seed pieces in the middle of this room and clean up messy seed pieces into it. It holds 100 pieces — one whole big seed. If you delete it, its pile stays on the floor blocking building until another storage room is built there.' },
-    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Up to 4 Weeders work here, one in each quarter. Tap each quarter bubble in turn: rake to till, seed to plant, water to water, food to collect. Each step takes 2 minutes. Collecting gives +35 food and +$1.' },
+    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Up to 4 Weeders work here, one in each quarter. Tap each quarter bubble in turn: rake to till, seed to plant, water to water, food to collect. Planting uses one seed piece from storage or the messy pile; watering needs a kitchen or water cooler. Each step takes 2 minutes. Collecting gives +35 food and +$1.' },
     // v138 (Chris, Dec 13): room pictures are FURNITURE ONLY. Chamber /
     // Nursery / Kitchen / School use Chris's exact existing furniture
     // assets (royal-chamber / nursery-v4 / kitchen / school layers),
@@ -2199,33 +2199,11 @@
       var idle155 = function (dy) { drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y + (dy || 0), false, a.m); };
       if (a.weed.gardenUid) { // v155: animation matches the quadrant step
         var gp155 = placedByUid(a.weed.gardenUid), q155 = gp155 ? gardenQuad(gp155, a.weed.box) : null;
-        if (q155 && QT < q155.collectUntil) { // collecting: hands up/down, food bling rising
-          idle155(-Math.abs(Math.sin(QT * 6)) * 2);
-          ctx.save();
-          for (var fi = 0; fi < 3; fi++) { var fu = ((QT * 0.7 + fi / 3) % 1); if (ILEAF.complete && ILEAF.naturalWidth) { ctx.globalAlpha = 1 - fu; ctx.drawImage(ILEAF, a.x - 5 + fi * 5 - 4, a.y - 16 - fu * 18, 8, 8); } }
-          ctx.restore(); return;
-        }
-        if (!q155 || !q155.working) { idle155(0); return; } // waiting for the player's click
+        if (q155 && QT < q155.collectUntil) { if (!drawTrainLoop(KS_GARDEN_COLLECT, { cx: a.x, floorY: a.y }, q155.collectUntil - 3)) idle155(0); return; } // v156 collect hands + food bling
+        if (!q155 || !q155.working) { idle155(0); return; } // waiting for the player's click / fetching seed or water
         if (q155.stage === 0) { if (!drawTrainLoop(KS_RAKE, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return; } // tilling: the rake
-        if (q155.stage === 1) { // planting: hands up and down, seeds dropping
-          idle155(-Math.abs(Math.sin(QT * 5)) * 1.6);
-          ctx.save(); ctx.fillStyle = '#8a5a2b';
-          for (var si2 = 0; si2 < 3; si2++) { var su = ((QT * 1.4 + si2 / 3) % 1); ctx.globalAlpha = 1 - su * 0.6; ctx.beginPath(); ctx.ellipse(a.x + 7 + si2 * 2, a.y - 9 + su * 9, 1.4, 1, 0.4, 0, 7); ctx.fill(); }
-          ctx.restore(); return;
-        }
-        if (q155.stage === 2) { // watering: can dips, water sprinkles out
-          idle155(0);
-          var dip = Math.sin(QT * 2.4) * 0.35 + 0.25;
-          ctx.save(); ctx.translate(a.x + 9, a.y - 10); ctx.rotate(dip);
-          ctx.fillStyle = '#7f96a8'; ctx.strokeStyle = '#4c6070'; ctx.lineWidth = 0.5;
-          ctx.beginPath(); ctx.ellipse(0, 0, 4.6, 3.6, 0, 0, 7); ctx.fill(); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(3.4, -1.4); ctx.lineTo(9.5, -4.6); ctx.lineTo(10.4, -3.2); ctx.lineTo(4.2, 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.beginPath(); ctx.arc(-4.2, -1, 2.6, Math.PI * 0.6, Math.PI * 1.7); ctx.stroke();
-          ctx.restore();
-          ctx.save(); ctx.fillStyle = '#57b6e8';
-          for (var wi2 = 0; wi2 < 6; wi2++) { var wu = ((QT * 1.8 + wi2 / 6) % 1); ctx.globalAlpha = 0.85 - wu * 0.6; ctx.beginPath(); ctx.ellipse(a.x + 17 + wu * 7, a.y - 13 + wu * wu * 13, 0.9, 1.3, 0, 0, 7); ctx.fill(); }
-          ctx.restore(); return;
-        }
+        if (q155.stage === 1) { if (!drawTrainLoop(KS_GARDEN_PLANT, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return; } // v156 planting hands
+        if (q155.stage === 2) { if (!drawTrainLoop(KS_GARDEN_WATER, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return; } // v156 jug held, dipping
         idle155(0); return;
       }
       if (!drawTrainLoop(KS_RAKE, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return; // v110: raking his plot
@@ -2253,6 +2231,12 @@
     }
     if (a.state === 'walk') {
       drawKidWalk('side_' + pad2n(Math.floor(a.wf) % 16) + '.png', a.x, a.y, a.flip, a.m); // v53: walking size = queen walking size
+      if (a.weed && a.weed.carry) { // v156: seed piece / water jug carried back to the Garden
+        ctx.save();
+        if (a.weed.carry === 'seed') { ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.ellipse(a.x + (a.flip ? -8 : 8), a.y - 9, 3.2, 2.2, 0.4, 0, 7); ctx.fill(); ctx.stroke(); }
+        else if (IDROP.complete && IDROP.naturalWidth) ctx.drawImage(IDROP, a.x + (a.flip ? -13 : 3), a.y - 17, 10, 10);
+        ctx.restore();
+      }
       return;
     }
     drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, false, a.m);
@@ -3048,6 +3032,13 @@
   var KS_CHALK = loadLoopFrames({ dir: 'assets/items/ks-chalk-nostep/chris_ant_chalkboard_', n: 32, fps: 8, ax: 150, ay: 413, s: KS_CHALK_S });
   var KS_MAP = loadLoopFrames({ dir: 'assets/items/ks-map-nostep/chris_ant_point_map_', n: 24, fps: 8, ax: 150, ay: 343, s: KS_MAP_S });
   var KS_RAKE = loadLoopFrames({ dir: 'assets/garden/rake/chris_ant_garden_plow_hoe_v2_', n: 16, fps: 8, ax: 92, ay: 202, s: 0.115 }); // v110: existing garden plow/hoe loop, reused for the working weeder
+  // v156 (Chris, Dec 20): approved photo examples as frame strips — plant
+  // hands sprinkling seeds, watering jug HELD in both hands dipping,
+  // collect hands up with food leaves. 400x540 frames, anchor (200,525),
+  // scale gives ~22-world ant like the rake loop.
+  var KS_GARDEN_PLANT = loadLoopFrames({ dir: 'assets/garden/plant/chris_ant_garden_plant_v156_', n: 12, fps: 8, ax: 200, ay: 525, s: 0.066 });
+  var KS_GARDEN_WATER = loadLoopFrames({ dir: 'assets/garden/water/chris_ant_garden_water_v156_', n: 12, fps: 8, ax: 200, ay: 525, s: 0.066 });
+  var KS_GARDEN_COLLECT = loadLoopFrames({ dir: 'assets/garden/collect/chris_ant_garden_collect_v156_', n: 12, fps: 8, ax: 200, ay: 525, s: 0.066 });
   var KS_GYM = {
     treadmill: loadLoopFrames({ dir: 'assets/gym/treadmill_run/chris_ant_treadmill_run_', n: 16, fps: 16, ax: 220, ay: 394 }),
     curls: loadLoopFrames({ dir: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_', n: 24, fps: 8, ax: 150, ay: 334 }),
@@ -4830,6 +4821,10 @@
     for (var i = 0; i < ANTS.length; i++) { var a = ANTS[i]; if (a.job === 'weeder' && a.weed && a.weed.gardenUid === uid && a.weed.box === box && a.weed.state === 'work') return a; }
     return null;
   }
+  function gardenAssignedFor(uid, box) { // v156: assigned even while roaming/fetching (bubble tap must find him)
+    for (var i = 0; i < ANTS.length; i++) { var a = ANTS[i]; if (a.job === 'weeder' && a.weed && a.weed.gardenUid === uid && a.weed.box === box) return a; }
+    return null;
+  }
   function gardenWorkers(uid) { return ANTS.filter(function (a) { return a.job === 'weeder' && a.weed && a.weed.gardenUid === uid; }); }
   function gardenWorking(uid) { return gardenWorkers(uid).filter(function (a) { return a.weed.state === 'work'; }).length; }
   function gardenFreeBox(p) {
@@ -4925,6 +4920,7 @@
   }
   function stepWeederWorkMove(a) { // v117: while working he keeps moving around his plot/box raking — never frozen in one spot (the plot/Garden timers keep running: weed.state stays 'work')
     if (a.state !== 'idle') return;
+    if (a.weed.fetching) return; // v156: away fetching seed/water
     if (a.weed.gardenUid) { var gp = placedByUid(a.weed.gardenUid); if (!gp || !gardenQuad(gp, a.weed.box).working) return; } // v155: garden weeder waits in his quadrant for the player's bubble click
     if (a.weed.pauseUntil && QT < a.weed.pauseUntil) return;
     var p = weedWorkPoint(a);
@@ -5016,6 +5012,56 @@
     });
     return out;
   }
+  // v156 (Chris, Dec 20): planting needs a real seed piece — the Weeder
+  // walks to a Storage/Food Storage pile, a messy piece, or a leftover
+  // organized pile, takes ONE piece (consumed), carries it back, then
+  // plants. Watering needs water — he walks to the Kitchen basin or a
+  // water cooler, fills his jug, carries it back, then waters. No seed
+  // or no water source: the bubble stays up waiting.
+  function gardenSeedSource(a) {
+    var best = null, bd = Infinity;
+    placed.forEach(function (p) {
+      if ((p.id === 'storageroom' || p.id === 'foodstorage') && !p.building && (p.pieces || 0) > 0) {
+        var c = roomCentre(p), d = Math.hypot(c.x - a.x, c.y - a.y);
+        if (d < bd) { bd = d; best = { kind: 'room', p: p, x: c.x, y: c.y + 30 }; }
+      }
+    });
+    messyUnclaimed().forEach(function (m) { var d = Math.hypot(m.x - a.x, m.y - a.y); if (d < bd) { bd = d; best = { kind: 'messy', m: m, x: m.x, y: m.y }; } });
+    SEED_PILES.forEach(function (pile) { if (pile.pieces > 0) { var d = Math.hypot(pile.cx - a.x, pile.cy - a.y); if (d < bd) { bd = d; best = { kind: 'pile', pile: pile, x: pile.cx, y: pile.cy + 24 }; } } });
+    return best;
+  }
+  function gardenWaterSource(a) {
+    var best = null, bd = Infinity;
+    placed.forEach(function (p) {
+      if (p.building) return;
+      if (p.id === 'kitchen') { var c = roomCentre(p), d = Math.hypot(c.x - a.x, c.y - a.y); if (d < bd) { bd = d; best = { x: c.x + 34, y: c.y + 26 }; } } // kitchen basin, right side
+      if (p.id === 'watercooler') { var d2 = Math.hypot(p.cx - a.x, p.floorY - a.y); if (d2 < bd) { bd = d2; best = { x: p.cx + 12, y: p.floorY }; } }
+    });
+    return best;
+  }
+  function gardenFetch(a, p, box, stage) {
+    var q = gardenQuad(p, box), src = stage === 1 ? gardenSeedSource(a) : gardenWaterSource(a);
+    if (!src) return false; // no seed / no water source — bubble stays
+    if (src.kind === 'messy') src.m.claimedBy = a.id; // claim it so a Runner doesn't take it
+    q.ready = false; q.fetching = true;
+    a.weed.fetching = stage === 1 ? 'seed' : 'water'; a.weed.carry = null;
+    walkAnt(a, { x: src.x, y: src.y }, function () {
+      if (!a.weed || a.weed.gardenUid !== p.uid || a.weed.box !== box) return;
+      if (stage === 1) { // take ONE piece, consumed by planting
+        if (src.kind === 'room') src.p.pieces = Math.max(0, (src.p.pieces || 0) - 1);
+        else if (src.kind === 'pile') src.pile.pieces = Math.max(0, src.pile.pieces - 1);
+        else { var mi = SEED_MESS.indexOf(src.m); if (mi >= 0) SEED_MESS.splice(mi, 1); }
+      }
+      a.weed.carry = stage === 1 ? 'seed' : 'water';
+      var c = gardenCenter(p), b = GARDEN_BOXES[box];
+      walkAnt(a, { x: c.x + b.workX, y: c.y + b.workY }, function () {
+        if (!a.weed || a.weed.gardenUid !== p.uid || a.weed.box !== box) return;
+        a.weed.fetching = null; a.weed.carry = null; a.state = 'idle';
+        var q2 = gardenQuad(p, box); q2.fetching = false; q2.working = true; q2.t = 0; a.weed.t0 = QT;
+      });
+    });
+    return true;
+  }
   function tapWeedBubble(b) {
     var reward = null, x = b.x, y = b.y;
     if (b.kind === 'weedplot') {
@@ -5028,6 +5074,11 @@
       if (!p || p.id !== 'garden') return false;
       var q = gardenQuad(p, b.box);
       if (!q.ready) return false;
+      if (q.stage === 1 || q.stage === 2) { // v156: fetch seed/water first, then the 2-min step
+        var wk = gardenAssignedFor(p.uid, b.box);
+        if (!wk || !gardenFetch(wk, p, b.box, q.stage)) return false;
+        return { stage: q.stage, fetching: true };
+      }
       if (q.stage < 3) { q.ready = false; q.working = true; q.t = 0; return { stage: q.stage }; }
       q.stage = 0; q.t = 0; q.dirt = 0; q.ready = true; q.working = false; q.collectUntil = QT + 3;
       reward = { food: 35, water: 0, money: 1 };
@@ -6936,7 +6987,7 @@
     _roomIdeaReset: function () { revealedRooms = {}; roomIdeaRemaining = ['kitchen', 'playground', 'school']; roomIdeaDone = {}; roomIdeaGame = null; roomIdeaSched = false; renderMenu(); },
     _revealRoom: function (id) { revealedRooms[id] = true; renderMenu(); },
     _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
-    _seedMess: function () { return SEED_MESS.map(function (m) { return { x: m.x, y: m.y, claimedBy: m.claimedBy }; }); },
+    _seedMess: function () { return SEED_MESS.map(function (m) { return { x: m.x, y: m.y, claimedBy: m.claimedBy }; }); }, _addMessy: function (x, y) { SEED_MESS.push({ x: x, y: y, claimedBy: null }); }, _addPlaced: function (o) { placed.push(o); }, _removePlaced: function (uid) { var i = placed.findIndex(function (p) { return p.uid === uid; }); if (i >= 0) placed.splice(i, 1); },
     _seedPiles: function () { return SEED_PILES.map(function (x) { return { cx: x.cx, cy: x.cy, pieces: x.pieces }; }); },
     _gardenQuads: function (uid) { var p = placedByUid(uid); return p ? ensureGarden(p).quads.map(function (q) { return { stage: q.stage, t: q.t, ready: q.ready, working: q.working, dirt: q.dirt }; }) : null; },
     _ideasWon: function () { return { count: ideasWonCount155(), list: ideasWonList155().map(function (r) { return r.n; }) }; },
