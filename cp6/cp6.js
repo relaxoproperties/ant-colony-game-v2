@@ -379,6 +379,7 @@ function bulldozeBank(){if(!BANK.built)return false;if(QB.step||C6.picking||C6.g
  bankIn().slice().forEach(function(a){releaseAntHome(a,true)});
  C6.transit.slice().forEach(function(a){releaseAntHome(a,true)});
  BANK.built=false;BANK.builtT=0;BANK.ready=0;BANK.t=0;BANK.acorn=true;C6.inside.length=0;C6.transit.length=0;
+ C6.money+=1;flashSeed();syncBrainPill(); // v160: deleting an item pays +$1 salvage, bank included
  plog('bank bulldozed: acorn back on hex '+(BANK.hex&&BANK.hex.join(','))+', card gone for good');return true}
 
 // ---- ant intake: assign a grown ant to the bank, walk him in/out ----
