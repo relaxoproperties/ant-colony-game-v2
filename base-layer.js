@@ -258,9 +258,15 @@
   // latch resets only when a meter drops below 100, so staying full and
   // re-tapping cannot farm it. This REPLACES the v152 kitchen-only bonus
   // (no double pay on a kitchen fill). $ floats above the QUEEN, longer.
+  // v158 bug fix: meters are floats and DISPLAY rounded (Math.round), so
+  // 99.6 shows "100"; drain between icon landings also pulls a capped
+  // meter just under 100 before the second meter lands. Chris saw both
+  // showing 100 with $0. Threshold now matches the display: >= cap - 0.5
+  // (i.e. rounds to 100) pays, and the latch re-arms only when a meter
+  // drops below that (displayed 99 or less).
   var fullMetersPaid = false;
   function checkFullMetersReward() {
-    if (MV.food < METERS.food.cap || MV.water < METERS.water.cap) { fullMetersPaid = false; return false; }
+    if (MV.food < METERS.food.cap - 0.5 || MV.water < METERS.water.cap - 0.5) { fullMetersPaid = false; return false; }
     if (fullMetersPaid) return false;
     fullMetersPaid = true;
     BR.coins += 1;
@@ -1008,7 +1014,7 @@
       var drainF = 1 + 0.01 * ANTS.length; // v101: +1% per ant in the colony
       MV.food = Math.max(0, MV.food - METERS.food.drainPerMin * drainF * drainDt / 60);
       MV.water = Math.max(0, MV.water - METERS.water.drainPerMin * drainF * drainDt / 60);
-      if (MV.food < METERS.food.cap || MV.water < METERS.water.cap) fullMetersPaid = false; // v157: below 100 re-arms the reward
+      checkFullMetersReward(); // v158: re-arms below displayed 100; also pays if both display 100 by any path
     }
     lastDrainNow = now;
     stepQueen(dt);
@@ -8212,9 +8218,10 @@
     var q = BrainMenu3.current === QUEEN_ANT;
     ideaMeter.hidden = !q;
     if (!q) return;
-    var goal = BR.brains < 5 ? 5 : (BR.brains < 10 ? 10 : 0); // v110: milestones only, no cap
-    ideaMeter.querySelector('b').style.width = (goal ? (100 * BR.brains / goal) : 100).toFixed(1) + '%';
-    var em = ideaMeter.querySelector('em'), t = goal ? (BR.brains + ' / ' + goal) : String(BR.brains);
+    // v158: NO brain limit — show total only (was "0 / 5", implying a cap).
+    // Bar = progress toward the next brain (BR.t / BRAIN_EVERY).
+    ideaMeter.querySelector('b').style.width = (BR.ready ? 100 : Math.min(100, 100 * BR.t / BRAIN_EVERY)).toFixed(1) + '%';
+    var em = ideaMeter.querySelector('em'), t = String(BR.brains);
     if (em.textContent !== t) em.textContent = t;
   }
   BrainMenu3.on(function (t) {
