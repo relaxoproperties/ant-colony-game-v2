@@ -2230,7 +2230,7 @@
         return; }
       var _old=a.mine; a.mine={digT0:0,target:{x:a.x+(_s.face||1)*10,y:a.y}}; drawMinerDig(a); a.mine=_old; return; }
     if (a.state === 'train') { drawTrainAnt(a); return; }
-    if (a.job === 'weeder' && a.weed && a.weed.state === 'work') {
+    if (a.job === 'weeder' && a.weed && a.weed.state === 'work' && !(a.weed.fetching && a.state === 'walk')) { // v160: fetching farmer walks (carry icon below), not sliding idle
       var idle155 = function (dy) { drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y + (dy || 0), false, a.m); };
       if (a.weed.gardenUid) { // v155: animation matches the quadrant step
         var gp155 = placedByUid(a.weed.gardenUid), q155 = gp155 ? gardenQuad(gp155, a.weed.box) : null;
@@ -4897,9 +4897,22 @@
     for (var i = 0; i < ANTS.length; i++) if (ANTS[i].id === plot.antId) a = ANTS[i];
     if (a && a.weed && a.weed.plotId === plot.id) a.weed.plotId = null;
   }
-  function assignGarden(a, p, box) {
-    if (a.weed && a.weed.plotId) fadeWeedPlot(weedPlotById(a.weed.plotId));
+  function farmCarry(cycle, fromStageS) { // v160: cycle progress survives a forced move (item built on his plot / Garden built / Garden destroyed) — no silent reset to ploughing
+    if (!cycle) return null;
+    return { stage: cycle.stage, frac: cycle.working ? Math.min(1, cycle.t / fromStageS) : 0, dirt: cycle.dirt, growth: cycle.growth, ready: cycle.ready, working: cycle.working };
+  }
+  function farmApply(cycle, carry, stageS) {
+    if (!carry) return;
+    cycle.stage = carry.stage; cycle.dirt = carry.dirt; cycle.growth = carry.growth;
+    cycle.ready = carry.ready; cycle.working = carry.working; cycle.fetching = false;
+    cycle.t = carry.working ? carry.frac * stageS : 0;
+  }
+  function releaseMessyClaim(a) { SEED_MESS.forEach(function (m) { if (m.claimedBy === a.id) m.claimedBy = null; }); if (a.weed) { a.weed.fetching = false; a.weed.carry = null; } }
+  function assignGarden(a, p, box, carry) {
+    if (a.weed && a.weed.plotId) { if (!carry) carry = farmCarry(weedPlotById(a.weed.plotId), WEED_PLOT_STAGE_S); fadeWeedPlot(weedPlotById(a.weed.plotId)); }
+    releaseMessyClaim(a);
     ensureGarden(p);
+    var _q = gardenQuad(p, box); if (carry && _q.stage === 0 && !_q.working && _q.ready) farmApply(_q, carry, GARDEN_STAGE_S);
     a.weed = { state: 'toGarden', plotId: null, gardenUid: p.uid, box: box, t0: QT };
     var c = gardenCenter(p), b = GARDEN_BOXES[box];
     walkAnt(a, { x: c.x + b.workX, y: c.y + b.workY }, function () {
@@ -4907,11 +4920,12 @@
     });
     return true;
   }
-  function claimWeedPlot(a, randomPick) {
+  function claimWeedPlot(a, randomPick, carry) {
     var cells = availablePlotCells();
     if (!cells.length) return false;
     var cell = randomPick ? cells[Math.floor(Math.random() * cells.length)] : cells[0]; // no Garden: NEXT available; Garden full: RANDOM available (Chris, Dec 11)
     var plot = { id: ++weedPlotN, antId: a.id, cellK: cell.k, x: cell.x, y: cell.y, stage: 0, t: 0, ready: true, working: false, fetching: false, dirt: 0, collectUntil: 0, growth: 0, fading: false, fade: 0 };
+    farmApply(plot, carry, WEED_PLOT_STAGE_S); // v160: keep his stage/timer
     WEED_PLOTS.push(plot);
     a.weed = { state: 'toPlot', plotId: plot.id, gardenUid: null, box: null, t0: QT };
     walkAnt(a, { x: cell.x, y: cell.y + 20 }, function () {
@@ -4919,10 +4933,10 @@
     });
     return true;
   }
-  function tryAssignWeederWork(a, excludeGardenUid) {
+  function tryAssignWeederWork(a, excludeGardenUid, carry) {
     var g = gardenWithSpace(excludeGardenUid);
-    if (g) return assignGarden(a, g, gardenFreeBox(g));
-    return claimWeedPlot(a, anyGardenBuilt(excludeGardenUid));
+    if (g) return assignGarden(a, g, gardenFreeBox(g), carry);
+    return claimWeedPlot(a, anyGardenBuilt(excludeGardenUid), carry);
   }
   function startWeedWander(a) { // v117 (Chris, Dec 12): nowhere to work yet — walk the dug-out hexagons exactly like the Accountant waiting for the bank (same wander points, same pause), visible the whole time, never standing still
     if (!a.weed || a.weed.state !== 'wander' || a.state !== 'idle') return;
@@ -4934,9 +4948,9 @@
       if (a.job === 'weeder' && a.weed && a.weed.state === 'wander') a.weed.pauseUntil = QT + 0.8 + Math.random() * 1.6;
     });
   }
-  function assignWeeder(a, excludeGardenUid) {
+  function assignWeeder(a, excludeGardenUid, carry) {
     if (!a || a.job !== 'weeder') return false;
-    if (tryAssignWeederWork(a, excludeGardenUid)) return true;
+    if (tryAssignWeederWork(a, excludeGardenUid, carry)) return true;
     var wasWandering = !!(a.weed && a.weed.state === 'wander');
     if (!wasWandering) {
       a.weed = { state: 'wander', plotId: null, gardenUid: null, box: null, t0: QT, cellK: null, pauseUntil: 0 };
@@ -4998,23 +5012,27 @@
     renderMenu();
   }
   function releaseGardenWorkers(p) {
-    var workers = gardenWorkers(p.uid);
-    workers.forEach(function (a) { a.weed = { state: 'wait', plotId: null, gardenUid: null, box: null, t0: QT }; a.path = []; a.cb = null; a.state = 'idle'; });
-    workers.forEach(function (a) { assignWeeder(a, p.uid); }); // another Garden, else an auto-plot, else wait
+    var workers = gardenWorkers(p.uid), carries = {};
+    workers.forEach(function (a) { carries[a.id] = farmCarry(gardenQuad(p, a.weed.box), GARDEN_STAGE_S); releaseMessyClaim(a); a.weed = { state: 'wait', plotId: null, gardenUid: null, box: null, t0: QT }; a.path = []; a.cb = null; a.state = 'idle'; });
+    workers.forEach(function (a) { assignWeeder(a, p.uid, carries[a.id]); }); // another Garden, else an auto-plot, else wait — stage kept (v160)
   }
   function fadePlotsTouchedBy(p) {
     var it = itemById(p.id), h = it ? itemH(it) : p.w * 0.8, moved = [];
     WEED_PLOTS.slice().forEach(function (plot) {
       if (plot.fading) return;
       var cell = hexCellByKey(plot.cellK);
-      if (cell && rectTouchesHex(p.cx, p.floorY, p.w, h, cell.x, cell.y)) {
+      // v160: only displace him if the built item actually covers his dirt
+      // centre — a neighbour item touching his hexagon edge used to reset
+      // his whole 20-minute cycle back to ploughing (Chris's bug).
+      if (cell && Math.abs(plot.x - p.cx) <= p.w / 2 && plot.y + 18 >= p.floorY - h && plot.y + 18 <= p.floorY) {
         var a = null;
         for (var i = 0; i < ANTS.length; i++) if (ANTS[i].id === plot.antId) a = ANTS[i];
+        var carry = farmCarry(plot, WEED_PLOT_STAGE_S);
         fadeWeedPlot(plot);
-        if (a && a.job === 'weeder') { a.weed = { state: 'wait', plotId: null, gardenUid: null, box: null, t0: QT }; moved.push(a); }
+        if (a && a.job === 'weeder') { releaseMessyClaim(a); a.weed = { state: 'wait', plotId: null, gardenUid: null, box: null, t0: QT }; moved.push({ a: a, carry: carry }); }
       }
     });
-    moved.forEach(function (a) { assignWeeder(a); });
+    moved.forEach(function (m) { assignWeeder(m.a, null, m.carry); }); // v160: stage/timer carried to the new plot
   }
   function stepWeedJobs(dt) {
     for (var i = WEED_PLOTS.length - 1; i >= 0; i--) {
@@ -5412,7 +5430,7 @@
     if(rj.role==='culinary'){
       if(QT>=rj.until){rj.idx=(rj.idx+1)%2;var tx=c.x+(rj.idx?-42:38),ty=c.y-24;roomJobWalk(a,tx,ty,'station',6);}return;}
     if(rj.role==='nurse'&&rj.duty==='nursery'){ // v160 (Chris): she tends EVERY egg basket — standalone baskets and Nursery baskets alike; she does not stay in the clinic
-      var target=null,td=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'&&p.egg&&p.egg.tendAppearedAt!=null&&!p.egg.tapped){var d=Math.hypot(p.cx-a.x,p.floorY-a.y);if(d<td){td=d;target=p;}}});
+      var target=null,td=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'&&p.egg&&p.egg.tendAppearedAt!=null&&!p.egg.tapped){var d=p.egg.tendAppearedAt;if(d<td){td=d;target=p;}}}); // earliest tend-due first (spoil window)
       if(target&&rj.phase!=='tendWalk'&&rj.phase!=='tend'){var side=a.x<=target.cx?-1:1;rj.phase='tendWalk';rj.face=-side;a.state='walk';
         walkAnt(a,{x:target.cx+side*14,y:target.floorY+8},function(){if(target.egg&&target.egg.tendAppearedAt!=null)markTend(target);if(a.roomJob){a.roomJob.phase='tend';a.roomJob.until=QT+2;a.roomJob.animT0=QT;a.roomJob.face=-side;a.state='roomwork';}});return;} // stands beside the basket, facing it
       if(rj.phase==='tendWalk')return;
@@ -7059,7 +7077,7 @@
     _acceptStorageIdea: acceptStorageIdea, // v106: harness scaffolding
     _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
     _roomIdea: function () { return { revealed: Object.assign({}, revealedRooms), remaining: roomIdeaRemaining.slice(), done: Object.assign({}, roomIdeaDone), game: !!roomIdeaGame, pool1: roomIdeaPool(1), pool3: roomIdeaPool(3), pool7: roomIdeaPool(7), pool12: roomIdeaPool(12), pool14: roomIdeaPool(14), pool16: roomIdeaPool(16), pool18: roomIdeaPool(18) }; },
-    _startRoomIdeaGame: startRoomIdeaGame, _v157:{checkFullMetersReward:checkFullMetersReward,fullPaid:function(){return fullMetersPaid;},coins:function(){return BR.coins;}}, _v160:{clinicFullyStaffed:clinicFullyStaffed,stepClinicPay:stepClinicPay,clinicPayT:function(uid){var p=placedByUid(uid);return p?p.clinicPayT||0:null;}}, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
+    _startRoomIdeaGame: startRoomIdeaGame, _v157:{checkFullMetersReward:checkFullMetersReward,fullPaid:function(){return fullMetersPaid;},coins:function(){return BR.coins;}}, _v160:{fadePlotsTouchedBy:fadePlotsTouchedBy,clinicFullyStaffed:clinicFullyStaffed,stepClinicPay:stepClinicPay,clinicPayT:function(uid){var p=placedByUid(uid);return p?p.clinicPayT||0:null;}}, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
     _roomIdeaReset: function () { revealedRooms = {}; roomIdeaRemaining = ['kitchen', 'playground', 'school']; roomIdeaDone = {}; roomIdeaGame = null; roomIdeaSched = false; renderMenu(); },
     _revealRoom: function (id) { revealedRooms[id] = true; renderMenu(); },
     _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
