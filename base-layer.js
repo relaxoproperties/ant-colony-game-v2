@@ -63,8 +63,8 @@
   var ITEMS = [
     { id: 'leafbed',    name: 'Leaf bed',    src: 'assets/items/leaf-bed.png',    cx: 2790, floorY: 5050, w: 27.34, desc: 'The queen rests here. Every 2 minutes resting, a brain bubble pops up — tap it to collect the idea and 2–3 coins. The timer pauses while she is away.' },
     { id: 'eggbasket',  name: 'Egg basket',  src: 'assets/items/egg-basket.png',  cx: 2835, floorY: 5045, w: 9.69, thumb: 'background-size:78% auto;', desc: 'The queen lays 2 eggs here. At 2 minutes tap the heart bubble to tend them; babies hatch at 4 minutes. Ignore the heart for 2 minutes and the eggs spoil.' },
-    { id: 'fridge',     name: 'Fridge',      src: 'assets/items/fridge.png?v=27', cx: 2770, floorY: 5060, w: 18.0, thumb: 'background-position:center 13px;', desc: 'Every 5 minutes a leaf bubble pops up. Tap it and the queen eats here: +35 food. Each fridge runs on its own timer.' },
-    { id: 'watercooler',name: 'Water cooler',src: 'assets/items/water-cooler.png',cx: 2855, floorY: 5055, w: 19.5, thumb: 'background-position:center 19px;', desc: 'Every 5 minutes a water-drop bubble pops up. Tap it and the queen drinks here: +40 water. Each cooler runs on its own timer.' }
+    { id: 'fridge',     name: 'Fridge',      src: 'assets/items/fridge.png?v=27', cx: 2770, floorY: 5060, w: 18.0, thumb: 'background-position:center 13px;', desc: 'Every 5 minutes a leaf bubble pops up. Tap it and the queen eats here: +35 food. Each fridge runs on its own timer. If this fills both meters to 100, the queen gets a +$1 reward, once per fill.' },
+    { id: 'watercooler',name: 'Water cooler',src: 'assets/items/water-cooler.png',cx: 2855, floorY: 5055, w: 19.5, thumb: 'background-position:center 19px;', desc: 'Every 5 minutes a water-drop bubble pops up. Tap it and the queen drinks here: +40 water. Each cooler runs on its own timer. If this fills both meters to 100, the queen gets a +$1 reward, once per fill.' }
   ];
   // ---- CHECKPOINT 3: the park items (Chris, Nov 16) ----
   // The park tab's four items. Sizes are v1's playground-A /
@@ -160,7 +160,7 @@
     { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen\'s own room and bed. She rests here for a brain idea every 2 minutes, and each brain pays +$1 extra. Building this replaces her leaf bed.' },
     { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room. Eggs are tended and hatch here just like a normal basket.' },
     { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Runners pile seed pieces in the middle, just like a storage room. Holds 100 pieces — one whole big seed — and pays +$1 when it fills up.' },
-    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen eats and drinks here in one trip: +35 food and +40 water. If both meters end up full, it pays a +$1 bonus. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). A fridge and water cooler moved inside doubles the food, water and bonus.' },
+    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen eats and drinks here in one trip: +35 food and +40 water. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). A fridge and water cooler moved inside doubles the food and water. Whenever both meters reach 100, from any source, the queen gets a +$1 reward — once per fill.' },
     { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room. Kids study here and grow into adults. One teacher can work here and cuts study time in half.' },
     { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to help tend eggs. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
     { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swing set, teeter totter and Spinner in one room. Baby ants play here before school.' },
@@ -252,6 +252,21 @@
   }
   function roomBonus(x, y) { // v137: +$1 per room timer payout (big room instead of individual item)
     BR.coins += 1; floatCoin(x, y - 6); refreshMenuAfford();
+  }
+  // v157 (Chris, Dec 20): ANY time both meters reach 100 — fridge, cooler,
+  // kitchen, garden, any source — the queen gets +$1, ONCE per fill. The
+  // latch resets only when a meter drops below 100, so staying full and
+  // re-tapping cannot farm it. This REPLACES the v152 kitchen-only bonus
+  // (no double pay on a kitchen fill). $ floats above the QUEEN, longer.
+  var fullMetersPaid = false;
+  function checkFullMetersReward() {
+    if (MV.food < METERS.food.cap || MV.water < METERS.water.cap) { fullMetersPaid = false; return false; }
+    if (fullMetersPaid) return false;
+    fullMetersPaid = true;
+    BR.coins += 1;
+    floatCoin(queen.x, queen.y - 26, 2200); // above the queen, 2.2 s so it is seen
+    refreshMenuAfford();
+    return true;
   }
   var STORAGE_PIC = 'assets/items/storage-room-v147.png?v=147'; // the reveal picture — the picked brain grows into the storage room at the centre (same src as the ROOM_ITEMS card, so the browser reuses it)
   function isVisible(id) {
@@ -993,6 +1008,7 @@
       var drainF = 1 + 0.01 * ANTS.length; // v101: +1% per ant in the colony
       MV.food = Math.max(0, MV.food - METERS.food.drainPerMin * drainF * drainDt / 60);
       MV.water = Math.max(0, MV.water - METERS.water.drainPerMin * drainF * drainDt / 60);
+      if (MV.food < METERS.food.cap || MV.water < METERS.water.cap) fullMetersPaid = false; // v157: below 100 re-arms the reward
     }
     lastDrainNow = now;
     stepQueen(dt);
@@ -1161,16 +1177,16 @@
   // (#58d64d, the seed-money pill). Same DOM-float pattern as floatTxt
   // (gold "+1"), but green, bigger, and a 1 s pop+fade: it pops to 1.25x
   // with a bright green glow, then floats up and fades over 1 s.
-  function floatCoin(wx, wy) {
+  function floatCoin(wx, wy, durMs) { // v157: optional longer life for the full-meters reward
     var game = document.querySelector('#game');
     if (!game) return;
     var s = worldToScreen(wx, wy);
     var d = document.createElement('div');
     d.textContent = '$';
-    d.style.cssText = "position:absolute;left:" + s.x + "px;top:" + s.y + "px;transform:translate(-50%,-50%) scale(1);z-index:9460;pointer-events:none;color:#58d64d;font:800 26px/1 'BM3 Sans','DejaVu Sans',sans-serif;text-shadow:0 0 10px #58d64d,0 2px 3px #000;transition:opacity 1s,margin-top 1s,transform .3s";
+    d.style.cssText = "position:absolute;left:" + s.x + "px;top:" + s.y + "px;transform:translate(-50%,-50%) scale(1);z-index:9460;pointer-events:none;color:#58d64d;font:800 26px/1 'BM3 Sans','DejaVu Sans',sans-serif;text-shadow:0 0 10px #58d64d,0 2px 3px #000;transition:opacity " + ((durMs || 1000) / 1000) + "s,margin-top " + ((durMs || 1000) / 1000) + "s,transform .3s";
     game.appendChild(d);
     requestAnimationFrame(function () { d.style.transform = 'translate(-50%,-50%) scale(1.25)'; d.style.opacity = '0'; d.style.marginTop = '-32px'; });
-    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1000);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, durMs || 1000);
   }
   function tapBrainBubble(b) {
     BR.ready = false; BR.t = 0; BR.brains += 1; // v110: no cap — brains keep counting past 10
@@ -5086,6 +5102,7 @@
     MV.food = Math.min(METERS.food.cap, MV.food + reward.food);
     MV.water = Math.min(METERS.water.cap, MV.water + reward.water);
     BR.coins += reward.money;
+    checkFullMetersReward(); // v157: garden/weeder fill counts too
     flashMeters(); hudMeters(); refreshMenuAfford();
     floatTxt(reward.water ? '+' + reward.food + ' food  +' + reward.water + ' water' : '+' + reward.food + ' food', x, y);
     floatCoin(x, y - 8);
@@ -5492,6 +5509,7 @@
           var done = function () {
             if (c.parentNode) c.parentNode.removeChild(c);
             MV[kind] = Math.min(METERS[kind].cap, MV[kind] + step); // v1: the meter steps up as each lands
+            checkFullMetersReward(); // v157: pays the moment the second meter lands on 100
             hudMeters();
             flashMeters();
           };
@@ -5612,7 +5630,7 @@
         var _km = kitchenBountyMult(uid); // v140 fridge+cooler inside doubles
         flyIcons('food', cx, floorY - itemH(itemById('kitchen')) / 2, _km);
         flyIcons('water', cx, floorY - itemH(itemById('kitchen')) / 2, _km);
-        if (Math.min(100, MV.food + 35 * _km) >= 100 && Math.min(100, MV.water + 40 * _km) >= 100) { roomBonus(cx, floorY - itemH(itemById('kitchen')) / 2); if (_km > 1) roomBonus(cx, floorY - itemH(itemById('kitchen')) / 2); } // v152: kitchen money only when both meters end full
+        // v157: no kitchen-only bonus — checkFullMetersReward pays +$1 once when both meters land on 100, any source
         queenWait(EAT_WAIT_S, function () { queenHome(function () { QN.busy = false; runningScriptId = null; runPending(); }); });
       });
     } else if (id === 'queenschamber') { // v137: chamber bed becomes home; she goes back and DESTROYS her old leaf bed, then settles in the chamber
@@ -6983,7 +7001,7 @@
     _acceptStorageIdea: acceptStorageIdea, // v106: harness scaffolding
     _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
     _roomIdea: function () { return { revealed: Object.assign({}, revealedRooms), remaining: roomIdeaRemaining.slice(), done: Object.assign({}, roomIdeaDone), game: !!roomIdeaGame, pool1: roomIdeaPool(1), pool3: roomIdeaPool(3), pool7: roomIdeaPool(7), pool12: roomIdeaPool(12), pool14: roomIdeaPool(14), pool16: roomIdeaPool(16), pool18: roomIdeaPool(18) }; },
-    _startRoomIdeaGame: startRoomIdeaGame, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
+    _startRoomIdeaGame: startRoomIdeaGame, _v157:{checkFullMetersReward:checkFullMetersReward,fullPaid:function(){return fullMetersPaid;},coins:function(){return BR.coins;}}, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
     _roomIdeaReset: function () { revealedRooms = {}; roomIdeaRemaining = ['kitchen', 'playground', 'school']; roomIdeaDone = {}; roomIdeaGame = null; roomIdeaSched = false; renderMenu(); },
     _revealRoom: function (id) { revealedRooms[id] = true; renderMenu(); },
     _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
