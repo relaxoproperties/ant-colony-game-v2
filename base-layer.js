@@ -6577,6 +6577,7 @@
   // untouched — this is only the room-placement view he asked for.
   var menuDrag = null; // {id, pointerId, startX, startY, dragging, roomView} while a menu-card drag is in progress
   var suppressBuildClick = false; // a drag that ends over its card must not also fire the card's click -> startSelect (cleared on the next pointerdown)
+  var menuRenderDeferred = false; // v164 (Kristina, Dec 20): while a menu-card drag is live, renderMenu() must NOT rebuild the tray — rebuilding destroys the very card the finger is touching, and on iOS the touch's implicit pointer capture dies with it, so the release was never acknowledged (any item). The menu re-renders when the drag ends (place/cancel both render).
   function nearestClearedCell(x, y) {
     var best = null, bd = Infinity;
     for (var i = 0; i < HEX_GRID.length; i++) {
@@ -6694,6 +6695,7 @@
     if (!menuDrag) return;
     var d = menuDrag; menuDrag = null;
     if (!d.dragging) return; // a tap: the click handler does startSelect as before
+    menuRenderDeferred = false; // v164: the drag is over — place/cancel below may rebuild the tray again
     suppressBuildClick = true; // the release may also fire a click on the rebuilt card — swallow it once (cleared on the next pointerdown, or by the 0 ms timer below, so a later real tap is never eaten)
     try { setTimeout(function () { suppressBuildClick = false; }, 0); } catch (e) {}
     if (isCancel || dropOverMenu(e)) {
@@ -7435,6 +7437,7 @@
   var lastRenderedTab = null; // v103: the tab the menu last rendered — a tab switch resets the tray scroll (see renderMenu)
   function renderMenu() {
     if (!tray) return;
+    if (menuRenderDeferred) return; // v164: never rebuild the tray under a live menu-card drag (see menuRenderDeferred)
     if (activeTab === 'soother' && !parkUnlocked) activeTab = 'queen'; // the soother tab cannot be active before the first hatch
     if (activeTab === 'trade' && !tradeUnlocked) activeTab = 'queen'; // CHECKPOINT 4: the trade tab cannot be active before the first kid grows up
     if (activeTab === 'rooms' && !roomsTabVisible()) activeTab = 'queen';
@@ -7582,8 +7585,10 @@
         var dx = e.clientX - menuDrag.startX, dy = e.clientY - menuDrag.startY;
         if (Math.abs(dy) < 10 || Math.abs(dy) < Math.abs(dx)) return; // not a vertical drag yet (a horizontal swipe scrolls the row)
         menuDrag.dragging = true;
-        try { if (cv) cv.setPointerCapture(e.pointerId); } catch (err) {} // the drag survives renderMenu() rebuilding the tray (startSelect re-renders) — the canvas takes the drag over from here
+        menuRenderDeferred = true; // v164: keep THIS card alive under the finger — startSelect's renderMenu() would destroy it and iOS would drop the touch, losing the release
+        try { if (cv) cv.setPointerCapture(e.pointerId); } catch (err) {} // belt and braces: the canvas also takes the drag over where capture works; the window fallback below catches the release either way
         startSelect(menuDrag.id); // enters carrying mode, ghost at the entrance
+        if (mode !== 'carrying') { menuRenderDeferred = false; menuDrag = null; renderMenu(); return; } // startSelect refused (gate) — no drag to protect
         if (isRoomItem(menuDrag.id)) zoomOutForRoom(); // rooms show the available hexagons
         positionGhostFor(menuDrag.id, e);
       });
@@ -7764,8 +7769,13 @@
   }
 
   // CHECKPOINT 2: tap BUILD and the ghost is carried straight into the one
-  // entrance hexagon; drag to move the ghost, tap to set it down. A drag only
-  // moves the ghost — only a tap (down and up in one spot) places it.
+  // entrance hexagon; drag to move the ghost, tap to set it down.
+  // v164 (Kristina, Dec 20): releasing the finger after dragging the ghost
+  // now PLACES it at the release spot (green ghost) — before, a drag release
+  // did nothing and only a tap placed, so the position choice was never
+  // acknowledged. A red-ghost release keeps the item carried (same as a red
+  // tap) so the player can keep positioning; nothing is charged either way
+  // until it places. Tap-to-place is unchanged.
   // In idle, a tap on a placed item opens its bubble; a tap anywhere else closes it.
   var cv = document.querySelector('#scene');
   var pd = null; // {id, x, y, moved} in eventCanvas coords
@@ -7795,9 +7805,9 @@
       if (!pd || pd.id !== e.pointerId) return;
       var wasTap = !pd.moved; pd = null;
       if (e.type === 'pointercancel') return;
-      if (!wasTap) return;
       if (typeof state !== 'undefined' && state !== 'underground' && state !== 'menu') return;
       if (mode === 'carrying') {
+        positionGhostFor(carryId, e); // v164: the release point itself is the chosen position (tap or drag release alike)
         if (ghostOK()) {
           var id = carryId, g = ghost;
           var moved = moveFrom; // the copy being moved (null for a fresh build) — it keeps its uid and cost
@@ -7805,9 +7815,10 @@
           window.BASE_ITEMS.place(id, g.cx, g.floorY, moved);
           cancelPlacing();
         }
-        // Red ghost: the tap does nothing, the item stays carried.
+        // Red ghost: nothing placed, the item stays carried.
         return;
       }
+      if (!wasTap) return; // idle drag = camera pan; its release must not open/close bubbles
       if (mode === 'idle') {
         // v56: no giant menu any more — the queen's tap goes straight to the
         // brain menu, so there is nothing to close here (NP5 worldTap is gone).
@@ -7840,6 +7851,25 @@
     cv.addEventListener('pointerup', endPlacePtr);
     cv.addEventListener('pointercancel', endPlacePtr);
   }
+  // v164 (Kristina, Dec 20): window-level fallback for a menu-card drag.
+  // The release must be acknowledged wherever the finger lifts — if iOS
+  // drops the pointer capture (or the event targets the menu/another
+  // element), the canvas/card handlers never see it and the drop was lost.
+  // Events that DO reach the card/canvas end the drag there first
+  // (menuDrag is nulled), so these no-op — never a double place.
+  try {
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('pointermove', function (e) {
+        if (menuDrag && menuDrag.dragging && e.pointerId === menuDrag.pointerId) positionGhostFor(menuDrag.id, e);
+      });
+      window.addEventListener('pointerup', function (e) {
+        if (menuDrag && menuDrag.dragging && e.pointerId === menuDrag.pointerId) endMenuDrag(e, false);
+      });
+      window.addEventListener('pointercancel', function (e) {
+        if (menuDrag && menuDrag.dragging && e.pointerId === menuDrag.pointerId) endMenuDrag(e, true);
+      });
+    }
+  } catch (err) {}
 
   // ---- v56: the BRAIN MENU, QUEEN-ONLY (ported from NP5, old-game-NP5-code) ----
   // Fix 2 — the brain menu, QUEEN-ONLY colony overview (Chris, Nov 21):
