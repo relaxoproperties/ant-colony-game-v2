@@ -118,7 +118,7 @@
   // free stay free.)
   var TRADE_ITEMS = [
     { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a Minor (miner). He digs new hexagons underground so the colony has more room to build. More miners dig together, faster.' },
-    { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree-v117.png?v=117', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a Weeder. He claims a hexagon and grows plants there. Every 5 minutes tap his bubble for +5 food, +5 water and +$3.' },
+    { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree-v117.png?v=117', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a Weeder. Without Garden space he claims a hexagon and farms it slowly: tap rake, seed, water, then food bubbles in turn. Planting uses one seed piece from storage or the messy pile; watering needs a kitchen or water cooler. Each step takes 20 minutes. Collecting gives +10 food, no money. A Garden quarter is much faster and pays better.' },
     { id: 'easelchalk', name: 'Chalkboard', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an Accountant. He keeps the colony\'s books and looks after its seed money.' },
     { id: 'easelmap',   name: 'Map',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a Scout. He explores the surface, clears the fog, collects small seeds for coins, and marks big seeds so runners can fetch them.' },
     { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a Soldier. He patrols upstairs around the mound to protect the colony.' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
@@ -142,7 +142,7 @@
   // SUPERSEDED.)
   var ROOM_ITEMS = [
     { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room-v147.png?v=147', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Runners pile seed pieces in the middle of this room and clean up messy seed pieces into it. It holds 100 pieces — one whole big seed. If you delete it, its pile stays on the floor blocking building until another storage room is built there.' },
-    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Up to 4 Weeders work here, one in each quarter. Tap each quarter bubble in turn: rake to till, seed to plant, water to water, food to collect. Planting uses one seed piece from storage or the messy pile; watering needs a kitchen or water cooler. Each step takes 2 minutes. Collecting gives +35 food and +$1.' },
+    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Up to 4 Weeders work here, one in each quarter. Tap each quarter bubble in turn: rake to till, seed to plant, water to water, food to collect. Planting uses one seed piece from storage or the messy pile; watering needs a kitchen or water cooler. Each step takes 5 minutes. Collecting gives +35 food and +$1.' },
     // v138 (Chris, Dec 13): room pictures are FURNITURE ONLY. Chamber /
     // Nursery / Kitchen / School use Chris's exact existing furniture
     // assets (royal-chamber / nursery-v4 / kitchen / school layers),
@@ -2228,7 +2228,12 @@
         if (q155.stage === 2) { if (!drawTrainLoop(KS_GARDEN_WATER, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return; } // v156 jug held, dipping
         idle155(0); return;
       }
-      if (!drawTrainLoop(KS_RAKE, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return; // v110: raking his plot
+      var plot159 = weedPlotById(a.weed.plotId); // v159: auto-plot uses same stage animations, much slower
+      if (plot159 && QT < plot159.collectUntil) { if (!drawTrainLoop(KS_GARDEN_COLLECT, { cx: a.x, floorY: a.y }, plot159.collectUntil - 3)) idle155(0); return; }
+      if (!plot159 || !plot159.working) { idle155(0); return; }
+      if (plot159.stage === 1) { if (!drawTrainLoop(KS_GARDEN_PLANT, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return; }
+      if (plot159.stage === 2) { if (!drawTrainLoop(KS_GARDEN_WATER, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return; }
+      if (!drawTrainLoop(KS_RAKE, { cx: a.x, floorY: a.y }, a.weed.t0 || 0)) idle155(0); return;
     }
     if (a.state === 'dig') { drawMinerDig(a); return; }
     // v51: a scout carrying/delivering downstairs (v1 'down' / 'rest' /
@@ -4793,17 +4798,17 @@
   // ---- CHECKPOINT 7: WEEDER + GARDEN + ACCOUNTANT (Chris, Dec 11) ----
   // Weeder: bonsai-trained. With no Garden space he auto-claims the next
   // available hexagon (cleared AND empty), rakes it while vegetation grows,
-  // and every 5 minutes a bubble gives food + water + money. Garden room:
-  // $10, player-chosen hexagon (v108 room placement), 4 boxes, max 4
-  // weeders, bubble every 2 minutes, reward scales with working ants.
+  // and farms it through the same four clicks as a Garden quarter, but
+  // far slower (v159). Garden room: $10, player-chosen hexagon (v108 room
+  // placement), 4 boxes, max 4 weeders, one cycle per quadrant.
   // Building a Garden pulls plot weeders into its boxes and their plots
   // fade; a full Garden sends a new weeder to a random available plot.
-  // Chosen reward numbers (Chris can tune): plot +5 food/+5 water/+$3;
-  // Garden per working ant +3 food/+3 water/+$2.
-  var WEED_PLOT_S = 300, GARDEN_S = 120, GARDEN_MAX = 4;
-  var WEED_PLOT_REWARD = { food: 5, water: 5, money: 3 };
+  // v159 (Chris, Dec 20): Garden 5 min/stage, +35 food +$1; auto-plot
+  // 20 min/stage, +10 food, no money — the room is much faster/better.
+  var WEED_PLOT_STAGE_S = 1200, WEED_PLOT_S = WEED_PLOT_STAGE_S, GARDEN_S = 300, GARDEN_MAX = 4;
+  var WEED_PLOT_REWARD = { food: 10, water: 0, money: 0 };
   var GARDEN_REWARD_PER_ANT = { food: 3, water: 3, money: 2 };
-  var WEED_PLOTS = []; // {id, antId, cellK, x, y, t, ready, growth, fading, fade}
+  var WEED_PLOTS = []; // {id, antId, cellK, x, y, stage, t, ready, working, dirt, collectUntil, growth, fading, fade}
   var weedPlotN = 0;
   // v136 (Chris, Dec 13): ONE GIANT GARDEN BED (garden-room-v136.png,
   // hexagon-shaped, filling the room) instead of four plant holders —
@@ -4824,8 +4829,8 @@
   // v155 (Chris, Dec 19): each Garden quadrant is its own farming cycle.
   // The player clicks the quadrant bubble at every step: rake (till, dirt
   // fades dark) -> seed (plant) -> water (watering can) -> food (collect
-  // +35 food, +$1, no water). Each step takes 2 minutes of weeder work.
-  var GARDEN_STAGE_S = 120;
+  // +35 food, +$1, no water). v159: each step takes 5 minutes of work.
+  var GARDEN_STAGE_S = 300;
   function gardenQuadNew() { return { stage: 0, t: 0, ready: true, working: false, dirt: 0, collectUntil: 0 }; }
   function ensureGarden(p) {
     if (!p.garden) p.garden = { t: 0, ready: false, growth: 0.12, lastWorkers: 0 };
@@ -4833,12 +4838,13 @@
     return p.garden;
   }
   function gardenQuad(p, box) { return ensureGarden(p).quads[box] || ensureGarden(p).quads[0]; }
-  function gardenQuadGrowth(q) {
+  function farmGrowth(q, stageS) {
     if (q.stage === 0) return 0;
-    if (q.stage === 1) return q.working ? 0.05 + 0.25 * q.t / GARDEN_STAGE_S : 0.05;
-    if (q.stage === 2) return q.working ? 0.3 + 0.5 * q.t / GARDEN_STAGE_S : 0.3;
+    if (q.stage === 1) return q.working ? 0.05 + 0.25 * q.t / stageS : 0.05;
+    if (q.stage === 2) return q.working ? 0.3 + 0.5 * q.t / stageS : 0.3;
     return 1;
   }
+  function gardenQuadGrowth(q) { return farmGrowth(q, GARDEN_STAGE_S); }
   function gardenWorkerFor(uid, box) {
     for (var i = 0; i < ANTS.length; i++) { var a = ANTS[i]; if (a.job === 'weeder' && a.weed && a.weed.gardenUid === uid && a.weed.box === box && a.weed.state === 'work') return a; }
     return null;
@@ -4888,7 +4894,7 @@
     var cells = availablePlotCells();
     if (!cells.length) return false;
     var cell = randomPick ? cells[Math.floor(Math.random() * cells.length)] : cells[0]; // no Garden: NEXT available; Garden full: RANDOM available (Chris, Dec 11)
-    var plot = { id: ++weedPlotN, antId: a.id, cellK: cell.k, x: cell.x, y: cell.y, t: 0, ready: false, growth: 0.08, fading: false, fade: 0 };
+    var plot = { id: ++weedPlotN, antId: a.id, cellK: cell.k, x: cell.x, y: cell.y, stage: 0, t: 0, ready: true, working: false, fetching: false, dirt: 0, collectUntil: 0, growth: 0, fading: false, fade: 0 };
     WEED_PLOTS.push(plot);
     a.weed = { state: 'toPlot', plotId: plot.id, gardenUid: null, box: null, t0: QT };
     walkAnt(a, { x: cell.x, y: cell.y + 20 }, function () {
@@ -4944,6 +4950,7 @@
     if (a.state !== 'idle') return;
     if (a.weed.fetching) return; // v156: away fetching seed/water
     if (a.weed.gardenUid) { var gp = placedByUid(a.weed.gardenUid); if (!gp || !gardenQuad(gp, a.weed.box).working) return; } // v155: garden weeder waits in his quadrant for the player's bubble click
+    if (a.weed.plotId) { var wp159 = weedPlotById(a.weed.plotId); if (!wp159 || !wp159.working) return; } // v159: auto farmer waits for each click too
     if (a.weed.pauseUntil && QT < a.weed.pauseUntil) return;
     var p = weedWorkPoint(a);
     if (!p) return;
@@ -4998,9 +5005,11 @@
       if (plot.fading) { plot.fade += dt / 2; if (plot.fade >= 1) WEED_PLOTS.splice(i, 1); continue; }
       var a = null;
       for (var j = 0; j < ANTS.length; j++) if (ANTS[j].id === plot.antId) a = ANTS[j];
-      if (a && a.weed && a.weed.plotId === plot.id && a.weed.state === 'work' && !plot.ready) {
-        plot.t += dt; plot.growth = Math.min(1, 0.08 + 0.92 * plot.t / WEED_PLOT_S);
-        if (plot.t >= WEED_PLOT_S) { plot.t = WEED_PLOT_S; plot.ready = true; plot.growth = 1; }
+      if (a && a.weed && a.weed.plotId === plot.id && a.weed.state === 'work' && plot.working) {
+        plot.t += dt;
+        if (plot.stage === 0) plot.dirt = Math.min(1, plot.t / WEED_PLOT_STAGE_S);
+        plot.growth = farmGrowth(plot, WEED_PLOT_STAGE_S);
+        if (plot.t >= WEED_PLOT_STAGE_S) { plot.t = 0; plot.working = false; plot.ready = true; plot.stage = Math.min(3, plot.stage + 1); if (plot.stage >= 1) plot.dirt = 1; plot.growth = farmGrowth(plot, WEED_PLOT_STAGE_S); }
       }
     }
     placed.forEach(function (p) { // v155: per-quadrant cycle timers
@@ -5023,7 +5032,8 @@
     var out = [], r = bubbleR();
     if (mode === 'carrying') return out;
     WEED_PLOTS.forEach(function (plot) {
-      if (plot.ready && !plot.fading) out.push({ kind: 'weedplot', plotId: plot.id, x: plot.x, y: plot.y - 58, r: r });
+      var wa = null; for (var wi = 0; wi < ANTS.length; wi++) if (ANTS[wi].id === plot.antId) wa = ANTS[wi];
+      if (plot.ready && !plot.fading && wa && wa.weed && wa.weed.plotId === plot.id && wa.weed.state === 'work') out.push({ kind: 'weedplot', plotId: plot.id, stage: plot.stage, x: plot.x, y: plot.y - 58, r: r });
     });
     placed.forEach(function (p) { // v155: one bubble per quadrant, icon = next step
       if (p.id !== 'garden' || p.building) return;
@@ -5061,42 +5071,55 @@
     });
     return best;
   }
-  function gardenFetch(a, p, box, stage) {
-    var q = gardenQuad(p, box), src = stage === 1 ? gardenSeedSource(a) : gardenWaterSource(a);
+  function farmFetch(a, cycle, stage, back, stillMine) { // v156/v159 shared Garden + auto-plot fetching
+    var src = stage === 1 ? gardenSeedSource(a) : gardenWaterSource(a);
     if (!src) return false; // no seed / no water source — bubble stays
-    if (src.kind === 'messy') src.m.claimedBy = a.id; // claim it so a Runner doesn't take it
-    q.ready = false; q.fetching = true;
+    if (src.kind === 'messy') src.m.claimedBy = a.id;
+    cycle.ready = false; cycle.fetching = true;
     a.weed.fetching = stage === 1 ? 'seed' : 'water'; a.weed.carry = null;
     walkAnt(a, { x: src.x, y: src.y }, function () {
-      if (!a.weed || a.weed.gardenUid !== p.uid || a.weed.box !== box) return;
-      if (stage === 1) { // take ONE piece, consumed by planting
+      if (!stillMine()) return;
+      if (stage === 1) {
         if (src.kind === 'room') src.p.pieces = Math.max(0, (src.p.pieces || 0) - 1);
         else if (src.kind === 'pile') src.pile.pieces = Math.max(0, src.pile.pieces - 1);
         else { var mi = SEED_MESS.indexOf(src.m); if (mi >= 0) SEED_MESS.splice(mi, 1); }
       }
       a.weed.carry = stage === 1 ? 'seed' : 'water';
-      var c = gardenCenter(p), b = GARDEN_BOXES[box];
-      walkAnt(a, { x: c.x + b.workX, y: c.y + b.workY }, function () {
-        if (!a.weed || a.weed.gardenUid !== p.uid || a.weed.box !== box) return;
+      walkAnt(a, back, function () {
+        if (!stillMine()) return;
         a.weed.fetching = null; a.weed.carry = null; a.state = 'idle';
-        var q2 = gardenQuad(p, box); q2.fetching = false; q2.working = true; q2.t = 0; a.weed.t0 = QT;
+        cycle.fetching = false; cycle.working = true; cycle.t = 0; a.weed.t0 = QT;
       });
     });
     return true;
   }
+  function gardenFetch(a, p, box, stage) {
+    var c = gardenCenter(p), b = GARDEN_BOXES[box];
+    return farmFetch(a, gardenQuad(p, box), stage, { x: c.x + b.workX, y: c.y + b.workY }, function () { return !!(a.weed && a.weed.gardenUid === p.uid && a.weed.box === box); });
+  }
+  function plotFetch(a, plot, stage) {
+    return farmFetch(a, plot, stage, { x: plot.x, y: plot.y + 20 }, function () { return !!(a.weed && a.weed.plotId === plot.id && !plot.fading); });
+  }
   function tapWeedBubble(b) {
     var reward = null, x = b.x, y = b.y;
-    if (b.kind === 'weedplot') {
+    if (b.kind === 'weedplot') { // v159: same four clicks, 20 min/stage, +10 food, no $
       var plot = weedPlotById(b.plotId);
       if (!plot || !plot.ready || plot.fading) return false;
-      reward = { food: WEED_PLOT_REWARD.food, water: WEED_PLOT_REWARD.water, money: WEED_PLOT_REWARD.money };
-      plot.ready = false; plot.t = 0; plot.growth = 0.12;
+      var pwa = null; for (var pwi = 0; pwi < ANTS.length; pwi++) if (ANTS[pwi].id === plot.antId) pwa = ANTS[pwi];
+      if (!pwa || !pwa.weed || pwa.weed.plotId !== plot.id) return false;
+      if (plot.stage === 1 || plot.stage === 2) {
+        if (!plotFetch(pwa, plot, plot.stage)) return false;
+        return { stage: plot.stage, fetching: true };
+      }
+      if (plot.stage < 3) { plot.ready = false; plot.working = true; plot.t = 0; pwa.weed.t0 = QT; return { stage: plot.stage }; }
+      plot.stage = 0; plot.t = 0; plot.dirt = 0; plot.growth = 0; plot.ready = true; plot.working = false; plot.collectUntil = QT + 3;
+      reward = { food: WEED_PLOT_REWARD.food, water: 0, money: 0 };
     } else if (b.kind === 'gardenquad') { // v155: click starts the step; collect pays out
       var p = placedByUid(b.gardenUid);
       if (!p || p.id !== 'garden') return false;
       var q = gardenQuad(p, b.box);
       if (!q.ready) return false;
-      if (q.stage === 1 || q.stage === 2) { // v156: fetch seed/water first, then the 2-min step
+      if (q.stage === 1 || q.stage === 2) { // v156: fetch seed/water first, then the 5-min step
         var wk = gardenAssignedFor(p.uid, b.box);
         if (!wk || !gardenFetch(wk, p, b.box, q.stage)) return false;
         return { stage: q.stage, fetching: true };
@@ -5111,7 +5134,7 @@
     checkFullMetersReward(); // v157: garden/weeder fill counts too
     flashMeters(); hudMeters(); refreshMenuAfford();
     floatTxt(reward.water ? '+' + reward.food + ' food  +' + reward.water + ' water' : '+' + reward.food + ' food', x, y);
-    floatCoin(x, y - 8);
+    if (reward.money > 0) floatCoin(x, y - 8); // v159 auto-plot pays no money
     return reward;
   }
   function drawVegetation(cx, cy, w, h, growth, seed) {
@@ -5132,9 +5155,9 @@
       var alpha = plot.fading ? Math.max(0, 1 - plot.fade) : 1;
       if (alpha <= 0) return;
       ctx.save(); ctx.globalAlpha = alpha;
-      ctx.fillStyle = 'rgba(74,48,28,.55)';
-      ctx.beginPath(); ctx.ellipse(plot.x, plot.y + 18, 46, 24, 0, 0, 7); ctx.fill();
-      drawVegetation(plot.x, plot.y + 16, 82, 34, plot.growth, plot.id + 3);
+      if (plot.dirt > 0) { ctx.fillStyle = 'rgba(74,48,28,' + (0.55 * plot.dirt) + ')'; // v159 dirt fades dark while tilling
+        ctx.beginPath(); ctx.ellipse(plot.x, plot.y + 18, 46, 24, 0, 0, 7); ctx.fill(); }
+      if (plot.growth > 0) drawVegetation(plot.x, plot.y + 16, 82, 34, plot.growth, plot.id + 3);
       ctx.restore();
     });
   }
@@ -5160,8 +5183,8 @@
   function drawWeedBubbles(now) {
     // Countdowns above the plot / Garden, then the harvest bubble at 00:00.
     WEED_PLOTS.forEach(function (plot) {
-      if (plot.fading) return;
-      drawTag(plot.x, plot.y, brainMmss(WEED_PLOT_S - plot.t), 1, 0); // v137: hexagon timer in the MIDDLE
+      if (plot.fading || !plot.working) return;
+      drawTag(plot.x, plot.y, brainMmss(WEED_PLOT_STAGE_S - plot.t), 1, 0); // v159 20:00 stage timer, middle
     });
     placed.forEach(function (p) { // v155: each working quadrant shows its own countdown
       if (p.id !== 'garden' || p.building) return;
@@ -5176,7 +5199,7 @@
       ctx.beginPath(); ctx.arc(b.x, b.y, Rr, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fill();
       ctx.lineWidth = lw; ctx.strokeStyle = '#f3cf82'; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(b.x - Rr * .28, b.y + Rr * .9); ctx.lineTo(b.x, b.y + Rr * 1.32); ctx.lineTo(b.x + Rr * .28, b.y + Rr * .9); ctx.closePath(); ctx.fill();
-      if (b.kind === 'gardenquad') { // v155 stage icons: rake / seed / water drop / food leaf
+      if (b.kind === 'gardenquad' || b.kind === 'weedplot') { // v155/v159 stage icons: rake / seed / water drop / food leaf
         if (b.stage === 0) { // rake
           ctx.strokeStyle = '#7a4a21'; ctx.lineWidth = Rr * 0.14; ctx.lineCap = 'round';
           ctx.beginPath(); ctx.moveTo(b.x - Rr * 0.42, b.y + Rr * 0.5); ctx.lineTo(b.x + Rr * 0.3, b.y - Rr * 0.42); ctx.stroke();
@@ -5191,10 +5214,6 @@
           var ic155 = b.stage === 2 ? IDROP : ILEAF;
           if (ic155.complete && ic155.naturalWidth) { var qq = Rr * 1.25; ctx.drawImage(ic155, b.x - qq / 2, b.y - qq / 2, qq, qq); }
         }
-      } else {
-        if (ILEAF.complete && ILEAF.naturalWidth) { var q = Rr * 1.05; ctx.drawImage(ILEAF, b.x - q * 0.72, b.y - q / 2, q, q); }
-        ctx.font = '900 ' + (Rr * 1.05) + "px 'BM3 Sans','DejaVu Sans',sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#2fae37'; ctx.fillText('$', b.x + Rr * 0.42, b.y + Rr * 0.05);
       }
       ctx.restore();
     });
@@ -6939,9 +6958,9 @@
     },
     get weed110() { // v110: weeder/Garden state (read-only, for the harness)
       return {
-        plotS: WEED_PLOT_S, gardenS: GARDEN_S, gardenMax: GARDEN_MAX,
+        plotS: WEED_PLOT_STAGE_S, plotStageS: WEED_PLOT_STAGE_S, gardenS: GARDEN_STAGE_S, gardenStageS: GARDEN_STAGE_S, gardenMax: GARDEN_MAX,
         plotReward: Object.assign({}, WEED_PLOT_REWARD), gardenRewardPerAnt: Object.assign({}, GARDEN_REWARD_PER_ANT),
-        plots: WEED_PLOTS.map(function (p) { return { id: p.id, antId: p.antId, cellK: p.cellK, x: p.x, y: p.y, t: p.t, ready: p.ready, growth: p.growth, fading: p.fading }; }),
+        plots: WEED_PLOTS.map(function (p) { return { id: p.id, antId: p.antId, cellK: p.cellK, x: p.x, y: p.y, stage: p.stage, t: p.t, ready: p.ready, working: p.working, dirt: p.dirt, growth: p.growth, fading: p.fading }; }),
         gardens: placed.filter(function (p) { return p.id === 'garden'; }).map(function (p) { var g = ensureGarden(p); return { uid: p.uid, cx: p.cx, floorY: p.floorY, building: !!p.building, t: g.t, ready: g.ready, growth: g.growth, workers: gardenWorkers(p.uid).length, working: gardenWorking(p.uid), reward: gardenReward(p), boxes: GARDEN_BOXES.length }; }),
         ants: ANTS.filter(function (a) { return a.job === 'weeder' || a.job === 'accountant' || a.job === 'runner'; }).map(function (a) { return { id: a.id, job: a.job, state: a.state, weed: a.weed ? Object.assign({}, a.weed) : null, accountant: a.accountant ? Object.assign({}, a.accountant) : null }; })
       };
@@ -7018,7 +7037,7 @@
     _riderDrawY: riderDrawY, _swingRiderDy: SWING_RIDER_DY, _bonsaiPruneSpec: bonsaiPruneSpec, _stepWeederAnt: stepWeederAnt, // v117: swing seat offset, bonsai tending spec, weeder wander/work movement (harness)
     _parkEquipmentPose: parkEquipmentPose, _parkEquipSpec: PARK_EQUIP, get _QT() { return QT; }, // v127: swing seat/plank pose at a ride elapsed time (harness)
     _availablePlotCells: availablePlotCells, _gardenReward: gardenReward, _onGardenBuilt: onGardenBuilt,
-    _setWeedPlotT: function (id, t) { var p = weedPlotById(id); if (!p) return false; p.t = t; p.ready = t >= WEED_PLOT_S; p.growth = Math.min(1, 0.08 + 0.92 * t / WEED_PLOT_S); return true; },
+    _setWeedPlotT: function (id, t) { var p = weedPlotById(id); if (!p) return false; p.t = t; p.working = t < WEED_PLOT_STAGE_S; p.ready = t >= WEED_PLOT_STAGE_S; if (p.stage === 0) p.dirt = Math.min(1, t / WEED_PLOT_STAGE_S); p.growth = farmGrowth(p, WEED_PLOT_STAGE_S); return true; },
     _setGardenT: function (uid, t) { var p = placedByUid(uid); if (!p || p.id !== 'garden') return false; var g = ensureGarden(p); g.t = t; g.ready = t >= GARDEN_S; g.growth = Math.min(1, 0.12 + 0.88 * t / GARDEN_S); return true; },
     _spawnGrownAnt: function () { var g = GENS[GENS.length - 1]; if (!g) { genN++; g = { id: genN, stage: 'kidschool', phase: 'done', kids: [], until: 0, growEnd: 0, bx: 0, by: 0 }; GENS.push(g); } var a = newKid(g, ENTRANCE.x, ENTRANCE.y + 20); a.m = 1; a.schooled = true; a.rode = true; return a; },
     _nextClue: nextClue,
@@ -7217,7 +7236,7 @@
     if (tradeWorkerCount('miner') === 0) return 'Train your grown ant at the globe to become a miner — he digs new hexagons to grow the colony.';
     if (tradeWorkerCount('scout') === 0) return 'Train a grown ant at the map easel to become a scout — he explores the surface and finds seeds.';
     if (storageUnlocked && !isBuilt('storageroom')) return 'You had an idea! Build a storage room on the cube tab to store seeds.'; // v106: the room comes from the 5-brain idea, not from the scout finding a seed
-    if (!isBuilt('bonsai')) return 'Build the bonsai tree on the hammer tab to train a weeder — he grows food, water and seed money.';
+    if (!isBuilt('bonsai')) return 'Build the bonsai tree on the hammer tab to train a weeder — he farms food for the colony.';
     if (revealedRooms.garden && !isBuilt('garden')) return 'Build a Garden on the cube tab — up to four weeders can work its quadrants.';
     if (!isBuilt('easelchalk')) return 'Build the chalkboard on the hammer tab to train an accountant — he keeps the books.'; // v114: never name a future idea/prize
     if (!isBuilt('treadmill')) return 'Build the treadmill on the hammer tab to train a runner — he carries seed pieces home.';
@@ -7893,7 +7912,7 @@
     if (a.job === 'miner') return a.mine ? 'Mining' : 'Going to mine';
     if (a.job === 'scout') return a.scout ? (a.scout.carry ? 'Carrying a giant seed home' : 'Scouting') : 'Going to scout';
     if (a.job === 'soldier') return a.guard ? 'Patrolling upstairs' : 'Going to guard';
-    if (a.job === 'weeder') return a.weed && a.weed.gardenUid ? 'Working in the garden' : a.weed && a.weed.plotId ? 'Raking his garden plot' : 'Walking the dug-out hexagons';
+    if (a.job === 'weeder') return a.weed && a.weed.gardenUid ? 'Working in the garden' : a.weed && a.weed.plotId ? 'Farming his plot' : 'Walking the dug-out hexagons';
     if (a.job === 'accountant') return a.bank && a.bank.state === 'in' ? 'Keeping the books' : a.bank ? 'Going to keep the books' : 'Waiting to keep the books'; // v114: roster must not name the unwon bank idea
     if (a.job === 'runner') { // the runner's round trip, in plain words
       var S = a.supply;
