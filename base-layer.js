@@ -4367,7 +4367,7 @@
         ctx.restore();
       }; })(G) });
     }
-    if (!sfOn) { upDraw(false, false); return; } // v136: no mound occlusion upstairs
+    if (!sfOn) { drawCrispSeeds(); drawGoneGiants(); upDraw(false, false); return; } // v163: crisp seeds upstairs ALWAYS — before the first scout sfOn is false and only the fuzzy baked seed showed (Chris Dec 20 photo). v136: no mound occlusion upstairs
     var i, j, a;
     ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3b2410'; ctx.lineWidth = 0.4; // v1 drawUpSeeds (placeholder seed shape)
     for (i = 0; i < SCOUT_SMALL.length; i++) {
