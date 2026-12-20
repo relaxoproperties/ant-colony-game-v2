@@ -365,6 +365,8 @@
 
   // ---- placed items (drawn in world space by drawUnderground) ----
   var placed = []; // {uid, id, cx, floorY, w, h, building, t0, cost}
+  var everBuilt = {}; // v162 (Chris, Dec 20): a free first copy is a ONE-TIME offer per type. Count every fresh build ever (moves and room slots don't count); deleting a copy never resets the count, so the rebuild climbs the paid ladder instead of being free again. This also closes the v160 salvage loop (build free, delete +$1, rebuild free).
+  function everBuiltCount(id) { return everBuilt[id] || 0; }
   var nextUid = 1; // each placed copy gets its own id, so multiples of one type never get mixed up
   function placedCount(id) { var n = 0; for (var i = 0; i < placed.length; i++) if (placed[i].id === id && !placed[i].roomSlot) n++; return n; } // v137: room slots (nursery baskets/school desks) don't raise item prices
   // A type counts as BUILT once a copy of it is on the floor and its build
@@ -409,7 +411,12 @@
     return Math.min(5, 2 + paidIndex);
   }
   function firstPrice(id) { return priceForCount(id, 0); }
-  function nextPrice(id) { return priceForCount(id, placedCount(id)); }
+  // v162: price off copies EVER built, not copies currently standing —
+  // deleting the free first copy does not bring the free offer back; the
+  // next build pays the ladder (slide $2, egg basket $3, fridge $5,
+  // storage room $10). max() keeps test presets that pre-place copies
+  // (bed/desks) on the same ladder as before.
+  function nextPrice(id) { return priceForCount(id, Math.max(placedCount(id), everBuiltCount(id))); }
   // Seed-money balance: the player starts with ZERO (Chris, Nov 16).
   // v89 (full-game playtest): the spendable balance is the total the game
   // already displays everywhere (brain-menu "seed money" pill, seed HUD):
@@ -6899,6 +6906,7 @@
       // the uid and the cost it was built for — moving is not a new purchase.
       var cost = moved ? moved.cost : nextPrice(id);
       if (!moved && cost > 0) spendCoins(cost); // v89: a fresh build charges its price (a move is never re-charged)
+      if (!moved) everBuilt[id] = everBuiltCount(id) + 1; // v162: the one-time free offer is used up by this build, even if the copy is later deleted
       var uid = moved ? moved.uid : nextUid++;
       if (moved) moveFrom = null; // the move is committed; a later cancel must not restore it again
       // v1: the item is added with t0 = DIG_PEND (not dug yet — no cloud,
@@ -7049,6 +7057,7 @@
     _supplyRoomWithSpace: supplyRoomWithSpace,
     _openStorage: openStorage,
     _nextPrice: nextPrice, // v106: the next-copy price of any item (read-only, for the harness)
+    _everBuilt: everBuiltCount, // v162: copies of a type ever built fresh (read-only, for the harness)
     _priceForCount: priceForCount, // v112: price ladder by copy count (read-only, for the harness)
     _isBuildable: isBuildable, _tradeGateOpen: tradeGateOpen, // v112: build-order gating (read-only, for the harness)
     _routeAround: routeAround, _segBlocked: segBlocked, _routeQueen: routeQueen, _segBlockedQueen: segBlockedQueen, _queenObstacles: queenObstacles, _antObstacles: antObstacles, // v112/v115/v125: walk-around routing, body clearance per ant size (read-only, for the harness)
