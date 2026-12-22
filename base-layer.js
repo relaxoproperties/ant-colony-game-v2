@@ -2235,7 +2235,7 @@
         var _f=a.roomJob.face||_s.face||1;
         if (!drawTrainLoop(KS_CLINIC_HANDS,{cx:a.x,floorY:a.y},a.roomJob.animT0||0,_f<0)) drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, _f<0, a.m);
         return; }
-      var _old=a.mine; a.mine={digT0:0,target:{x:a.x+(_s.face||1)*10,y:a.y}}; drawMinerDig(a); a.mine=_old; return; }
+      var _old=a.mine; a.mine={digT0:0,target:{x:a.x+(_s.face||1)*10,y:a.y}}; drawMinerDig(a,true); a.mine=_old; return; } // v166: kitchen culinary = same approved ant, NO rocks/dirt (rocks only when digging)
     if (a.state === 'train') { drawTrainAnt(a); return; }
     if (a.job === 'weeder' && a.weed && a.weed.state === 'work' && !(a.weed.fetching && a.state === 'walk')) { // v160: fetching farmer walks (carry icon below), not sliding idle
       var idle155 = function (dy) { drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y + (dy || 0), false, a.m); };
@@ -3589,7 +3589,7 @@
     if (QT - (team.lastSync || 0) >= 0.5) { team.lastSync = QT; fogMaskToCanvas(); team.fogLeft = countFogInHex(cell); minerTeamSync(team); }
     if (step >= d - 1e-6) { m.path.shift(); if (!m.path.length) { m.target = null; m.path = null; } }
   }
-  function drawMinerDig(a) {
+  function drawMinerDig(a,noDirt) { // v166: noDirt = kitchen strip (same ant/arms, no dirt dots)
     // v46: the miner digs with ALBERT's digging animation — v1's adult-ant
     // "work" strip (assets/plain-work.webp: 6 frames @ 8 fps, 64x61/frame).
     // Side profile facing left, hands moving, dirt dots kicked up behind
@@ -3621,7 +3621,7 @@
     // cleaned strip; originals untouched, body/dirt/size/facing unchanged.
     // The queen's dig is the separate front queen-dig.webp strip and does
     // not share this flaw.
-    var strip = art.plainWork;
+    var strip = (noDirt && art.plainWorkClean) ? art.plainWorkClean : art.plainWork; // v166
     if (!strip || !strip.complete || !strip.naturalWidth) {
       drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, false, a.m);
       return;
@@ -3629,7 +3629,7 @@
     var t0 = (a.mine && a.mine.digT0 != null) ? a.mine.digT0 : QT;
     var f = Math.floor((QT - t0) * 8) % 6;
     if (f < 0) f += 6;
-    var FW = strip.naturalWidth / 6, FH = strip.naturalHeight; // v165: Chris-approved original-colour digging ant, 6-frame arms cycle (512x488/frame) — scale back so body size/feet are identical
+    var FW = strip.naturalWidth / 6, FH = strip.naturalHeight; // v166: Chris-approved original-colour ant, ORIGINAL animation cycle — two front arms sweep together (up frame 0, down frame 3), round dirt dots behind him at the original per-frame positions; kitchen uses the no-dirt strip — scale back so body size/feet are identical
     var PW_S = MINER_PW_S * 64 / FW; // v53: body width = queen walking body width (17.86 world)
     var W = FW * PW_S, H = FH * PW_S;
     // Face the hexagon he is digging. v47 fix 2 (Chris, Nov 18): he was
