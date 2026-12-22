@@ -118,7 +118,7 @@
   // free stay free.)
   var TRADE_ITEMS = [
     { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a Minor (miner). He digs new hexagons underground so the colony has more room to build. More miners dig together, faster.' },
-    { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree-v117.png?v=117', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a Weeder. Without Garden space he claims a hexagon and farms it slowly: tap rake, seed, water, then food bubbles in turn. Planting uses one seed piece from storage or the messy pile; watering needs a kitchen or water cooler. Each step takes 20 minutes. Collecting gives +10 food, no money. A Garden quarter is much faster and pays better.' },
+    { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree-v117.png?v=117', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a Weeder. Without Garden space he claims a hexagon and farms it slowly by himself: rake, seed, water, then food bubbles show in turn and he triggers each one. Planting uses one seed piece from storage or the messy pile; watering needs a kitchen or water cooler. Each step takes 20 minutes. Collecting gives +10 food, no money. A Garden quarter is much faster and pays better.' },
     { id: 'easelchalk', name: 'Chalkboard', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an Accountant. He keeps the colony\'s books and looks after its seed money.' },
     { id: 'easelmap',   name: 'Map',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a Scout. He explores the surface, clears the fog, collects small seeds for coins, and marks big seeds so runners can fetch them.' },
     { id: 'dumbbell',   name: 'Dumbbell curls',     src: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment.png?v=44',     cx: 2812, floorY: 5085, w: 23.5, first: 0,  trade: 'soldier', thumb: 'background-image:url(assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_empty_equipment_thumb.png?v=51);', desc: 'Trains a Soldier. He patrols upstairs around the mound to protect the colony.' }, // v51 fix 2: the empty-equipment picture is two tiny dumbbells at the bottom of a 300x395 transparent frame (ink 133x30 px at y318-348), so at 104px contain it read as a ~46x10 black bar. The card thumbnail is a tight CROP of the same picture (173x66, ink fills it) — the in-game item is unchanged. Treadmill (423x230 ink) and bench (452x305 ink) already read large; left alone.
@@ -142,7 +142,7 @@
   // SUPERSEDED.)
   var ROOM_ITEMS = [
     { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room-v147.png?v=147', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Runners pile seed pieces in the middle of this room and clean up messy seed pieces into it. It holds 100 pieces — one whole big seed. If you delete it, its pile stays on the floor blocking building until another storage room is built there.' },
-    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Up to 4 Weeders work here, one in each quarter. Tap each quarter bubble in turn: rake to till, seed to plant, water to water, food to collect. Planting uses one seed piece from storage or the messy pile; watering needs a kitchen or water cooler. Each step takes 5 minutes. Collecting gives +35 food and +$1.' },
+    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Up to 4 Weeders work here, one in each quarter, and run it themselves: each quarter bubble shows in turn — rake to till, seed to plant, water to water, food to collect — and the Weeder triggers it. Planting uses one seed piece from storage or the messy pile; watering needs a kitchen or water cooler. Each step takes 5 minutes. Collecting gives +35 food and +$1.' },
     // v138 (Chris, Dec 13): room pictures are FURNITURE ONLY. Chamber /
     // Nursery / Kitchen / School use Chris's exact existing furniture
     // assets (royal-chamber / nursery-v4 / kitchen / school layers),
@@ -160,7 +160,7 @@
     { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen\'s own room and bed. She rests here for a brain idea every 2 minutes, and each brain pays +$1 extra. Building this replaces her leaf bed.' },
     { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room. Eggs are tended and hatch here just like a normal basket.' },
     { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Runners pile seed pieces in the middle, just like a storage room. Holds 100 pieces — one whole big seed — and pays +$1 when it fills up.' },
-    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen eats and drinks here in one trip: +35 food and +40 water. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). A fridge and water cooler moved inside doubles the food and water. Whenever both meters reach 100, from any source, the queen gets a +$1 reward — once per fill.' },
+    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water in one trip: +35 food and +40 water. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). With a culinary ant assigned, the bubble shows and the kitchen collects by itself; with none, tap the bubble and the queen comes. A fridge and water cooler moved inside doubles the food and water. Whenever both meters reach 100, from any source, the queen gets a +$1 reward — once per fill.' },
     { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room. Kids study here and grow into adults. One teacher can work here and cuts study time in half.' },
     { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to tend egg baskets. Fully staffed (doctor + clinic nurse trained) it pays +$1 every 5 minutes. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
     { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swing set, teeter totter and Spinner in one room. Baby ants play here before school.' },
@@ -1262,10 +1262,28 @@
     if (!rt) return null; rt.uid = uid;
     return Math.max(0, rt.start + roomTimerDur(rt) - QT);
   }
+  var AUTO_BUBBLE_S = 1.5; // v169 (Chris, Dec 22): assigned ants run their room — the bubble still SHOWS, then the ant triggers it, like the player tapped it
+  function culinaryTrained(uid){ var n=0; for(var i=0;i<ANTS.length;i++) if(ANTS[i].job==='culinary'&&ANTS[i].roomJob&&ANTS[i].roomJob.roomUid===uid&&ANTS[i].roomJob.trained) n++; return n; }
   function stepRoomTimers() {
     for (var uid in roomTimers) {
       var rt = roomTimers[uid];
-      if (!rt.ready && roomTimerLeft(uid) <= 0) rt.ready = true; // 00:00: bubble appears
+      if (!rt.ready && roomTimerLeft(uid) <= 0) { rt.ready = true; rt.autoAt = null; } // 00:00: bubble appears
+      // v169: kitchen with a culinary ant assigned collects itself —
+      // bubble shows first (AUTO_BUBBLE_S), then food/water fly from the
+      // room centre exactly as a tap collect, no queen trip. No culinary
+      // ant: bubble waits for the player's tap, as before.
+      if (rt.ready && rt.id === 'kitchen' && culinaryTrained(+uid) > 0) {
+        if (rt.autoAt == null) rt.autoAt = QT + AUTO_BUBBLE_S;
+        else if (QT >= rt.autoAt) {
+          var kp = placedByUid(+uid);
+          if (kp && !kp.building) {
+            var _km = kitchenBountyMult(+uid);
+            startRoomTimer('kitchen', +uid); // restart countdown, bubble gone
+            flyIcons('food', kp.cx, kp.floorY - itemH(itemById('kitchen')) / 2, _km);
+            flyIcons('water', kp.cx, kp.floorY - itemH(itemById('kitchen')) / 2, _km);
+          } else rt.autoAt = QT + 2;
+        }
+      } else if (rt.ready) rt.autoAt = null;
     }
   }
   function roomTimerBubble(id, uid) { // one copy's bubble (uid), or the first ready copy of the type
@@ -5051,7 +5069,7 @@
         plot.t += dt;
         if (plot.stage === 0) plot.dirt = Math.min(1, plot.t / WEED_PLOT_STAGE_S);
         plot.growth = farmGrowth(plot, WEED_PLOT_STAGE_S);
-        if (plot.t >= WEED_PLOT_STAGE_S) { plot.t = 0; plot.working = false; plot.ready = true; plot.stage = Math.min(3, plot.stage + 1); if (plot.stage >= 1) plot.dirt = 1; plot.growth = farmGrowth(plot, WEED_PLOT_STAGE_S); a.path = []; a.cb = null; a.state = 'idle'; } // v160: stage done — stop, wait by the next bubble; never replough
+        if (plot.t >= WEED_PLOT_STAGE_S) { plot.t = 0; plot.working = false; plot.ready = true; plot.autoAt = null; plot.stage = Math.min(3, plot.stage + 1); if (plot.stage >= 1) plot.dirt = 1; plot.growth = farmGrowth(plot, WEED_PLOT_STAGE_S); a.path = []; a.cb = null; a.state = 'idle'; } // v160: stage done — stop, wait by the next bubble; never replough
       }
     }
     placed.forEach(function (p) { // v155: per-quadrant cycle timers
@@ -5062,7 +5080,32 @@
         if (!q.working || !gardenWorkerFor(p.uid, box)) return;
         q.t += dt;
         if (q.stage === 0) q.dirt = Math.min(1, q.t / GARDEN_STAGE_S); // dirt fades dark while tilling
-        if (q.t >= GARDEN_STAGE_S) { q.t = 0; q.working = false; q.ready = true; q.stage = Math.min(3, q.stage + 1); if (q.stage >= 1) q.dirt = 1; var _gw = gardenWorkerFor(p.uid, box); if (_gw) { _gw.path = []; _gw.cb = null; _gw.state = 'idle'; } } // v160: wait by next bubble
+        if (q.t >= GARDEN_STAGE_S) { q.t = 0; q.working = false; q.ready = true; q.autoAt = null; q.stage = Math.min(3, q.stage + 1); if (q.stage >= 1) q.dirt = 1; var _gw = gardenWorkerFor(p.uid, box); if (_gw) { _gw.path = []; _gw.cb = null; _gw.state = 'idle'; } } // v169: bubble shows, then his Weeder triggers it
+      });
+    });
+    // v169 (Chris, Dec 22): the farm runs itself. Every ready stage bubble
+    // still shows (AUTO_BUBBLE_S), then the assigned Weeder triggers it —
+    // same tapWeedBubble path as the player's tap, fetching included.
+    // No seed/water source: bubble stays up and he retries every 2s.
+    WEED_PLOTS.forEach(function (plot) {
+      if (plot.fading || !plot.ready || plot.working || plot.fetching) { if (!plot.ready) plot.autoAt = null; return; }
+      var wa = null; for (var wi = 0; wi < ANTS.length; wi++) if (ANTS[wi].id === plot.antId) wa = ANTS[wi];
+      if (!wa || !wa.weed || wa.weed.plotId !== plot.id || wa.weed.state !== 'work') { plot.autoAt = null; return; }
+      if (plot.autoAt == null) { plot.autoAt = QT + AUTO_BUBBLE_S; return; }
+      if (QT < plot.autoAt) return;
+      var res = tapWeedBubble({ kind: 'weedplot', plotId: plot.id, stage: plot.stage, x: plot.x, y: plot.y - 58, r: bubbleR() });
+      plot.autoAt = res ? (plot.ready ? QT + AUTO_BUBBLE_S : null) : QT + 2;
+    });
+    placed.forEach(function (p) {
+      if (p.id !== 'garden' || p.building) return;
+      var g = ensureGarden(p), c = gardenCenter(p);
+      g.quads.forEach(function (q, box) {
+        if (!q.ready || q.working || q.fetching) { if (!q.ready) q.autoAt = null; return; }
+        if (!gardenWorkerFor(p.uid, box)) { q.autoAt = null; return; }
+        if (q.autoAt == null) { q.autoAt = QT + AUTO_BUBBLE_S; return; }
+        if (QT < q.autoAt) return;
+        var res = tapWeedBubble({ kind: 'gardenquad', gardenUid: p.uid, box: box, stage: q.stage, x: c.x + GARDEN_BOXES[box].x, y: c.y + GARDEN_BOXES[box].y - 34, r: bubbleR() * 0.82 });
+        q.autoAt = res ? (q.ready ? QT + AUTO_BUBBLE_S : null) : QT + 2;
       });
     });
   }
@@ -7088,7 +7131,7 @@
     _acceptStorageIdea: acceptStorageIdea, // v106: harness scaffolding
     _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
     _roomIdea: function () { return { revealed: Object.assign({}, revealedRooms), remaining: roomIdeaRemaining.slice(), done: Object.assign({}, roomIdeaDone), game: !!roomIdeaGame, pool1: roomIdeaPool(1), pool3: roomIdeaPool(3), pool7: roomIdeaPool(7), pool12: roomIdeaPool(12), pool14: roomIdeaPool(14), pool16: roomIdeaPool(16), pool18: roomIdeaPool(18) }; },
-    _startRoomIdeaGame: startRoomIdeaGame, _v157:{checkFullMetersReward:checkFullMetersReward,fullPaid:function(){return fullMetersPaid;},coins:function(){return BR.coins;}}, _v160:{fadePlotsTouchedBy:fadePlotsTouchedBy,clinicFullyStaffed:clinicFullyStaffed,stepClinicPay:stepClinicPay,clinicPayT:function(uid){var p=placedByUid(uid);return p?p.clinicPayT||0:null;}}, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
+    _startRoomIdeaGame: startRoomIdeaGame, _v157:{checkFullMetersReward:checkFullMetersReward,fullPaid:function(){return fullMetersPaid;},coins:function(){return BR.coins;}}, _v169:{stepRoomTimers:stepRoomTimers,stepWeedJobs:stepWeedJobs,culinaryTrained:culinaryTrained,roomTimers:function(){return roomTimers;},startRoomTimer:startRoomTimer,weedPlots:function(){return WEED_PLOTS;}}, _v160:{fadePlotsTouchedBy:fadePlotsTouchedBy,clinicFullyStaffed:clinicFullyStaffed,stepClinicPay:stepClinicPay,clinicPayT:function(uid){var p=placedByUid(uid);return p?p.clinicPayT||0:null;}}, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
     _roomIdeaReset: function () { revealedRooms = {}; roomIdeaRemaining = ['kitchen', 'playground', 'school']; roomIdeaDone = {}; roomIdeaGame = null; roomIdeaSched = false; renderMenu(); },
     _revealRoom: function (id) { revealedRooms[id] = true; renderMenu(); },
     _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
