@@ -160,9 +160,9 @@
     { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen\'s own room and bed. She rests here for a brain idea every 2 minutes, and each brain pays +$1 extra. Building this replaces her leaf bed.' },
     { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room. Eggs are tended and hatch here just like a normal basket.' },
     { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Runners pile seed pieces in the middle, just like a storage room. Holds 100 pieces — one whole big seed — and pays +$1 when it fills up.' },
-    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water in one trip: +35 food and +40 water. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). With a culinary ant assigned, the bubble shows and the kitchen collects by itself; with none, tap the bubble and the queen comes. A fridge and water cooler moved inside doubles the food and water, and with a culinary ant assigned their bubbles collect by themselves too. Whenever both meters reach 100, from any source, the queen gets a +$1 reward — once per fill.' },
+    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water in one trip: +35 food and +40 water. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). With a culinary ant assigned, the bubble shows and the ant walks up to the stove and the water source, then the kitchen collects; with none, tap the bubble and the queen comes. A fridge and water cooler moved inside doubles the food and water, and with a culinary ant assigned the ant walks up to them and triggers their bubbles too. Whenever both meters reach 100, from any source, the queen gets a +$1 reward — once per fill.' },
     { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room. Kids study here and grow into adults. One teacher can work here and cuts study time in half.' },
-    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to tend egg baskets and clear spoiled eggs by herself; the heart and spoil bubbles still show, then she triggers them. Fully staffed (doctor + clinic nurse trained) it pays +$1 every 5 minutes. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
+    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to tend egg baskets and clear spoiled eggs by herself; the heart and spoil bubbles still show, then she triggers them. The doctor walks up to the microscope, the clinic nurse walks up to the computer, and they walk up to a patient’s bed to check it. Fully staffed (doctor + clinic nurse trained) it pays +$1 every 5 minutes. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
     { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swing set, teeter totter and Spinner in one room. Baby ants play here before school.' },
     { id: 'gym', name: 'Gym', src: 'assets/items/gym-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four training stations in one room. Adult ants train here to become Soldiers, who patrol upstairs around the mound.' }
   ];
@@ -1263,7 +1263,7 @@
     return Math.max(0, rt.start + roomTimerDur(rt) - QT);
   }
   var AUTO_BUBBLE_S = 1.5; // v169 (Chris, Dec 22): assigned ants run their room — the bubble still SHOWS, then the ant triggers it, like the player tapped it
-  function culinaryTrained(uid){ var n=0; for(var i=0;i<ANTS.length;i++) if(ANTS[i].job==='culinary'&&ANTS[i].roomJob&&ANTS[i].roomJob.roomUid===uid&&ANTS[i].roomJob.trained) n++; return n; }
+  function culinaryTrained(uid){ var n=0; for(var i=0;i<ANTS.length;i++) if(ANTS[i].job==='culinary'&&ANTS[i].roomJob&&ANTS[i].roomJob.roomUid===uid&&ANTS[i].roomJob.trained&&!ANTS[i].patient) n++; return n; } // v171: a patient in a clinic bed cannot walk up and trigger it
   // v170 (Chris, Dec 22): a fridge/cooler INSIDE the Kitchen is run by the
   // kitchen's culinary ants too — its bubble shows, then it collects itself.
   // Outside the Kitchen, or no culinary ant assigned there, it still waits
@@ -1278,34 +1278,106 @@
     }
     return false;
   }
+  // v171 (Chris, Dec 22): the assigned ant must physically WALK UP to the
+  // thing before initializing it — no remote trigger. The bubble shows
+  // while he walks (and at least AUTO_BUBBLE_S, like a player tap), and
+  // the collect fires only on arrival: fridge/cooler = beside it facing
+  // it; kitchen = stove (food) and water source/basin (water), two
+  // culinary ants in parallel when available, one ant stove-then-water
+  // otherwise. One combined centre bubble/display/amounts unchanged.
+  var autoWalkTasks = [];
+  function culinaryAnts(uid){var out=[];for(var i=0;i<ANTS.length;i++){var a=ANTS[i];if(a.job==='culinary'&&a.roomJob&&a.roomJob.roomUid===uid&&a.roomJob.trained&&!a.patient)out.push(a);}return out;}
+  function autoAntFree(a){return a.roomJob&&a.roomJob.phase!=='autoWalk'&&a.roomJob.phase!=='autoWait';}
+  function releaseAutoAnt(a){if(a&&a.roomJob&&(a.roomJob.phase==='autoWalk'||a.roomJob.phase==='autoWait')){a.path=[];a.cb=null;a.roomJob.phase='station';a.roomJob.until=QT+3;a.roomJob.animT0=QT;a.state='roomwork';}}
+  function removeAutoTask(task,release){var i=autoWalkTasks.indexOf(task);if(i>=0)autoWalkTasks.splice(i,1);var rt=roomTimers[task.uid];if(rt&&rt.walkTask===task)rt.walkTask=null;if(release)task.legs.forEach(function(l){if(l.ant)releaseAutoAnt(l.ant);});}
+  function autoLegSpot(task,leg,ant){
+    if(leg.spot)return leg.spot;
+    var p=placedByUid(task.uid);if(!p)return null;
+    var side=ant.x<=p.cx?-1:1; // stand beside the fridge/cooler, facing it
+    return leg.spot={x:p.cx+side*(p.w/2+11),y:p.floorY+6,face:-side,label:task.id};
+  }
+  function assignAutoLeg(task,leg,ant){
+    var spot=autoLegSpot(task,leg,ant);if(!spot)return false;
+    leg.ant=ant;leg.started=true;leg.arrived=false;
+    ant.roomJob.phase='autoWalk';ant.roomJob.face=spot.face;
+    walkAnt(ant,{x:spot.x,y:spot.y},function(){
+      leg.arrived=true;
+      if(ant.roomJob){ant.roomJob.phase='autoWait';ant.roomJob.face=spot.face;ant.roomJob.until=QT+3;ant.roomJob.animT0=QT;ant.state='roomwork';}
+      advanceAutoTask(task);
+    });
+    return true;
+  }
+  function advanceAutoTask(task){
+    if(autoWalkTasks.indexOf(task)<0)return;
+    // one-ant kitchen: stove arrived -> same ant walks to the water source
+    for(var i=0;i<task.legs.length;i++){var leg=task.legs[i];
+      if(!leg.started&&task.legs[0].arrived&&task.legs[0].ant&&task.legs[0].ant.roomJob&&task.legs[0].ant.roomJob.phase==='autoWait'){assignAutoLeg(task,leg,task.legs[0].ant);return;}}
+    tryCollectAutoTask(task);
+  }
+  function tryCollectAutoTask(task){
+    if(QT<task.showUntil)return; // bubble shows at least AUTO_BUBBLE_S
+    for(var i=0;i<task.legs.length;i++)if(!task.legs[i].arrived)return; // arrival before trigger
+    var rt=roomTimers[task.uid],kp=placedByUid(task.uid);
+    if(!rt||!rt.ready||rt.walkTask!==task||!kp||kp.building||!autoRoomTimer(rt,task.uid)){removeAutoTask(task,true);return;}
+    var ants=task.legs.map(function(l){return l.ant;});
+    removeAutoTask(task,false);
+    if(task.id==='kitchen'){
+      var _km=kitchenBountyMult(task.uid);
+      startRoomTimer('kitchen',task.uid);
+      flyIcons('food',kp.cx,kp.floorY-itemH(itemById('kitchen'))/2,_km);
+      flyIcons('water',kp.cx,kp.floorY-itemH(itemById('kitchen'))/2,_km);
+    }else{
+      startRoomTimer(task.id,task.uid);
+      flyIcons(task.id==='fridge'?'food':'water',kp.cx,kp.floorY-itemH(itemById(task.id))/2);
+    }
+    ants.forEach(releaseAutoAnt);
+  }
+  function assignAutoTask(task){
+    var free=culinaryAnts(task.roomUid).filter(autoAntFree);
+    if(!free.length)return;
+    var kp=placedByUid(task.uid);if(!kp)return;
+    free.sort(function(a,b){return Math.hypot(a.x-kp.cx,a.y-kp.floorY)-Math.hypot(b.x-kp.cx,b.y-kp.floorY);});
+    for(var i=0;i<task.legs.length&&free.length;i++){
+      if(task.legs[i].started)continue;
+      // kitchen second leg with only one ant total goes sequential (advanceAutoTask)
+      if(task.id==='kitchen'&&i===1&&task.legs[0].started&&culinaryAnts(task.roomUid).length<2)break;
+      assignAutoLeg(task,task.legs[i],free.shift());
+    }
+  }
+  function startAutoTask(rt,uid){
+    var kp=placedByUid(uid);if(!kp||kp.building)return;
+    var roomUid=uid,legs;
+    if(rt.id==='kitchen'){
+      var c=roomCentre(kp);
+      legs=[{spot:{x:c.x-42,y:c.y-24,face:-1,label:'stove'},ant:null,started:false,arrived:false},
+            {spot:{x:c.x+38,y:c.y-24,face:1,label:'water'},ant:null,started:false,arrived:false}];
+    }else{
+      var room=roomContaining(kp.cx,kp.floorY);if(!room)return;roomUid=room.uid;
+      legs=[{spot:null,ant:null,started:false,arrived:false}];
+    }
+    var task={id:rt.id,uid:uid,roomUid:roomUid,legs:legs,showUntil:QT+AUTO_BUBBLE_S};
+    rt.walkTask=task;rt.autoAt=null;autoWalkTasks.push(task);assignAutoTask(task);
+  }
+  function stepAutoWalkTasks(){
+    for(var i=autoWalkTasks.length-1;i>=0;i--){var task=autoWalkTasks[i];
+      var rt=roomTimers[task.uid],kp=placedByUid(task.uid);
+      if(!rt||!rt.ready||rt.walkTask!==task||!kp||kp.building||!autoRoomTimer(rt,task.uid)){removeAutoTask(task,true);continue;}
+      task.legs.forEach(function(l){if(l.started&&l.ant&&(!l.ant.roomJob||l.ant.patient||ANTS.indexOf(l.ant)<0)){l.ant=null;l.started=false;l.arrived=false;}}); // v171: leg ant lost (patient/dead) — another culinary ant takes the leg
+      if(task.legs.some(function(l){return !l.started;}))assignAutoTask(task);
+      advanceAutoTask(task);
+    }
+  }
   function stepRoomTimers() {
     for (var uid in roomTimers) {
       var rt = roomTimers[uid];
       if (!rt.ready && roomTimerLeft(uid) <= 0) { rt.ready = true; rt.autoAt = null; } // 00:00: bubble appears
-      // v169: kitchen with a culinary ant assigned collects itself —
-      // bubble shows first (AUTO_BUBBLE_S), then food/water fly from the
-      // room centre exactly as a tap collect, no queen trip. No culinary
-      // ant: bubble waits for the player's tap, as before.
-      // v170: same for a fridge/cooler inside that kitchen (icons fly
-      // from the fridge/cooler itself, as on the queen's eat/drink).
+      // v169/v170 automatic, v171 walk-up: bubble shows, assigned culinary
+      // ant walks to the fridge/cooler/stove/water source, collect on arrival.
       if (rt.ready && autoRoomTimer(rt, +uid)) {
-        if (rt.autoAt == null) rt.autoAt = QT + AUTO_BUBBLE_S;
-        else if (QT >= rt.autoAt) {
-          var kp = placedByUid(+uid);
-          if (kp && !kp.building) {
-            if (rt.id === 'kitchen') {
-              var _km = kitchenBountyMult(+uid);
-              startRoomTimer('kitchen', +uid); // restart countdown, bubble gone
-              flyIcons('food', kp.cx, kp.floorY - itemH(itemById('kitchen')) / 2, _km);
-              flyIcons('water', kp.cx, kp.floorY - itemH(itemById('kitchen')) / 2, _km);
-            } else {
-              startRoomTimer(rt.id, +uid); // restart countdown, bubble gone
-              flyIcons(rt.id === 'fridge' ? 'food' : 'water', kp.cx, kp.floorY - itemH(itemById(rt.id)) / 2);
-            }
-          } else rt.autoAt = QT + 2;
-        }
+        if (!rt.walkTask) startAutoTask(rt, +uid);
       } else if (rt.ready) rt.autoAt = null;
     }
+    stepAutoWalkTasks();
   }
   function roomTimerBubble(id, uid) { // one copy's bubble (uid), or the first ready copy of the type
     if (mode === 'carrying') return null;
@@ -2280,7 +2352,7 @@
         var _f=a.roomJob.face||_s.face||1;
         if (!drawTrainLoop(KS_CLINIC_HANDS,{cx:a.x,floorY:a.y},a.roomJob.animT0||0,_f<0)) drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, _f<0, a.m);
         return; }
-      var _old=a.mine; a.mine={digT0:0,target:{x:a.x+(_s.face||1)*10,y:a.y}}; drawMinerDig(a,true); a.mine=_old; return; } // v168: kitchen culinary = fresh approved ant, arms alternate, NO dirt (dirt only when digging)
+      var _old=a.mine; a.mine={digT0:0,target:{x:a.x+((a.roomJob&&a.roomJob.face)||_s.face||1)*10,y:a.y}}; drawMinerDig(a,true); a.mine=_old; return; } // v168: kitchen culinary = fresh approved ant, arms alternate, NO dirt (dirt only when digging)
     if (a.state === 'train') { drawTrainAnt(a); return; }
     if (a.job === 'weeder' && a.weed && a.weed.state === 'work' && !(a.weed.fetching && a.state === 'walk')) { // v160: fetching farmer walks (carry icon below), not sliding idle
       var idle155 = function (dy) { drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y + (dy || 0), false, a.m); };
@@ -5505,7 +5577,8 @@
       renderMenu();return;}
     if(!rj.trained)return;
     if(rj.role==='culinary'){
-      if(QT>=rj.until){rj.idx=(rj.idx+1)%2;var tx=c.x+(rj.idx?-42:38),ty=c.y-24;roomJobWalk(a,tx,ty,'station',6);}return;}
+      if(rj.phase==='autoWalk'||rj.phase==='autoWait')return; // v171: walking up to fridge/cooler/stove/water to trigger it
+      if(QT>=rj.until){rj.idx=(rj.idx+1)%2;var tx=c.x+(rj.idx?-42:38),ty=c.y-24;roomJobWalk(a,tx,ty,'station',6,rj.idx?-1:1);}return;} // v171: face stove (left) / water source (right)
     if(rj.role==='nurse'&&rj.duty==='nursery'){ // v160 (Chris): she tends EVERY egg basket — standalone baskets and Nursery baskets alike; she does not stay in the clinic
       // v170 (Chris, Dec 22): the bubble SHOWS first, same as for the
       // player — she only triggers it once it has shown AUTO_BUBBLE_S,
@@ -5528,7 +5601,17 @@
     if(QT<rj.until||a.state==='walk')return;
     rj.idx=(rj.idx+1)%4;
     if(rj.idx===0)roomJobWalk(a,s.x,s.y,'station',rj.role==='teacher'?4:3,s.face);
-    else if(rj.idx===1){var bside=Math.random()<.5?-1:1;var px=c.x+(rj.role==='teacher'?0:bside*24),py=c.y+(rj.role==='teacher'?-8:8);roomJobWalk(a,px,py,'check',3,rj.role==='teacher'?undefined:bside);} // v160: face that side's beds
+    else if(rj.idx===1){
+      if(rj.role==='teacher')roomJobWalk(a,c.x,c.y-8,'check',3);
+      else{ // v171 (Chris): walk UP TO the patient's bed — beside that bed, facing it — before the check animation; no patient, walk to a bed the same way
+        var beds171=clinicBeds().filter(function(b){return b.roomUid===rj.roomUid;});
+        var pat171=ANTS.filter(function(x){return x.patient&&x.patient.roomUid===rj.roomUid&&x.state==='patient';});
+        var bed171=null;
+        if(pat171.length){var pp=pat171[Math.floor(Math.random()*pat171.length)];bed171=beds171.filter(function(b){return b.bed===pp.patient.bed;})[0]||null;}
+        if(!bed171&&beds171.length)bed171=beds171[Math.floor(Math.random()*beds171.length)];
+        if(bed171){var bs171=bed171.x<c.x?-1:1;roomJobWalk(a,bed171.x-bs171*18,bed171.y+10,'check',3,bs171);}
+        else roomJobWalk(a,c.x+24,c.y+8,'check',3,1);
+      }}
     else if(rj.idx===2){if(rj.role==='teacher')roomJobWalk(a,c.x,c.y-18,'desk',3);else{var wx=c.x+(Math.random()*56-28);roomJobWalk(a,wx,c.y+42,'walkaround',3,wx>=c.x?1:-1);}}
     else roomJobWalk(a,s.x,s.y,'station',3,s.face);}
   function resetRoomJobAnt(a){a.job=null;a.roomJob=null;a.patient=null;a.state='idle';a.path=[];a.cb=null;}
@@ -7168,7 +7251,7 @@
     _acceptStorageIdea: acceptStorageIdea, // v106: harness scaffolding
     _storageIdeaReset: function () { storageUnlocked = false; storageIdeaGame = null; storageIdeaSched = false; renderMenu(); }, // v106: harness scaffolding — reset the storage idea so the game can be re-run for the other spots (mirrors cp6's C6.idea.bank=false reset)
     _roomIdea: function () { return { revealed: Object.assign({}, revealedRooms), remaining: roomIdeaRemaining.slice(), done: Object.assign({}, roomIdeaDone), game: !!roomIdeaGame, pool1: roomIdeaPool(1), pool3: roomIdeaPool(3), pool7: roomIdeaPool(7), pool12: roomIdeaPool(12), pool14: roomIdeaPool(14), pool16: roomIdeaPool(16), pool18: roomIdeaPool(18) }; },
-    _startRoomIdeaGame: startRoomIdeaGame, _v157:{checkFullMetersReward:checkFullMetersReward,fullPaid:function(){return fullMetersPaid;},coins:function(){return BR.coins;}}, _v169:{stepRoomTimers:stepRoomTimers,stepWeedJobs:stepWeedJobs,culinaryTrained:culinaryTrained,roomTimers:function(){return roomTimers;},startRoomTimer:startRoomTimer,weedPlots:function(){return WEED_PLOTS;}}, _v160:{fadePlotsTouchedBy:fadePlotsTouchedBy,clinicFullyStaffed:clinicFullyStaffed,stepClinicPay:stepClinicPay,clinicPayT:function(uid){var p=placedByUid(uid);return p?p.clinicPayT||0:null;}}, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
+    _startRoomIdeaGame: startRoomIdeaGame, _v157:{checkFullMetersReward:checkFullMetersReward,fullPaid:function(){return fullMetersPaid;},coins:function(){return BR.coins;}}, _v171:{autoWalkTasks:function(){return autoWalkTasks;},stepAutoWalkTasks:stepAutoWalkTasks,stationSpot:stationSpot,clinicBeds:clinicBeds}, _v169:{stepRoomTimers:stepRoomTimers,stepWeedJobs:stepWeedJobs,culinaryTrained:culinaryTrained,roomTimers:function(){return roomTimers;},startRoomTimer:startRoomTimer,weedPlots:function(){return WEED_PLOTS;}}, _v160:{fadePlotsTouchedBy:fadePlotsTouchedBy,clinicFullyStaffed:clinicFullyStaffed,stepClinicPay:stepClinicPay,clinicPayT:function(uid){var p=placedByUid(uid);return p?p.clinicPayT||0:null;}}, _v140:{openRoomJobs:openRoomJobs,kitchenDur:kitchenDur,kitchenBountyMult:kitchenBountyMult,stepStarvation:stepStarvation,roomJobCount:roomJobCount,teacherFactor:teacherFactor,roomContaining:roomContaining,antObstacles:antObstacles,setMeters:function(f,w){MV.food=f;MV.water=w;},meters:function(){return {food:MV.food,water:MV.water};}}, _roomIdeaGame: function () { return roomIdeaGame; },
     _roomIdeaReset: function () { revealedRooms = {}; roomIdeaRemaining = ['kitchen', 'playground', 'school']; roomIdeaDone = {}; roomIdeaGame = null; roomIdeaSched = false; renderMenu(); },
     _revealRoom: function (id) { revealedRooms[id] = true; renderMenu(); },
     _weedBubbles: weedBubbles, _tapWeedBubble: tapWeedBubble, _assignWeeder: assignWeeder, _startWeeding: startWeeding,
