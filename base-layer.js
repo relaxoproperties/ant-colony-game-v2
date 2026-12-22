@@ -3629,7 +3629,7 @@
     var t0 = (a.mine && a.mine.digT0 != null) ? a.mine.digT0 : QT;
     var f = Math.floor((QT - t0) * 8) % 6;
     if (f < 0) f += 6;
-    var FW = strip.naturalWidth / 6, FH = strip.naturalHeight; // v160: hi-res strip (512x488/frame, same pose/geometry at 8x) — scale back so body size/feet are identical
+    var FW = strip.naturalWidth / 6, FH = strip.naturalHeight; // v165: Chris-approved original-colour digging ant, 6-frame arms cycle (512x488/frame) — scale back so body size/feet are identical
     var PW_S = MINER_PW_S * 64 / FW; // v53: body width = queen walking body width (17.86 world)
     var W = FW * PW_S, H = FH * PW_S;
     // Face the hexagon he is digging. v47 fix 2 (Chris, Nov 18): he was
