@@ -309,8 +309,13 @@ function drawBank(now){if(!imOk(BANK_IM))return;const S=BANK.S;let a=1;
  ctx.save();ctx.globalAlpha*=a;ctx.drawImage(BANK_IM,BANK.x-.52*S,BANK.y-.52*S,S,S);ctx.restore()}
 // v77 (Chris Dec 1): flat $5 every 120 s — no ants needed. The assign
 // feature stays, but it no longer gates the timer or the payout.
-function stepBank(dt){if(!BANK.built||BANK.ready)return;BANK.t+=dt;const spec=bankSpec();if(BANK.t>=spec.interval){BANK.t=0;BANK.ready=spec.payout}}
-function collectBank(){if(!BANK.ready)return 0;const v=BANK.ready;BANK.ready=0;BANK.t=0;
+function stepBank(dt){if(!BANK.built)return;
+ // v169 (Chris, Dec 22): accountants collect by themselves — the $ bubble
+ // still shows first (1.5s), then they trigger it. No accountant inside:
+ // bubble waits for the player's tap, as before.
+ if(BANK.ready){if(accountantCount()>0){if(BANK.autoT==null)BANK.autoT=1.5;BANK.autoT-=dt;if(BANK.autoT<=0){BANK.autoT=null;collectBank()}}else BANK.autoT=null;return}
+ BANK.t+=dt;const spec=bankSpec();if(BANK.t>=spec.interval){BANK.t=0;BANK.ready=spec.payout;BANK.autoT=null}}
+function collectBank(){if(!BANK.ready)return 0;const v=BANK.ready;BANK.ready=0;BANK.t=0;BANK.autoT=null;
  try{C6.money+=v;flashSeed();syncBrainPill();
   const p=bankPt('bub');floatCoin(p.x,p.y); // v97: GREEN $ above the bank — it earned $5 (replaces the gold "+$5", the seed HUD still flashes the new total)
   if(window.BASE_MENU_REFRESH)window.BASE_MENU_REFRESH()}catch(e){} // v97: the balance changed, refresh the BUILD buttons
@@ -446,7 +451,7 @@ function renderBankPanel(){if(!C6.panel||!BANK.built)return;const g=(typeof game
  while(el.children.length)el.removeChild(el.children[0]);
  const mk=function(tag,txt,cls){const d=document.createElement(tag);if(cls)d.className=cls;if(txt!=null)d.textContent=txt;el.appendChild(d);return d};
  mk('div','Seed Money Bank','bl-bname');
- mk('div','Pays seed money on a timer: $5 every 2 minutes. Up to 4 accountants can work inside — each one adds +$5 and takes 15 seconds off the wait (best: $25 every minute). Tap the money bubble above the bank to collect.','bl-bdesc'); // v148 explanation (Chris)
+ mk('div','Pays seed money on a timer: $5 every 2 minutes. Up to 4 accountants can work inside — each one adds +$5 and takes 15 seconds off the wait (best: $25 every minute). With an accountant inside, the money bubble shows and the accountants collect it themselves; with none, tap the bubble to collect.','bl-bdesc'); // v148 explanation (Chris)
  const L=bankIn();
  const spec=bankSpec();const sub=BANK.ready?'$'+BANK.ready+' ready to collect':'Next $'+spec.payout+' in '+mmss(spec.interval-BANK.t)+' ('+spec.accountants+'/'+CAP_BANK+' accountants)';
  mk('div',sub,'bl-bq');
@@ -644,7 +649,7 @@ if(!phase||(phase==='back'&&behind)||(phase==='front'&&!behind)){try{sprite(art.
 // a priced build charges brain coins first, then bank money. Additive only
 // (same pattern as v84's queenHome exposure); collectBank/totalMoney unchanged.
 window.cp6={init:guard('init',init),get ready(){return C6.ready},idea:C6.idea,QB,bank:BANK,
- debug:{C6,QB,BANK,QH,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,acceptAccountant,bankSpec,accountantCount,waitingAccountants,sendAntHome,totalMoney,spendBank(n){var s=Math.min(C6.money,Math.max(0,n|0));C6.money-=s;return s},flashSeed,injectBankCard,showBankCard,
+ debug:{C6,QB,BANK,QH,stepBank,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,acceptAccountant,bankSpec,accountantCount,waitingAccountants,sendAntHome,totalMoney,spendBank(n){var s=Math.min(C6.money,Math.max(0,n|0));C6.money-=s;return s},flashSeed,injectBankCard,showBankCard,
   stockBank(n){C6.inside.length=0;for(let i=0;i<Math.max(1,n||1);i++)C6.inside.push({id:'bankant'+i,bank:{state:'in',stub:true}});return C6.inside.length},
   setBrains(n){plog('setBrains is a no-op in cp6 (BR is read-only from here)');return brains()},
   goUpstairs(){try{if(typeof begin==='function'&&state!=='entered')begin('entered');const h=BANK.hex||[2,-2],c=hexCenter(h[0],h[1]);if(window.openingDemo&&openingDemo.setView)openingDemo.setView({spp:Math.min((typeof MAX_SPP==='number'?MAX_SPP:4),2.4),lookX:c.cx,lookY:c.cy})}catch(e){}},
