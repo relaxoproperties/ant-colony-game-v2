@@ -160,9 +160,9 @@
     { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen\'s own room and bed. She rests here for a brain idea every 2 minutes, and each brain pays +$1 extra. Building this replaces her leaf bed.' },
     { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room. Eggs are tended and hatch here just like a normal basket.' },
     { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Runners pile seed pieces in the middle, just like a storage room. Holds 100 pieces — one whole big seed — and pays +$1 when it fills up.' },
-    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water in one trip: +35 food and +40 water. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). With a culinary ant assigned, the bubble shows and the kitchen collects by itself; with none, tap the bubble and the queen comes. A fridge and water cooler moved inside doubles the food and water. Whenever both meters reach 100, from any source, the queen gets a +$1 reward — once per fill.' },
+    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water in one trip: +35 food and +40 water. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). With a culinary ant assigned, the bubble shows and the kitchen collects by itself; with none, tap the bubble and the queen comes. A fridge and water cooler moved inside doubles the food and water, and with a culinary ant assigned their bubbles collect by themselves too. Whenever both meters reach 100, from any source, the queen gets a +$1 reward — once per fill.' },
     { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room. Kids study here and grow into adults. One teacher can work here and cuts study time in half.' },
-    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to tend egg baskets. Fully staffed (doctor + clinic nurse trained) it pays +$1 every 5 minutes. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
+    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to tend egg baskets and clear spoiled eggs by herself; the heart and spoil bubbles still show, then she triggers them. Fully staffed (doctor + clinic nurse trained) it pays +$1 every 5 minutes. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
     { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swing set, teeter totter and Spinner in one room. Baby ants play here before school.' },
     { id: 'gym', name: 'Gym', src: 'assets/items/gym-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four training stations in one room. Adult ants train here to become Soldiers, who patrol upstairs around the mound.' }
   ];
@@ -1264,6 +1264,20 @@
   }
   var AUTO_BUBBLE_S = 1.5; // v169 (Chris, Dec 22): assigned ants run their room — the bubble still SHOWS, then the ant triggers it, like the player tapped it
   function culinaryTrained(uid){ var n=0; for(var i=0;i<ANTS.length;i++) if(ANTS[i].job==='culinary'&&ANTS[i].roomJob&&ANTS[i].roomJob.roomUid===uid&&ANTS[i].roomJob.trained) n++; return n; }
+  // v170 (Chris, Dec 22): a fridge/cooler INSIDE the Kitchen is run by the
+  // kitchen's culinary ants too — its bubble shows, then it collects itself.
+  // Outside the Kitchen, or no culinary ant assigned there, it still waits
+  // for the player's tap, as before.
+  function autoRoomTimer(rt, uid) {
+    if (rt.id === 'kitchen') return culinaryTrained(uid) > 0;
+    if (rt.id === 'fridge' || rt.id === 'watercooler') {
+      var p = placedByUid(uid);
+      if (!p || p.building) return false;
+      var room = roomContaining(p.cx, p.floorY);
+      return !!(room && room.id === 'kitchen' && culinaryTrained(room.uid) > 0);
+    }
+    return false;
+  }
   function stepRoomTimers() {
     for (var uid in roomTimers) {
       var rt = roomTimers[uid];
@@ -1272,15 +1286,22 @@
       // bubble shows first (AUTO_BUBBLE_S), then food/water fly from the
       // room centre exactly as a tap collect, no queen trip. No culinary
       // ant: bubble waits for the player's tap, as before.
-      if (rt.ready && rt.id === 'kitchen' && culinaryTrained(+uid) > 0) {
+      // v170: same for a fridge/cooler inside that kitchen (icons fly
+      // from the fridge/cooler itself, as on the queen's eat/drink).
+      if (rt.ready && autoRoomTimer(rt, +uid)) {
         if (rt.autoAt == null) rt.autoAt = QT + AUTO_BUBBLE_S;
         else if (QT >= rt.autoAt) {
           var kp = placedByUid(+uid);
           if (kp && !kp.building) {
-            var _km = kitchenBountyMult(+uid);
-            startRoomTimer('kitchen', +uid); // restart countdown, bubble gone
-            flyIcons('food', kp.cx, kp.floorY - itemH(itemById('kitchen')) / 2, _km);
-            flyIcons('water', kp.cx, kp.floorY - itemH(itemById('kitchen')) / 2, _km);
+            if (rt.id === 'kitchen') {
+              var _km = kitchenBountyMult(+uid);
+              startRoomTimer('kitchen', +uid); // restart countdown, bubble gone
+              flyIcons('food', kp.cx, kp.floorY - itemH(itemById('kitchen')) / 2, _km);
+              flyIcons('water', kp.cx, kp.floorY - itemH(itemById('kitchen')) / 2, _km);
+            } else {
+              startRoomTimer(rt.id, +uid); // restart countdown, bubble gone
+              flyIcons(rt.id === 'fridge' ? 'food' : 'water', kp.cx, kp.floorY - itemH(itemById(rt.id)) / 2);
+            }
           } else rt.autoAt = QT + 2;
         }
       } else if (rt.ready) rt.autoAt = null;
@@ -1558,7 +1579,7 @@
     var e = p.egg;
     if (!e) return;
     e.tendsDone++;
-    e.tendAppearedAt = null; e.spoilAt = null; e.tapped = false;
+    e.tendAppearedAt = null; e.spoilAt = null; e.tapped = false; e.nurseClaimed = false; // v170
     if (e.tendsDone < EGG_CYCLE.TEND_COUNT) e.tendDueAt = e.laidAt + EGG_CYCLE.TEND_AT_S[e.tendsDone];
     else { e.tendDueAt = null; e.hatchAt = Math.max(e.laidAt + EGG_CYCLE.HATCH_AT_S, QT); }
   }
@@ -1582,6 +1603,7 @@
       if (e.tendAppearedAt == null && QT >= e.tendDueAt) { e.tendAppearedAt = QT; e.spoilAt = QT + EGG_CYCLE.SPOIL_WINDOW_S; }
       else if (e.tendAppearedAt != null && !e.tapped && QT >= e.spoilAt) {
         e.state = 'spoiled'; e.tendAppearedAt = null; e.spoilAt = null; e.hatchAt = null;
+        e.spoilAppearedAt = QT; e.nurseClaimed = false; // v170: spoil bubble shows fresh; the nurse triggers it after AUTO_BUBBLE_S
       }
     } else if (QT >= e.hatchAt && !QN.busy) {
       // v34: the eggs crack and the kids climb out (v1 hatch timeline).
@@ -1822,10 +1844,15 @@
       return;
     }
     var e = p.egg;
-    if (e.state === 'two' && e.tendAppearedAt != null && !e.tapped) {
-      if(!ANTS.some(function(a){return a.job==='nurse'&&a.roomJob&&a.roomJob.duty==='nursery'&&a.roomJob.trained;})) out.push({ kind: 'tend', uid: p.uid, x: bx, y: by, r: r }); // v160: basket nurse auto-tends EVERY egg basket, nursery or not (Chris)
+    // v170 (Chris, Dec 22): the tend/spoil bubbles SHOW even with a basket
+    // nurse assigned, same as for the player — she triggers the bubble
+    // herself after AUTO_BUBBLE_S (nurseClaimed hides it from then on, like
+    // a player tap). Before v170 the nurse hid the tend bubble entirely
+    // and the spoil bubble still waited for the player's tap.
+    if (e.state === 'two' && e.tendAppearedAt != null && !e.tapped && !e.nurseClaimed) {
+      out.push({ kind: 'tend', uid: p.uid, x: bx, y: by, r: r });
     }
-    if (e.state === 'spoiled' && !e.spoilTapped) {
+    if (e.state === 'spoiled' && !e.spoilTapped && !e.nurseClaimed) {
       out.push({ kind: 'spoil', uid: p.uid, x: bx, y: by, r: r }); // v144
     }
   }
@@ -5480,9 +5507,19 @@
     if(rj.role==='culinary'){
       if(QT>=rj.until){rj.idx=(rj.idx+1)%2;var tx=c.x+(rj.idx?-42:38),ty=c.y-24;roomJobWalk(a,tx,ty,'station',6);}return;}
     if(rj.role==='nurse'&&rj.duty==='nursery'){ // v160 (Chris): she tends EVERY egg basket — standalone baskets and Nursery baskets alike; she does not stay in the clinic
-      var target=null,td=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'&&p.egg&&p.egg.tendAppearedAt!=null&&!p.egg.tapped){var d=p.egg.tendAppearedAt;if(d<td){td=d;target=p;}}}); // earliest tend-due first (spoil window)
+      // v170 (Chris, Dec 22): the bubble SHOWS first, same as for the
+      // player — she only triggers it once it has shown AUTO_BUBBLE_S,
+      // then walks over and does the job herself (tend, or removing
+      // spoiled eggs — before v170 spoil still waited for a player tap).
+      // Tend-due first (it has the spoil deadline), then spoiled baskets.
+      var target=null,tkind=null,td=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'&&p.egg&&p.egg.tendAppearedAt!=null&&!p.egg.tapped&&QT>=p.egg.tendAppearedAt+AUTO_BUBBLE_S){var d=p.egg.tendAppearedAt;if(d<td){td=d;target=p;tkind='tend';}}}); // earliest tend-due first (spoil window)
+      if(!target){td=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'&&p.egg&&p.egg.state==='spoiled'&&!p.egg.spoilTapped&&QT>=(p.egg.spoilAppearedAt||0)+AUTO_BUBBLE_S){var d=p.egg.spoilAppearedAt||0;if(d<td){td=d;target=p;tkind='spoil';}}});} // earliest spoiled first
       if(target&&rj.phase!=='tendWalk'&&rj.phase!=='tend'){var side=a.x<=target.cx?-1:1;rj.phase='tendWalk';rj.face=-side;a.state='walk';
-        walkAnt(a,{x:target.cx+side*14,y:target.floorY+8},function(){if(target.egg&&target.egg.tendAppearedAt!=null)markTend(target);if(a.roomJob){a.roomJob.phase='tend';a.roomJob.until=QT+2;a.roomJob.animT0=QT;a.roomJob.face=-side;a.state='roomwork';}});return;} // stands beside the basket, facing it
+        if(target.egg)target.egg.nurseClaimed=true; // bubble goes, like a player tap
+        walkAnt(a,{x:target.cx+side*14,y:target.floorY+8},function(){
+          if(tkind==='tend'&&target.egg&&target.egg.tendAppearedAt!=null){markTend(target);floatTxt('\u2665',target.cx,target.floorY-10);} // same heart display as the queen's tend
+          else if(tkind==='spoil'&&target.egg&&target.egg.state==='spoiled')target.egg=null; // spoiled eggs removed, basket empty again
+          if(a.roomJob){a.roomJob.phase='tend';a.roomJob.until=QT+2;a.roomJob.animT0=QT;a.roomJob.face=-side;a.state='roomwork';}});return;} // stands beside the basket, facing it
       if(rj.phase==='tendWalk')return;
       if(QT>=rj.until){var home=null,hd=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'){var d=Math.hypot(p.cx-a.x,p.floorY-a.y);if(d<hd){hd=d;home=p;}}});
         if(home){var hs=a.x<=home.cx?-1:1;roomJobWalk(a,home.cx+hs*16,home.floorY+10,'station',4,-hs);} // wait by the nearest basket, facing it
