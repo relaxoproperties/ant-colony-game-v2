@@ -1,5 +1,13 @@
 'use strict';
-/* v177 (Chris, Dec 22): bird chirp baked in plays ONCE then silent;
+/* v182 (Chris, Dec 22, experiment): theme song starts at the tap-to-start
+   tap at 50% of its normal volume during the bird film (bird/rice baked
+   sounds still play over it); when the film ends and the play button
+   appears, volume fades GRADUALLY up to normal (4s ramp, no hard jump);
+   player can then stop it with the button. iPhone ignores
+   HTMLAudioElement.volume, so the song runs through a WebAudio GainNode
+   (created inside the tap gesture); element volume is only a fallback.
+   Squirrel scene still pauses the song as before.
+   v177 (Chris, Dec 22): bird chirp baked in plays ONCE then silent;
    building sound must not play at opening. Root cause: unlock primed the
    effects at volume=0, but iPhone ignores audio volume, so they played
    audibly on the tap-to-start tap. Prime muted=true instead.
@@ -29,6 +37,12 @@
   var VOL = { eating: 1, building: 1, song: 0.7, pop: 0.9 };
   var els = {}, unlocked = false, priming = {}, pendingFx = {};
   var songOn = false, videoFlags = { bird: false, squirrel: false };
+  // v182 theme experiment state.
+  var introTheme = false;          // song auto-started at tap-to-start
+  var songLevel = 1;               // fraction of normal song volume
+  var fadeTimer = null;
+  var audioCtx = null, songGain = null;
+  var FADE_MS = 4000;
   var counts = { eating: 0, building: 0, song: 0, pop: 0 };
 
   function el(name) {
@@ -55,10 +69,50 @@
     try { a.currentTime = 0; } catch (e) {}
     tryPlay(name).catch(function () {});
   }
+  // v182: apply songLevel (fraction of normal). GainNode does the real
+  // work on iPhone; element volume kept in sync as a fallback.
+  function applySongLevel() {
+    var a = el('song');
+    try { a.volume = VOL.song * songLevel; } catch (e) {}
+    if (songGain) {
+      try { songGain.gain.value = songLevel; } catch (e) {}
+      try { a.volume = VOL.song; } catch (e) {} // gain carries the level
+    }
+  }
+  function ensureGain() {
+    if (songGain) { if (audioCtx && audioCtx.resume) audioCtx.resume().catch(function () {}); return; }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      var src = audioCtx.createMediaElementSource(el('song'));
+      songGain = audioCtx.createGain();
+      songGain.gain.value = songLevel;
+      src.connect(songGain); songGain.connect(audioCtx.destination);
+      if (audioCtx.resume) audioCtx.resume().catch(function () {});
+      applySongLevel();
+    } catch (e) { songGain = null; }
+  }
+  function stopFade() { if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; } }
+  // Gradual ramp to normal volume (Chris: not hard). Linear steps.
+  function fadeSongToFull() {
+    stopFade();
+    if (songLevel >= 1) { songLevel = 1; applySongLevel(); return; }
+    var from = songLevel, t0 = Date.now();
+    fadeTimer = setInterval(function () {
+      var u = Math.min(1, (Date.now() - t0) / FADE_MS);
+      songLevel = from + (1 - from) * u;
+      applySongLevel();
+      if (u >= 1) stopFade();
+    }, 50);
+  }
   function videoActive() { return videoFlags.bird || videoFlags.squirrel; }
   function syncSong() {
     var a = el('song');
-    if (songOn && !videoActive()) {
+    // v182: intro theme plays through the bird film at half volume;
+    // squirrel scene still pauses it.
+    var blocked = videoFlags.squirrel || (videoFlags.bird && !introTheme);
+    if (songOn && !blocked) {
       if (a.paused) tryPlay('song').catch(function () {});
     } else if (!a.paused) a.pause();
     if (btn) {
@@ -111,7 +165,10 @@
     btn.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
       unlocked = true;
+      ensureGain();
       songOn = !songOn;
+      if (!songOn) stopFade(); // v182: stopping mid-fade cancels the ramp
+      else if (!videoFlags.bird) { songLevel = 1; applySongLevel(); }
       syncSong();
     });
     // A press on the button must not pan/zoom the game underneath.
@@ -137,23 +194,44 @@
   }, 400);
 
   window.ANT_SOUND = {
+    // v182: called inside the tap-to-start gesture. Theme starts at 50%
+    // of normal volume under the bird film.
+    startTheme: function () {
+      if (introTheme) return;
+      introTheme = true;
+      songOn = true;
+      songLevel = 0.5;
+      ensureGain();
+      applySongLevel();
+      syncSong();
+    },
     setVideo: function (name, on) {
       if (name in videoFlags) {
         videoFlags[name] = !!on;
-        if (name === 'bird' && !on) showButton(); // v174: film ended
+        if (name === 'bird' && !on) {
+          showButton(); // v174: film ended
+          if (introTheme && songOn) fadeSongToFull(); // v182 gradual
+        }
         syncSong();
       }
     },
     eating: function () { playFx('eating'); },
     building: function () { if (!videoFlags.bird) playFx('building'); }, // v177: dust cloud only, never at opening
     pop: function () { playFx('pop'); },
-    toggleSong: function () { songOn = !songOn; syncSong(); return songOn; },
+    toggleSong: function () {
+      songOn = !songOn;
+      if (!songOn) stopFade();
+      else if (!videoFlags.bird) { songLevel = 1; applySongLevel(); }
+      syncSong(); return songOn;
+    },
     get songOn() { return songOn; },
     get state() {
       return {
         songOn: songOn,
         video: { bird: videoFlags.bird, squirrel: videoFlags.squirrel },
         counts: counts, unlocked: unlocked, buttonVisible: btnShown,
+        introTheme: introTheme, songLevel: songLevel, fading: !!fadeTimer,
+        gain: songGain ? songGain.gain.value : null,
         paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
       };
     }
