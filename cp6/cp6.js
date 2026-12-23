@@ -635,7 +635,7 @@ if(!phase||(phase==='back'&&behind)||(phase==='front'&&!behind)){try{sprite(art.
    const w=d.w||cw(e);if(!w)return;
    if(C6.picking){onPickHex(w);return}
    if(st==='entered'&&!QB.step&&!document.getElementById('cineBlock')){if(BANK.built&&!BANK.ready&&bankAtWorld(w)){openBankPanel();return}if(hitAcorn(w)){openBuildMenuFromAcorn();return}}
-   if(st==='entered'&&BANK.ready&&hitBankBub(w)){collectBank()}}catch(err){}},true)}
+   if(st==='entered'&&BANK.ready&&hitBankBub(w)){try{if(window.ANT_SOUND)ANT_SOUND.pop()}catch(e){}collectBank()} /* v173 bubble pop */}catch(err){}},true)}
  // v114 (Chris, Dec 12): the Ideas panel is the base layer's alone now.
  // It lists ONLY ideas already won (storage room and/or this bank) and is
  // empty before any win — never a future idea. The old cp6 override that
