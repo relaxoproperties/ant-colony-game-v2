@@ -1,5 +1,6 @@
 'use strict';
-/* v174 (Chris, Dec 22): song button hidden until opening bird video ends.
+/* v175 (Chris, Dec 22): bird chirp baked into bird film audio, no tap for it.
+   v174 (Chris, Dec 22): song button hidden until opening bird video ends.
    v173 (Chris, Dec 22): his emailed sound clips, only the ones he assigned.
    2 bird chirping = opening bird-at-feeder video (loops while it plays)
    7 eating        = leaves from the fridge collect
@@ -16,24 +17,22 @@
    blocks startup: every play() failure is swallowed. */
 (function () {
   var SRC = {
-    bird: 'assets/sounds/bird-chirp-v173.mp3?v=173',
     eating: 'assets/sounds/eating-v173.mp3?v=173',
     building: 'assets/sounds/building-v173.mp3?v=173',
     song: 'assets/sounds/song-v173.mp3?v=173',
     pop: 'assets/sounds/bubble-pop-v173.mp3?v=173'
   };
-  var VOL = { bird: 0.9, eating: 1, building: 1, song: 0.7, pop: 0.9 };
+  var VOL = { eating: 1, building: 1, song: 0.7, pop: 0.9 };
   var els = {}, unlocked = false;
-  var birdWanted = false, birdBlocked = false;
   var songOn = false, videoFlags = { bird: false, squirrel: false };
-  var counts = { bird: 0, eating: 0, building: 0, song: 0, pop: 0 };
+  var counts = { eating: 0, building: 0, song: 0, pop: 0 };
 
   function el(name) {
     if (!els[name]) {
       var a = new Audio(SRC[name]);
-      a.preload = name === 'bird' ? 'auto' : 'none';
+      a.preload = 'none';
       a.volume = VOL[name];
-      if (name === 'bird' || name === 'song') a.loop = true;
+      if (name === 'song') a.loop = true;
       els[name] = a;
     }
     return els[name];
@@ -62,13 +61,6 @@
       btn.setAttribute('aria-pressed', songOn ? 'true' : 'false');
     }
   }
-  function syncBird() {
-    var a = el('bird');
-    if (birdWanted) {
-      if (a.paused) tryPlay('bird').then(function () { birdBlocked = false; },
-        function () { birdBlocked = true; }); // iOS: waits for first tap
-    } else if (!a.paused) a.pause();
-  }
   // First user gesture unlocks the effect elements (muted prime) and, if the
   // bird film is still playing, starts the chirp iOS may have refused.
   function unlock() {
@@ -80,7 +72,6 @@
       var done = function () { a.pause(); try { a.currentTime = 0; } catch (e) {} a.volume = v; };
       if (p && p.then) p.then(done, done); else done();
     });
-    if (birdWanted) syncBird();
     if (songOn) syncSong();
   }
   ['pointerdown', 'touchend', 'keydown'].forEach(function (t) {
@@ -134,7 +125,6 @@
   }, 400);
 
   window.ANT_SOUND = {
-    bird: function (on) { birdWanted = !!on; syncBird(); },
     setVideo: function (name, on) {
       if (name in videoFlags) {
         videoFlags[name] = !!on;
@@ -149,7 +139,7 @@
     get songOn() { return songOn; },
     get state() {
       return {
-        birdWanted: birdWanted, birdBlocked: birdBlocked, songOn: songOn,
+        songOn: songOn,
         video: { bird: videoFlags.bird, squirrel: videoFlags.squirrel },
         counts: counts, unlocked: unlocked, buttonVisible: btnShown,
         paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
