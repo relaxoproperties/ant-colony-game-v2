@@ -1,5 +1,6 @@
 'use strict';
-/* v173 (Chris, Dec 22): his emailed sound clips, only the ones he assigned.
+/* v174 (Chris, Dec 22): song button hidden until opening bird video ends.
+   v173 (Chris, Dec 22): his emailed sound clips, only the ones he assigned.
    2 bird chirping = opening bird-at-feeder video (loops while it plays)
    7 eating        = leaves from the fridge collect
    10 building     = queen building dust cloud
@@ -87,7 +88,8 @@
   });
 
   // Play/arrow button, upper left inside the game (Chris, Dec 22).
-  var btn = null;
+  var btn = null, btnShown = false;
+  function showButton() { btnShown = true; if (btn) btn.style.display = ''; }
   function makeButton() {
     var game = document.querySelector('#game');
     if (!game || btn) return;
@@ -113,6 +115,8 @@
     ['pointerdown', 'pointerup', 'touchstart', 'touchend'].forEach(function (t) {
       btn.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true });
     });
+    if (!btnShown && typeof location !== 'undefined' && /[?&](checkpoint|start)=/.test(location.search)) btnShown = true;
+    if (!btnShown) btn.style.display = 'none'; // v174: not over the bird film
     game.appendChild(btn);
   }
   if (document.readyState === 'loading')
@@ -132,7 +136,11 @@
   window.ANT_SOUND = {
     bird: function (on) { birdWanted = !!on; syncBird(); },
     setVideo: function (name, on) {
-      if (name in videoFlags) { videoFlags[name] = !!on; syncSong(); }
+      if (name in videoFlags) {
+        videoFlags[name] = !!on;
+        if (name === 'bird' && !on) showButton(); // v174: film ended
+        syncSong();
+      }
     },
     eating: function () { playFx('eating'); },
     building: function () { playFx('building'); },
@@ -143,7 +151,7 @@
       return {
         birdWanted: birdWanted, birdBlocked: birdBlocked, songOn: songOn,
         video: { bird: videoFlags.bird, squirrel: videoFlags.squirrel },
-        counts: counts, unlocked: unlocked,
+        counts: counts, unlocked: unlocked, buttonVisible: btnShown,
         paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
       };
     }
