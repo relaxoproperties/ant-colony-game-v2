@@ -1,10 +1,12 @@
 'use strict';
-/* v185 (Chris, Dec 22): music is an OPTION, underground only. Button
-   appears underground, player toggles; upstairs = no button, no music.
-   Choice remembered: left on underground, silent upstairs, resumes back
-   underground; left off stays off. Seamless loop file song-loop-v185.m4a
-   (clip14 trimmed at its 18.168s repeat point, 0.25s head crossfade).
-   No music in bird film (chirp + rice only).
+/* v186 (Chris, Dec 22): outdoor field sound (wind + rare bug, v3 example,
+   1s crossfade loop, baked 0.8 gain) loops anytime OUTSIDE, starting at
+   tap-to-start under the film chirp/rice. Same triangle button top-left:
+   outside it toggles field sound, underground it toggles music. Button
+   NOT seen outside until player has been underground at least once
+   (never during beginning video), so field cannot be muted before then.
+   Upstairs music stops; underground field stops. Music choice remembered
+   (v185 seamless loop); field choice remembered too.
    Remaining sounds, his assignments only:
    2 bird chirping = opening bird-at-feeder video, baked in, once at
                      1.667s, then rice pour twice, then silent
@@ -26,6 +28,7 @@
   var videoFlags = { bird: false };
   var counts = { eating: 0, building: 0, pop: 0 };
   var musicOn = false, underground = false, musicEl = null, musicBtn = null;
+  var fieldOn = true, fieldEl = null, beenUnderground = false, started = false;
   function music() {
     if (!musicEl) {
       musicEl = new Audio('assets/sounds/song-loop-v185.m4a?v=185');
@@ -33,15 +36,27 @@
     }
     return musicEl;
   }
+  function field() {
+    if (!fieldEl) {
+      fieldEl = new Audio('assets/sounds/field-wind-bug-v186.mp3?v=186');
+      fieldEl.loop = true; fieldEl.preload = 'none'; // load at tap, never slow opening
+    }
+    return fieldEl;
+  }
   function syncMusic() {
     if (musicBtn) {
-      musicBtn.style.display = underground ? 'block' : 'none';
-      musicBtn.textContent = musicOn ? '\u275a\u275a' : '\u25b6';
-      musicBtn.setAttribute('aria-label', musicOn ? 'Stop music' : 'Play music');
+      var show = underground || beenUnderground;
+      musicBtn.style.display = show ? 'block' : 'none';
+      var on = underground ? musicOn : fieldOn;
+      musicBtn.textContent = on ? '\u275a\u275a' : '\u25b6';
+      musicBtn.setAttribute('aria-label', underground ? (musicOn ? 'Stop music' : 'Play music') : (fieldOn ? 'Mute outdoor sound' : 'Play outdoor sound'));
     }
     var a = music();
     if (musicOn && underground) { var p; try { p = a.play(); } catch (e) {} if (p && p.catch) p.catch(function () {}); }
     else a.pause(); // upstairs: silent, choice remembered
+    var f = field();
+    if (fieldOn && !underground && started) { var q; try { q = f.play(); } catch (e) {} if (q && q.catch) q.catch(function () {}); }
+    else f.pause(); // underground: field stops, choice remembered
   }
   function makeButton() {
     if (musicBtn) return;
@@ -50,8 +65,10 @@
     musicBtn.style.cssText = 'position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));z-index:6;width:52px;height:52px;border:0;border-radius:12px;background:rgba(20,12,8,.62);color:#f3e6c8;font-size:24px;line-height:1;cursor:pointer;display:none;touch-action:manipulation;-webkit-user-select:none;user-select:none';
     musicBtn.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
-      if (!underground) return;
-      musicOn = !musicOn; syncMusic();
+      if (underground) musicOn = !musicOn;
+      else if (beenUnderground) fieldOn = !fieldOn;
+      else return;
+      syncMusic();
     });
     (document.querySelector('#game') || document.body).appendChild(musicBtn);
     syncMusic();
@@ -82,6 +99,7 @@
     tryPlay(name).catch(function () {});
   }
   function unlock() {
+    started = true; syncMusic(); // field sound from tap-to-start, under film
     if (unlocked) return; unlocked = true;
     ['eating', 'building', 'pop'].forEach(function (name) {
       var a = el(name);
@@ -101,7 +119,8 @@
   });
 
   window.ANT_SOUND = {
-    setUnderground: function (on) { underground = !!on; makeButton(); syncMusic(); },
+    setUnderground: function (on) { underground = !!on; if (underground) beenUnderground = true; makeButton(); syncMusic(); },
+    tapStart: function () { started = true; makeButton(); syncMusic(); },
     setVideo: function (name, on) {
       if (name in videoFlags) videoFlags[name] = !!on;
     },
@@ -113,6 +132,8 @@
         video: { bird: videoFlags.bird },
         counts: counts, unlocked: unlocked, musicOn: musicOn, underground: underground,
         musicPaused: musicEl ? musicEl.paused : true,
+        fieldOn: fieldOn, beenUnderground: beenUnderground, started: started,
+        fieldPaused: fieldEl ? fieldEl.paused : true,
         buttonShown: musicBtn ? musicBtn.style.display !== 'none' : false,
         paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
       };
