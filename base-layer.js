@@ -1262,7 +1262,8 @@
     if (!rt) return null; rt.uid = uid;
     return Math.max(0, rt.start + roomTimerDur(rt) - QT);
   }
-  var AUTO_BUBBLE_S = 1.5; // v169 (Chris, Dec 22): assigned ants run their room — the bubble still SHOWS, then the ant triggers it, like the player tapped it
+  var AUTO_BUBBLE_S = 1.5;
+  function snd(name){ try{ if(window.ANT_SOUND&&ANT_SOUND[name])ANT_SOUND[name](); }catch(e){} } // v173 Chris sound clips // v169 (Chris, Dec 22): assigned ants run their room — the bubble still SHOWS, then the ant triggers it, like the player tapped it
   function culinaryTrained(uid){ var n=0; for(var i=0;i<ANTS.length;i++) if(ANTS[i].job==='culinary'&&ANTS[i].roomJob&&ANTS[i].roomJob.roomUid===uid&&ANTS[i].roomJob.trained&&!ANTS[i].patient) n++; return n; } // v171: a patient in a clinic bed cannot walk up and trigger it
   // v170 (Chris, Dec 22): a fridge/cooler INSIDE the Kitchen is run by the
   // kitchen's culinary ants too — its bubble shows, then it collects itself.
@@ -1328,6 +1329,7 @@
       flyIcons('water',kp.cx,kp.floorY-itemH(itemById('kitchen'))/2,_km);
     }else{
       startRoomTimer(task.id,task.uid);
+      if(task.id==='fridge')snd('eating'); // v173: leaves from the fridge collect
       flyIcons(task.id==='fridge'?'food':'water',kp.cx,kp.floorY-itemH(itemById(task.id))/2);
     }
     ants.forEach(releaseAutoAnt);
@@ -5739,6 +5741,7 @@
     for (var i = 0; i < cfg.n; i++) {
       (function (k) {
         setTimeout(function () {
+          if (kind === 'water') snd('pop'); // v173: pop for each water piece; no food pops
           // v1: the source and the meter target are read at flight time.
           var s = worldToScreen(srcX, srcY);
           var tx = s.x, ty = s.y;
@@ -5806,7 +5809,7 @@
       // v1 queenScript kitchen: walks to the fridge and eats, then returns home.
       QN.busy = true;
       queenTo(spot.x, spot.y, function () {
-        flyIcons('food', cx, floorY - itemH(itemById('fridge')) / 2); // v1: leaves fly from the fridge to her while she eats
+        snd('eating'); flyIcons('food', cx, floorY - itemH(itemById('fridge')) / 2); // v173 eating + v1: leaves fly from the fridge to her while she eats
         queenWait(EAT_WAIT_S, function () { queenHome(function () { QN.busy = false; runningScriptId = null; runPending(); }); });
       });
     } else if (id === 'watercooler') {
@@ -5966,7 +5969,7 @@
       for (var i = 0; i < placed.length; i++) if (placed[i].uid === job.uid) { p = placed[i]; break; }
       if (!p) { activeBuild = null; QN.busy = false; runPending(); return; } // erased while she walked
       p.t0 = QT;
-      QN.dig = { t0: QT }; // v1: she digs at the spot, under the dust puff
+      QN.dig = { t0: QT }; snd('building'); // v173: building sound with the dust cloud; v1: she digs at the spot
       queenWait(BUILD_SECONDS, function () {
         // The cloud cleared: the item is built. Guard the erase-during-cloud case.
         var pp = null;
@@ -7988,6 +7991,7 @@
         var w = toWorld(e);
         var tb = hitTimerBubble(w);
         if (tb) {
+          snd('pop'); // v173: popping a bubble the player presses
           if (tb.kind === 'brain') tapBrainBubble(tb);
           else if (tb.kind === 'eat' || tb.kind === 'drink' || tb.kind === 'eatdrink') tapRoomTimerBubble(tb); // v148: kitchen bubble tap was unhandled — tapping it did nothing
           else if (tb.kind === 'tend' || tb.kind === 'spoil' || tb.kind === 'lay') tapBasketBubble(tb);
