@@ -1,12 +1,16 @@
 'use strict';
-/* v182 (Chris, Dec 22, experiment): theme song starts at the tap-to-start
-   tap at 50% of its normal volume during the bird film (bird/rice baked
-   sounds still play over it); when the film ends and the play button
-   appears, volume fades GRADUALLY up to normal (4s ramp, no hard jump);
-   player can then stop it with the button. iPhone ignores
-   HTMLAudioElement.volume, so the song runs through a WebAudio GainNode
-   (created inside the tap gesture); element volume is only a fallback.
-   Squirrel scene still pauses the song as before.
+/* v183 (Chris, Dec 22): v182 was SILENT on his iPhone -- the WebAudio
+   GainNode route (createMediaElementSource) can stay suspended on iOS,
+   taking the whole song with it. No WebAudio now. Theme song at 50% is
+   BAKED into the bird film audio under the chirp/rice (bird-intro-v183).
+   When the film ends and the play button appears, a plain audio element
+   plays song-fade-v183.mp3: the song continuing at the exact loop offset
+   (film 25.166667s % song 19.753084s = 5.413583s) with the 50%->100%
+   gradual ramp baked into the file (iPhone ignores element volume, so
+   the ramp must live in the audio). The full looping song element runs
+   muted in sync underneath; at 4s it unmutes and the fade element stops.
+   Player can stop it with the button. Squirrel scene still pauses it.
+   v182 (Chris, Dec 22, experiment): theme at 50% from tap, gradual fade.
    v177 (Chris, Dec 22): bird chirp baked in plays ONCE then silent;
    building sound must not play at opening. Root cause: unlock primed the
    effects at volume=0, but iPhone ignores audio volume, so they played
@@ -32,23 +36,26 @@
     eating: 'assets/sounds/eating-v173.mp3?v=173',
     building: 'assets/sounds/building-v173.mp3?v=173',
     song: 'assets/sounds/song-v173.mp3?v=173',
+    songFade: 'assets/sounds/song-fade-v183.mp3?v=183',
     pop: 'assets/sounds/bubble-pop-v173.mp3?v=173'
   };
-  var VOL = { eating: 1, building: 1, song: 0.7, pop: 0.9 };
+  var VOL = { eating: 1, building: 1, song: 0.7, songFade: 0.7, pop: 0.9 };
   var els = {}, unlocked = false, priming = {}, pendingFx = {};
   var songOn = false, videoFlags = { bird: false, squirrel: false };
-  // v182 theme experiment state.
-  var introTheme = false;          // song auto-started at tap-to-start
-  var songLevel = 1;               // fraction of normal song volume
-  var fadeTimer = null;
-  var audioCtx = null, songGain = null;
+  // v183 theme state. Phases: 'intro' = 50% song baked in film, elements
+  // primed in the tap gesture; 'fading' = baked-ramp element audible, full
+  // song muted in sync; 'full' = full song audible.
+  var introTheme = false;
+  var phase = 'full';
+  var fadeTimer = null, fadeRemaining = 0, fadeStartedAt = 0;
   var FADE_MS = 4000;
-  var counts = { eating: 0, building: 0, song: 0, pop: 0 };
+  var SONG_OFFSET = 5.413583; // film length % song length, loop continues
+  var counts = { eating: 0, building: 0, song: 0, songFade: 0, pop: 0 };
 
   function el(name) {
     if (!els[name]) {
       var a = new Audio(SRC[name]);
-      a.preload = 'none';
+      a.preload = name === 'songFade' ? 'auto' : 'none';
       a.volume = VOL[name];
       if (name === 'song') a.loop = true;
       els[name] = a;
@@ -69,52 +76,60 @@
     try { a.currentTime = 0; } catch (e) {}
     tryPlay(name).catch(function () {});
   }
-  // v182: apply songLevel (fraction of normal). GainNode does the real
-  // work on iPhone; element volume kept in sync as a fallback.
-  function applySongLevel() {
-    var a = el('song');
-    try { a.volume = VOL.song * songLevel; } catch (e) {}
-    if (songGain) {
-      try { songGain.gain.value = songLevel; } catch (e) {}
-      try { a.volume = VOL.song; } catch (e) {} // gain carries the level
-    }
+  function stopFadeTimer() { if (fadeTimer) { clearTimeout(fadeTimer); fadeTimer = null; } }
+  function finishFade() {
+    stopFadeTimer();
+    phase = 'full';
+    var a = el('song'), f = el('songFade');
+    f.pause();
+    if (songOn && !videoFlags.squirrel) { a.muted = false; if (a.paused) tryPlay('song').catch(function () {}); }
   }
-  function ensureGain() {
-    if (songGain) { if (audioCtx && audioCtx.resume) audioCtx.resume().catch(function () {}); return; }
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      audioCtx = new AC();
-      var src = audioCtx.createMediaElementSource(el('song'));
-      songGain = audioCtx.createGain();
-      songGain.gain.value = songLevel;
-      src.connect(songGain); songGain.connect(audioCtx.destination);
-      if (audioCtx.resume) audioCtx.resume().catch(function () {});
-      applySongLevel();
-    } catch (e) { songGain = null; }
+  function armFadeTimer(ms) {
+    stopFadeTimer();
+    fadeRemaining = ms; fadeStartedAt = Date.now();
+    fadeTimer = setTimeout(finishFade, ms);
   }
-  function stopFade() { if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; } }
-  // Gradual ramp to normal volume (Chris: not hard). Linear steps.
-  function fadeSongToFull() {
-    stopFade();
-    if (songLevel >= 1) { songLevel = 1; applySongLevel(); return; }
-    var from = songLevel, t0 = Date.now();
-    fadeTimer = setInterval(function () {
-      var u = Math.min(1, (Date.now() - t0) / FADE_MS);
-      songLevel = from + (1 - from) * u;
-      applySongLevel();
-      if (u >= 1) stopFade();
-    }, 50);
+  // Film ended: audible baked-ramp element + full song muted in sync.
+  function beginFade() {
+    phase = 'fading';
+    var a = el('song'), f = el('songFade');
+    try { a.currentTime = SONG_OFFSET; } catch (e) {}
+    a.muted = true;
+    tryPlay('song').catch(function () {});
+    try { f.currentTime = 0; } catch (e) {}
+    f.muted = false; f.loop = false;
+    armFadeTimer(FADE_MS);
+    tryPlay('songFade').catch(function () { finishFade(); }); // never silent: full song instead
+  }
+  // Prime an element inside a user gesture so iOS lets it play later.
+  function prime(name) {
+    var a = el(name);
+    a.muted = true;
+    var p; try { p = a.play(); } catch (e) { return; }
+    var done = function () { a.pause(); try { a.currentTime = 0; } catch (e) {} };
+    if (p && p.then) p.then(done, done); else done();
   }
   function videoActive() { return videoFlags.bird || videoFlags.squirrel; }
   function syncSong() {
-    var a = el('song');
-    // v182: intro theme plays through the bird film at half volume;
-    // squirrel scene still pauses it.
-    var blocked = videoFlags.squirrel || (videoFlags.bird && !introTheme);
+    var a = el('song'), f = el('songFade');
+    var blocked = videoFlags.squirrel || videoFlags.bird; // intro song is baked in film
     if (songOn && !blocked) {
-      if (a.paused) tryPlay('song').catch(function () {});
-    } else if (!a.paused) a.pause();
+      if (phase === 'fading') {
+        if (f.paused) { tryPlay('songFade').catch(function () {}); armFadeTimer(fadeRemaining || FADE_MS); }
+        a.muted = true;
+        if (a.paused) tryPlay('song').catch(function () {});
+      } else if (phase === 'full') {
+        a.muted = false;
+        if (a.paused) tryPlay('song').catch(function () {});
+      }
+    } else {
+      if (phase === 'fading' && fadeTimer) { // squirrel pause: keep ramp place
+        fadeRemaining = Math.max(0, fadeRemaining - (Date.now() - fadeStartedAt));
+        stopFadeTimer();
+      }
+      if (!a.paused) a.pause();
+      if (!f.paused) f.pause();
+    }
     if (btn) {
       btn.textContent = songOn ? '❚❚' : '▶';
       btn.setAttribute('aria-label', songOn ? 'Stop song' : 'Play song');
@@ -165,10 +180,8 @@
     btn.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
       unlocked = true;
-      ensureGain();
       songOn = !songOn;
-      if (!songOn) stopFade(); // v182: stopping mid-fade cancels the ramp
-      else if (!videoFlags.bird) { songLevel = 1; applySongLevel(); }
+      if (!songOn && phase === 'fading') { stopFadeTimer(); phase = 'full'; el('songFade').pause(); }
       syncSong();
     });
     // A press on the button must not pan/zoom the game underneath.
@@ -194,15 +207,16 @@
   }, 400);
 
   window.ANT_SOUND = {
-    // v182: called inside the tap-to-start gesture. Theme starts at 50%
-    // of normal volume under the bird film.
+    // v183: called inside the tap-to-start gesture. 50% theme is baked
+    // into the film; here we only prime the after-film elements (muted)
+    // so iOS lets them play when the film ends.
     startTheme: function () {
       if (introTheme) return;
       introTheme = true;
       songOn = true;
-      songLevel = 0.5;
-      ensureGain();
-      applySongLevel();
+      phase = 'intro';
+      prime('song');
+      prime('songFade');
       syncSong();
     },
     setVideo: function (name, on) {
@@ -210,7 +224,7 @@
         videoFlags[name] = !!on;
         if (name === 'bird' && !on) {
           showButton(); // v174: film ended
-          if (introTheme && songOn) fadeSongToFull(); // v182 gradual
+          if (introTheme && songOn && phase === 'intro') beginFade(); // v183 baked ramp
         }
         syncSong();
       }
@@ -220,8 +234,7 @@
     pop: function () { playFx('pop'); },
     toggleSong: function () {
       songOn = !songOn;
-      if (!songOn) stopFade();
-      else if (!videoFlags.bird) { songLevel = 1; applySongLevel(); }
+      if (!songOn && phase === 'fading') { stopFadeTimer(); phase = 'full'; el('songFade').pause(); }
       syncSong(); return songOn;
     },
     get songOn() { return songOn; },
@@ -230,8 +243,9 @@
         songOn: songOn,
         video: { bird: videoFlags.bird, squirrel: videoFlags.squirrel },
         counts: counts, unlocked: unlocked, buttonVisible: btnShown,
-        introTheme: introTheme, songLevel: songLevel, fading: !!fadeTimer,
-        gain: songGain ? songGain.gain.value : null,
+        introTheme: introTheme, phase: phase, fading: phase === 'fading',
+        songMuted: els.song ? els.song.muted : null,
+        fadeMuted: els.songFade ? els.songFade.muted : null,
         paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
       };
     }
