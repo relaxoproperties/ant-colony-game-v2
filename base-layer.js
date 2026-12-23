@@ -3738,7 +3738,7 @@
     // cleaned strip; originals untouched, body/dirt/size/facing unchanged.
     // The queen's dig is the separate front queen-dig.webp strip and does
     // not share this flaw.
-    var strip = (noDirt && art.plainWorkClean) ? art.plainWorkClean : art.plainWork; // v168
+    var strip = (noDirt && art.plainWorkClean) ? art.plainWorkClean : art.plainWork; // v172
     if (!strip || !strip.complete || !strip.naturalWidth) {
       drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, false, a.m);
       return;
@@ -3746,8 +3746,8 @@
     var t0 = (a.mine && a.mine.digT0 != null) ? a.mine.digT0 : QT;
     var f = Math.floor((QT - t0) * 8) % 6;
     if (f < 0) f += 6;
-    var FW = strip.naturalWidth / 6, FH = strip.naturalHeight; // v168: Chris-approved fresh six-leg ant, original colour, two front arms ALTERNATE (not as one), dirt balls behind him only when digging; kitchen uses the no-dirt strip — body size/feet identical to v166
-    var PW_S = MINER_PW_S * 64 / FW; // v53: body width = queen walking body width (17.86 world)
+    var FW = strip.naturalWidth / 6, FH = strip.naturalHeight; // v172: Chris-approved example — debris specks (not dirt balls) only when digging, black removed from arms, kitchen uses no-dirt strip
+    var PW_S = MINER_PW_S * 64 / FW * 0.70; // v172: miner/kitchen ant at 70% — upright pose read too big vs queen/adult (Chris Dec 22)
     var W = FW * PW_S, H = FH * PW_S;
     // Face the hexagon he is digging. v47 fix 2 (Chris, Nov 18): he was
     // digging BACKWARDS — the flip was inverted. The plain-work strip
@@ -3771,7 +3771,7 @@
     ctx.translate(a.x, a.y);
     ctx.scale(faceRight ? 1 : -1, 1);
     // Feet (frame row 40) land on a.y; frame centred on a.x.
-    ctx.drawImage(strip, f * FW, 0, FW, FH, -W / 2, -MINER_FEET_ROW * (MINER_PW_S), W, H); // feet row 40/61 of frame = MINER_FEET_ROW at original scale
+    ctx.drawImage(strip, f * FW, 0, FW, FH, -W / 2, -MINER_FEET_ROW * (MINER_PW_S) * 0.70, W, H); // v172: feet anchor scaled with 70% ant
     ctx.restore();
     // v48 (Chris, Nov 18): NO dust cloud on the digging miner — the v1
     // dustAt puffs here looked like "a little tornado cloud" and he
