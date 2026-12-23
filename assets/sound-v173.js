@@ -1,8 +1,12 @@
 'use strict';
-/* v175 (Chris, Dec 22): bird chirp baked into bird film audio, no tap for it.
+/* v177 (Chris, Dec 22): bird chirp baked in plays ONCE then silent;
+   building sound must not play at opening. Root cause: unlock primed the
+   effects at volume=0, but iPhone ignores audio volume, so they played
+   audibly on the tap-to-start tap. Prime muted=true instead.
+   v175 (Chris, Dec 22): bird chirp baked into bird film audio, no tap for it.
    v174 (Chris, Dec 22): song button hidden until opening bird video ends.
    v173 (Chris, Dec 22): his emailed sound clips, only the ones he assigned.
-   2 bird chirping = opening bird-at-feeder video (loops while it plays)
+   2 bird chirping = opening bird-at-feeder video (once, then silent)
    7 eating        = leaves from the fridge collect
    10 building     = queen building dust cloud
    14 song         = play/arrow button upper left INSIDE the game; press =
@@ -23,7 +27,7 @@
     pop: 'assets/sounds/bubble-pop-v173.mp3?v=173'
   };
   var VOL = { eating: 1, building: 1, song: 0.7, pop: 0.9 };
-  var els = {}, unlocked = false;
+  var els = {}, unlocked = false, priming = {}, pendingFx = {};
   var songOn = false, videoFlags = { bird: false, squirrel: false };
   var counts = { eating: 0, building: 0, song: 0, pop: 0 };
 
@@ -44,8 +48,10 @@
     try { p = a.play(); } catch (e) { return Promise.reject(e); }
     return p && p.catch ? p : Promise.resolve();
   }
-  function playFx(name) { // one-shot; restart if already playing
+  function playFx(name) { // one-shot, never loops; restart if already playing
+    if (priming[name]) { pendingFx[name] = true; return; } // play after prime
     var a = el(name);
+    a.loop = false; a.muted = false;
     try { a.currentTime = 0; } catch (e) {}
     tryPlay(name).catch(function () {});
   }
@@ -61,15 +67,21 @@
       btn.setAttribute('aria-pressed', songOn ? 'true' : 'false');
     }
   }
-  // First user gesture unlocks the effect elements (muted prime) and, if the
-  // bird film is still playing, starts the chirp iOS may have refused.
+  // First user gesture unlocks the effect elements for later timer/auto
+  // triggers. Prime MUTED (v177): iPhone ignores volume, so the old
+  // volume=0 prime played eating/building/pop audibly on the opening tap.
   function unlock() {
     if (unlocked) return; unlocked = true;
     ['eating', 'building', 'pop'].forEach(function (name) {
-      var a = el(name), v = a.volume;
-      a.volume = 0;
-      var p; try { p = a.play(); } catch (e) { a.volume = v; return; }
-      var done = function () { a.pause(); try { a.currentTime = 0; } catch (e) {} a.volume = v; };
+      var a = el(name);
+      priming[name] = true;
+      a.muted = true; a.loop = false;
+      var p; try { p = a.play(); } catch (e) { priming[name] = false; a.muted = false; return; }
+      var done = function () {
+        a.pause(); try { a.currentTime = 0; } catch (e) {}
+        a.muted = false; priming[name] = false;
+        if (pendingFx[name]) { pendingFx[name] = false; playFx(name); }
+      };
       if (p && p.then) p.then(done, done); else done();
     });
     if (songOn) syncSong();
@@ -133,7 +145,7 @@
       }
     },
     eating: function () { playFx('eating'); },
-    building: function () { playFx('building'); },
+    building: function () { if (!videoFlags.bird) playFx('building'); }, // v177: dust cloud only, never at opening
     pop: function () { playFx('pop'); },
     toggleSong: function () { songOn = !songOn; syncSong(); return songOn; },
     get songOn() { return songOn; },
