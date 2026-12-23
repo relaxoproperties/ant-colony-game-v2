@@ -1,7 +1,10 @@
 'use strict';
-/* v184 (Chris, Dec 22): theme music REMOVED entirely and the play button
-   removed with it. He tried the music experiment (v182/v183) and did not
-   like having music in the game. Bird film audio is chirp + rice only.
+/* v185 (Chris, Dec 22): music is an OPTION, underground only. Button
+   appears underground, player toggles; upstairs = no button, no music.
+   Choice remembered: left on underground, silent upstairs, resumes back
+   underground; left off stays off. Seamless loop file song-loop-v185.m4a
+   (clip14 trimmed at its 18.168s repeat point, 0.25s head crossfade).
+   No music in bird film (chirp + rice only).
    Remaining sounds, his assignments only:
    2 bird chirping = opening bird-at-feeder video, baked in, once at
                      1.667s, then rice pour twice, then silent
@@ -22,6 +25,38 @@
   var els = {}, unlocked = false, priming = {}, pendingFx = {};
   var videoFlags = { bird: false };
   var counts = { eating: 0, building: 0, pop: 0 };
+  var musicOn = false, underground = false, musicEl = null, musicBtn = null;
+  function music() {
+    if (!musicEl) {
+      musicEl = new Audio('assets/sounds/song-loop-v185.m4a?v=185');
+      musicEl.loop = true; musicEl.preload = 'auto';
+    }
+    return musicEl;
+  }
+  function syncMusic() {
+    if (musicBtn) {
+      musicBtn.style.display = underground ? 'block' : 'none';
+      musicBtn.textContent = musicOn ? '\u275a\u275a' : '\u25b6';
+      musicBtn.setAttribute('aria-label', musicOn ? 'Stop music' : 'Play music');
+    }
+    var a = music();
+    if (musicOn && underground) { var p; try { p = a.play(); } catch (e) {} if (p && p.catch) p.catch(function () {}); }
+    else a.pause(); // upstairs: silent, choice remembered
+  }
+  function makeButton() {
+    if (musicBtn) return;
+    musicBtn = document.createElement('button');
+    musicBtn.id = 'musicBtn'; musicBtn.type = 'button';
+    musicBtn.style.cssText = 'position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));z-index:6;width:52px;height:52px;border:0;border-radius:12px;background:rgba(20,12,8,.62);color:#f3e6c8;font-size:24px;line-height:1;cursor:pointer;display:none;touch-action:manipulation;-webkit-user-select:none;user-select:none';
+    musicBtn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (!underground) return;
+      musicOn = !musicOn; syncMusic();
+    });
+    (document.querySelector('#game') || document.body).appendChild(musicBtn);
+    syncMusic();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', makeButton); else makeButton();
 
   function el(name) {
     if (!els[name]) {
@@ -66,6 +101,7 @@
   });
 
   window.ANT_SOUND = {
+    setUnderground: function (on) { underground = !!on; makeButton(); syncMusic(); },
     setVideo: function (name, on) {
       if (name in videoFlags) videoFlags[name] = !!on;
     },
@@ -75,7 +111,9 @@
     get state() {
       return {
         video: { bird: videoFlags.bird },
-        counts: counts, unlocked: unlocked,
+        counts: counts, unlocked: unlocked, musicOn: musicOn, underground: underground,
+        musicPaused: musicEl ? musicEl.paused : true,
+        buttonShown: musicBtn ? musicBtn.style.display !== 'none' : false,
         paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
       };
     }
