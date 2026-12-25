@@ -8845,7 +8845,7 @@
   // All game timers run on QT (queen clock, seconds) — QT is saved and
   // restored, so every until/arrT/t0 deadline resumes exactly.
   var SAVE_KEY = 'antColonySaveV1', SAVE_VERSION = 1;
-  var saveEnabled = false, saveDirtyAt = 0;
+  var saveEnabled = false, saveExactSfm = false;
   function saveEnc(v, seen, nextId) {
     if (v === null || v === undefined) return null;
     var t = typeof v;
@@ -8871,6 +8871,8 @@
     for (var k in v) { if (k === '$id') continue; o[k] = saveDec(v[k], byId); }
     return o;
   }
+  function saveRle(a) { var out = [], i = 0; while (i < a.length) { var v = a[i], n = 1; while (i + n < a.length && a[i + n] === v) n++; out.push(v, n); i += n; } return out; }
+  function saveUnrle(rle, a) { if (!rle) return false; var i = 0; for (var j = 0; j + 1 < rle.length; j += 2) { var v = rle[j], n = rle[j + 1]; for (var k = 0; k < n && i < a.length; k++) a[i++] = v; } return i >= a.length; }
   function saveCollect() {
     var root = {
       bedGate: bedGate, parkUnlocked: parkUnlocked, firstSlidePass: firstSlidePass,
@@ -8890,7 +8892,10 @@
       WEED_PLOTS: WEED_PLOTS, weedPlotN: weedPlotN, starveNextDeath: starveNextDeath, MV: MV,
       buildQueue: buildQueue, activeBuild: activeBuild, clearedCells: clearedCells,
       schoolUnlocked: schoolUnlocked, activeTab: activeTab,
-      QUEEN_ANT: QUEEN_ANT, brainById: brainById, brainNameN: brainNameN,
+      queenLvl: QUEEN_ANT.lvl, brainById: brainById, brainNameN: brainNameN,
+      giants: SCOUT_GIANTS.map(function (g) { return { id: g.id, gone: !!g.gone, trailStarted: !!g.trailStarted, trailLaid: !!g.trailLaid }; }),
+      moveFrom: moveFrom, sfOn: sfOn,
+      fogRle: fogReady ? saveRle(fogMask) : null, sfmRle: saveRle(SFM),
       idx: (typeof state !== 'undefined') ? {
         state: state, spp: spp, lookX: lookX, lookY: lookY,
         queen: { x: queen.x, y: queen.y }, emerged: !!emerged
@@ -8939,8 +8944,8 @@
       for (var k in clearedCells) { var c = hexCellByKey(k); if (c && window.BASE_FOG) BASE_FOG.clearHex(c.x, c.y, HEXW); }
     } catch (e) {}
     try {
-      SFM.fill(255); scoutClearHomeTile();
-      scoutDiscovered.forEach(function (kk) { var p = kk.split(','); scoutTileDone(+p[0], +p[1]); });
+      if (!saveExactSfm) { SFM.fill(255); scoutClearHomeTile();
+      scoutDiscovered.forEach(function (kk) { var p = kk.split(','); scoutTileDone(+p[0], +p[1]); }); }
       sfDirty = true;
     } catch (e) {}
     qLastNow = 0; lastDrainNow = 0; // no time jump / meter drain for time away
@@ -8974,7 +8979,12 @@
     buildQueue = r.buildQueue || []; activeBuild = r.activeBuild;
     clearedCells = r.clearedCells || { '0,-1': true };
     schoolUnlocked = !!r.schoolUnlocked; activeTab = r.activeTab || 'queen';
-    if (r.QUEEN_ANT) QUEEN_ANT = r.QUEEN_ANT;
+    if (r.queenLvl != null) QUEEN_ANT.lvl = r.queenLvl; // keep live ideas getter
+    if (r.giants) r.giants.forEach(function (g) { for (var i = 0; i < SCOUT_GIANTS.length; i++) if (SCOUT_GIANTS[i].id === g.id) { SCOUT_GIANTS[i].gone = g.gone; SCOUT_GIANTS[i].trailStarted = g.trailStarted; SCOUT_GIANTS[i].trailLaid = g.trailLaid; } });
+    if (r.moveFrom && !placed.some(function (p) { return p.uid === r.moveFrom.uid; })) placed.push(r.moveFrom); // carried item back in place, carry cancelled
+    sfOn = !!r.sfOn;
+    if (r.sfmRle) { saveUnrle(r.sfmRle, SFM); sfDirty = true; saveExactSfm = true; }
+    if (r.fogRle) { var applyFog = function () { if (initFog()) { saveUnrle(r.fogRle, fogMask); if (fogDirty) fogDirty.fill(1); } else setTimeout(applyFog, 200); }; applyFog(); }
     brainById = r.brainById || {}; brainNameN = r.brainNameN || 0;
     if (r.cp5 && window.cp5) {
       window.cp5.debug.C5.done = !!r.cp5.done;
@@ -8994,6 +9004,14 @@
     }
     if (r.sound && window.ANT_SOUND && window.ANT_SOUND.restore) window.ANT_SOUND.restore(r.sound);
     saveSanitize();
+    // v199: idea minigame pending at save time re-triggers (trigger only fires on brain tap otherwise)
+    setTimeout(function () {
+      try {
+        if (BR.brains === 5 && !storageUnlocked && !storageIdeaGame) { storageIdeaSched = false; startStorageIdeaGame(); }
+        var ms = [1,3,7,12,14,16,18];
+        for (var i = 0; i < ms.length; i++) if (BR.brains === ms[i] && !roomIdeaDone[ms[i]] && !roomIdeaGame) { roomIdeaSched = false; startRoomIdeaGame(ms[i]); }
+      } catch (e) {}
+    }, 900);
     try { renderMenu(); } catch (e) {}
     try { hudMeters(); } catch (e) {}
     return r.idx || true;
