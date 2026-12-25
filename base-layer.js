@@ -8836,6 +8836,197 @@
     BR.brains = 9; BR.t = 110; BR.ready = false;
     queen.x = QN.home.x; queen.y = QN.home.y;
   }
+  // ===================== v198 SAVE SYSTEM (Chris, Dec 25) =====================
+  // New Game / Continue on the start screen. Autosave to localStorage.
+  // Graph serializer: shared/circular refs (ant.gen, gen.kids, slot.p,
+  // team.leader/members, SCOUT_LEAD...) keep identity via $id/$ref.
+  // Functions, DOM nodes and Images are dropped (callbacks are rebuilt by
+  // the sanitize pass; transient UI/animation state restarts clean).
+  // All game timers run on QT (queen clock, seconds) — QT is saved and
+  // restored, so every until/arrT/t0 deadline resumes exactly.
+  var SAVE_KEY = 'antColonySaveV1', SAVE_VERSION = 1;
+  var saveEnabled = false, saveDirtyAt = 0;
+  function saveEnc(v, seen, nextId) {
+    if (v === null || v === undefined) return null;
+    var t = typeof v;
+    if (t === 'number') return isFinite(v) ? v : { $num: String(v) };
+    if (t === 'string' || t === 'boolean') return v;
+    if (t === 'function') return null;
+    if (v.nodeType || (typeof HTMLImageElement !== 'undefined' && v instanceof HTMLImageElement)) return null;
+    if (seen.has(v)) return { $ref: seen.get(v) };
+    var id = nextId.n++; seen.set(v, id);
+    if (v instanceof Set) return { $id: id, $set: Array.from(v).map(function (x) { return saveEnc(x, seen, nextId); }) };
+    if (Array.isArray(v)) return { $id: id, $a: v.map(function (x) { return saveEnc(x, seen, nextId); }) };
+    var o = { $id: id };
+    for (var k in v) { if (k === 'cb') continue; var e = saveEnc(v[k], seen, nextId); if (e !== null || v[k] === null) o[k] = e; }
+    return o;
+  }
+  function saveDec(v, byId) {
+    if (v === null || typeof v !== 'object') return v;
+    if (v.$num !== undefined) return v.$num === 'Infinity' ? Infinity : v.$num === '-Infinity' ? -Infinity : NaN;
+    if (v.$ref !== undefined) return byId[v.$ref];
+    if (v.$set) { var s = new Set(); byId[v.$id] = s; v.$set.forEach(function (x) { s.add(saveDec(x, byId)); }); return s; }
+    if (v.$a) { var a = []; byId[v.$id] = a; v.$a.forEach(function (x) { a.push(saveDec(x, byId)); }); return a; }
+    var o = {}; if (v.$id !== undefined) byId[v.$id] = o;
+    for (var k in v) { if (k === '$id') continue; o[k] = saveDec(v[k], byId); }
+    return o;
+  }
+  function saveCollect() {
+    var root = {
+      bedGate: bedGate, parkUnlocked: parkUnlocked, firstSlidePass: firstSlidePass,
+      tradeUnlocked: tradeUnlocked, storageUnlocked: storageUnlocked, storageIdeaSched: storageIdeaSched,
+      revealedRooms: revealedRooms, roomIdeaRemaining: roomIdeaRemaining, roomIdeaDone: roomIdeaDone,
+      roomIdeaSched: roomIdeaSched, fullMetersPaid: fullMetersPaid, TRAINED: TRAINED,
+      placed: placed, everBuilt: everBuilt, nextUid: nextUid,
+      QN: QN, QT: QT, queenFree: queenFree, runningScriptId: runningScriptId, pendingScripts: pendingScripts,
+      BR: BR, roomTimers: roomTimers, basketJob: basketJob, basketQueue: basketQueue, firstPlayHatch: firstPlayHatch,
+      GENS: GENS, ANTS: ANTS, genN: genN, antN: antN,
+      TRAIN_COUNT: TRAIN_COUNT, RIDE_COUNT: RIDE_COUNT, STUDY_COUNT: STUDY_COUNT, minedCount: minedCount,
+      MINER_TEAMS: MINER_TEAMS, minerTeamSeq: minerTeamSeq,
+      scoutDiscovered: scoutDiscovered, scoutScoutsHome: scoutScoutsHome, scoutSeedsFound: scoutSeedsFound,
+      scoutCoinsEarned: scoutCoinsEarned, scoutFirstSeed: scoutFirstSeed, scoutFinderHeld: scoutFinderHeld,
+      SCOUT_SMALL: SCOUT_SMALL, SCOUT_LEAD: SCOUT_LEAD, SCOUT_TEAMS: SCOUT_TEAMS, scoutTeamSeq: scoutTeamSeq,
+      PHER_TRAILS: PHER_TRAILS, SUPPLY_SEEDS: SUPPLY_SEEDS, SEED_MESS: SEED_MESS, SEED_PILES: SEED_PILES,
+      WEED_PLOTS: WEED_PLOTS, weedPlotN: weedPlotN, starveNextDeath: starveNextDeath, MV: MV,
+      buildQueue: buildQueue, activeBuild: activeBuild, clearedCells: clearedCells,
+      schoolUnlocked: schoolUnlocked, activeTab: activeTab,
+      QUEEN_ANT: QUEEN_ANT, brainById: brainById, brainNameN: brainNameN,
+      idx: (typeof state !== 'undefined') ? {
+        state: state, spp: spp, lookX: lookX, lookY: lookY,
+        queen: { x: queen.x, y: queen.y }, emerged: !!emerged
+      } : null,
+      cp5: (window.cp5 && window.cp5.debug) ? {
+        done: !!window.cp5.debug.C5.done, sqState: window.cp5.sq.state,
+        sqHex: window.cp5.sq.hex, sqOff: window.cp5.sq.off
+      } : null,
+      bank: (window.cp6 && window.cp6.bank) ? {
+        built: window.cp6.bank.built, acorn: window.cp6.bank.acorn, hex: window.cp6.bank.hex,
+        x: window.cp6.bank.x, y: window.cp6.bank.y, t: window.cp6.bank.t,
+        ready: window.cp6.bank.ready, builtT: window.cp6.bank.builtT,
+        ideaBank: !!(window.cp6.idea && window.cp6.idea.bank),
+        builtOnce: !!window.cp6.debug.C6.builtOnce, money: window.cp6.debug.C6.money || 0,
+        insideIds: (window.cp6.debug.C6.inside || []).map(function (a) { return a && a.id; }),
+        transitIds: (window.cp6.debug.C6.transit || []).map(function (a) { return a && a.id; })
+      } : null,
+      sound: (window.ANT_SOUND && window.ANT_SOUND.state) ? {
+        musicOn: window.ANT_SOUND.state.musicOn, fieldOn: window.ANT_SOUND.state.fieldOn,
+        beenUnderground: window.ANT_SOUND.state.beenUnderground, musicAutoDone: window.ANT_SOUND.state.musicAutoDone
+      } : null
+    };
+    return { saveVersion: SAVE_VERSION, savedAt: Date.now(), root: saveEnc(root, new Map(), { n: 1 }) };
+  }
+  function saveSanitize() {
+    // Drop in-flight walk callbacks: walking ants go idle and the normal
+    // assignment logic re-picks their next job (job/assignment fields kept).
+    autoWalkTasks = [];
+    for (var uid in roomTimers) { if (roomTimers[uid]) { roomTimers[uid].walkTask = null; roomTimers[uid].autoAt = null; } }
+    ANTS.forEach(function (a) {
+      a.cb = null;
+      if (a.state === 'walk') { a.state = 'idle'; a.path = []; }
+      if (a.roomJob && (a.roomJob.phase === 'autoWalk' || a.roomJob.phase === 'autoWait')) {
+        a.roomJob.phase = 'station'; a.roomJob.until = QT + 3; a.state = 'roomwork'; a.path = [];
+      }
+    });
+    QN.cb = null;
+    if (QN.mode === 'walk' || QN.mode === 'act') { QN.mode = 'idle'; QN.path = []; QN.busy = false; }
+    basketJob = null; // queen basket trip cancels; bubble re-shows, queue kept
+    mode = 'idle'; carryId = null; ghost = null; moveFrom = null; menuDrag = null; eraseMode = false;
+    if (window.BASE_PLACING !== undefined) window.BASE_PLACING = false;
+    storageIdeaGame = null; roomIdeaGame = null; // idea minigame restarts via sched flags
+    // Rebuild fog masks from saved cell/tile sets (masks themselves are
+    // ~1.4 MB of derived pixels — not stored).
+    try {
+      for (var k in clearedCells) { var c = hexCellByKey(k); if (c && window.BASE_FOG) BASE_FOG.clearHex(c.x, c.y, HEXW); }
+    } catch (e) {}
+    try {
+      SFM.fill(255); scoutClearHomeTile();
+      scoutDiscovered.forEach(function (kk) { var p = kk.split(','); scoutTileDone(+p[0], +p[1]); });
+      sfDirty = true;
+    } catch (e) {}
+    qLastNow = 0; lastDrainNow = 0; // no time jump / meter drain for time away
+  }
+  function saveRestore(data) {
+    if (!data || data.saveVersion !== SAVE_VERSION || !data.root) return false;
+    var r = saveDec(data.root, {});
+    bedGate = r.bedGate; parkUnlocked = r.parkUnlocked; firstSlidePass = r.firstSlidePass;
+    tradeUnlocked = r.tradeUnlocked; storageUnlocked = r.storageUnlocked; storageIdeaSched = r.storageIdeaSched;
+    revealedRooms = r.revealedRooms || {}; roomIdeaRemaining = r.roomIdeaRemaining || [];
+    roomIdeaDone = r.roomIdeaDone || {}; roomIdeaSched = r.roomIdeaSched;
+    fullMetersPaid = r.fullMetersPaid; TRAINED = r.TRAINED || TRAINED;
+    placed = r.placed || []; everBuilt = r.everBuilt || {}; nextUid = r.nextUid || 1;
+    QN = r.QN || QN; QT = r.QT || 0; queenFree = !!r.queenFree;
+    runningScriptId = r.runningScriptId; pendingScripts = r.pendingScripts || [];
+    BR = r.BR || BR; roomTimers = r.roomTimers || {};
+    basketQueue = r.basketQueue || []; firstPlayHatch = !!r.firstPlayHatch;
+    GENS = r.GENS || []; ANTS = r.ANTS || []; genN = r.genN || 0; antN = r.antN || 0;
+    TRAIN_COUNT = r.TRAIN_COUNT || TRAIN_COUNT; RIDE_COUNT = r.RIDE_COUNT || {};
+    STUDY_COUNT = r.STUDY_COUNT || STUDY_COUNT; minedCount = r.minedCount || 0;
+    MINER_TEAMS = r.MINER_TEAMS || []; minerTeamSeq = r.minerTeamSeq || 0;
+    scoutDiscovered = (r.scoutDiscovered instanceof Set) ? r.scoutDiscovered : new Set(['0,0']);
+    scoutScoutsHome = !!r.scoutScoutsHome; scoutSeedsFound = r.scoutSeedsFound || 0;
+    scoutCoinsEarned = r.scoutCoinsEarned || 0; scoutFirstSeed = !!r.scoutFirstSeed;
+    scoutFinderHeld = !!r.scoutFinderHeld; SCOUT_SMALL = r.SCOUT_SMALL || [];
+    SCOUT_LEAD = r.SCOUT_LEAD || null; SCOUT_TEAMS = r.SCOUT_TEAMS || []; scoutTeamSeq = r.scoutTeamSeq || 0;
+    PHER_TRAILS = r.PHER_TRAILS || []; SUPPLY_SEEDS = r.SUPPLY_SEEDS || [];
+    SEED_MESS = r.SEED_MESS || []; SEED_PILES = r.SEED_PILES || [];
+    WEED_PLOTS = r.WEED_PLOTS || []; weedPlotN = r.weedPlotN || 0;
+    starveNextDeath = r.starveNextDeath; MV = r.MV || MV;
+    buildQueue = r.buildQueue || []; activeBuild = r.activeBuild;
+    clearedCells = r.clearedCells || { '0,-1': true };
+    schoolUnlocked = !!r.schoolUnlocked; activeTab = r.activeTab || 'queen';
+    if (r.QUEEN_ANT) QUEEN_ANT = r.QUEEN_ANT;
+    brainById = r.brainById || {}; brainNameN = r.brainNameN || 0;
+    if (r.cp5 && window.cp5) {
+      window.cp5.debug.C5.done = !!r.cp5.done;
+      window.cp5.sq.state = (r.cp5.sqState === 'pre' || r.cp5.sqState === 'play') ? 'done' : (r.cp5.sqState || 'wait');
+      window.cp5.sq.hex = r.cp5.sqHex; window.cp5.sq.off = r.cp5.sqOff;
+    }
+    if (r.bank && window.cp6) {
+      var B = window.cp6.bank;
+      B.built = r.bank.built; B.acorn = r.bank.acorn; B.hex = r.bank.hex;
+      B.x = r.bank.x; B.y = r.bank.y; B.t = r.bank.t; B.ready = r.bank.ready; B.builtT = r.bank.builtT;
+      if (window.cp6.idea) window.cp6.idea.bank = !!r.bank.ideaBank;
+      window.cp6.debug.C6.builtOnce = !!r.bank.builtOnce;
+      window.cp6.debug.C6.money = r.bank.money || 0;
+      var byAntId = {}; ANTS.forEach(function (a) { byAntId[a.id] = a; });
+      window.cp6.debug.C6.inside = (r.bank.insideIds || []).map(function (id) { return byAntId[id]; }).filter(Boolean);
+      window.cp6.debug.C6.transit = (r.bank.transitIds || []).map(function (id) { return byAntId[id]; }).filter(Boolean);
+    }
+    if (r.sound && window.ANT_SOUND && window.ANT_SOUND.restore) window.ANT_SOUND.restore(r.sound);
+    saveSanitize();
+    try { renderMenu(); } catch (e) {}
+    try { hudMeters(); } catch (e) {}
+    return r.idx || true;
+  }
+  function savePeek() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+      if (!d || d.saveVersion !== SAVE_VERSION || !d.root) return null; // corrupt/newer: fail safe, offer New Game
+      return d;
+    } catch (e) { return null; }
+  }
+  function saveNow() {
+    if (!saveEnabled) return false;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveCollect())); return true; }
+    catch (e) { return false; }
+  }
+  window.BASE_SAVE = {
+    has: function () { return !!savePeek(); },
+    peek: savePeek,
+    enable: function () { saveEnabled = true; },
+    saveNow: saveNow,
+    wipe: function () { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} },
+    serialize: saveCollect,
+    restoreFrom: saveRestore,
+    load: function () { var d = savePeek(); return d ? saveRestore(d) : false; }
+  };
+  setInterval(function () { if (saveEnabled && document.visibilityState !== 'hidden') saveNow(); }, 5000);
+  if (document.addEventListener) document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveNow(); });
+  window.addEventListener('pagehide', saveNow);
+  window.addEventListener('beforeunload', saveNow);
+
   if (URLQ.get('start') === 'downstairs' || URLQ.get('checkpoint') === '2' || URLQ.get('checkpoint') === '3' || URLQ.get('checkpoint') === '4' || URLQ.get('checkpoint') === '5' || URLQ.get('checkpoint') === '6') {
     var go = function () {
       if (typeof ready !== 'undefined' && !ready) { setTimeout(go, 40); return; }
