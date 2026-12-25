@@ -56,7 +56,26 @@
    starts when the film ends at loop position 6.17s (25.17s film
    mod 19s loop) so it continues where the baked track left off.
    If iOS pauses the field element while outside anyway, a pause
-   listener resumes it when it should be playing. */
+   listener resumes it when it should be playing.
+   v193 (Chris, Dec 25): (1) queen building sound while she digs the
+   ant mound after the film (player taps, she digs 10s) — dedicated
+   element, same building clip, restarts when it ends (5.57s) so it
+   covers the dig, stops when she walks in. Dust-cloud building
+   unchanged. (2) Theme music fades in AUTOMATICALLY the first time
+   the player gets underground; player stops it with the triangle
+   button if annoyed. Fade is BAKED (song-fadein-v193.wav = first
+   4s of the seamless loop, 0->full) because iPhone ignores element
+   volume and WebAudio is banned (v190). Fade element plays first,
+   on 'ended' the looping element takes over at 4.0s loop position —
+   no pause, no jump. Auto-start is first underground visit ONLY:
+   if the player turns music off, later floor changes never force
+   it back on. Stop during fade pauses immediately; pressing play
+   again resumes the fade where it left off; upstairs pauses,
+   return underground resumes per remembered choice (no re-fade
+   once the loop is running). Music/fade/dig elements are primed
+   muted in the first tap gesture so the later programmatic
+   play() calls (auto fade-in, fade->loop swap, dig restart) are
+   allowed on iPhone. */
 (function () {
   var SRC = {
     eating: 'assets/sounds/eating-v173.mp3?v=173',
@@ -74,7 +93,12 @@
   var filmPlaying = false, fieldPrimed = false, introFieldDone = false; // v192 baked-in-film field
   var FIELD_SRC = 'assets/sounds/field-wind-bug-v186.mp3?v=186';
   var MUSIC_SRC = 'assets/sounds/song-loop-v187.wav?v=187'; // v187 downbeat loop file, element route
-  var musicEl = null;
+  var FADE_SRC = 'assets/sounds/song-fadein-v193.wav?v=193'; // v193 baked 4s fade-in (first 4s of loop)
+  var FADE_SECONDS = 4;
+  var musicEl = null, fadeEl = null;
+  var musicAutoDone = false; // v193: auto fade-in happens first underground visit only
+  var fadeState = 'none'; // 'none' | 'fading' (intro fade in progress/paused) | 'done' (loop running)
+  var digEl = null, digging = false; // v193 queen mound dig
   function field() {
     if (!fieldEl) {
       fieldEl = new Audio(FIELD_SRC);
@@ -94,6 +118,36 @@
     }
     return musicEl;
   }
+  function fadeMusic() {
+    if (!fadeEl) {
+      fadeEl = new Audio(FADE_SRC);
+      fadeEl.loop = false; fadeEl.preload = 'none';
+      if (fadeEl.addEventListener) fadeEl.addEventListener('ended', function () {
+        // v193: fade finished -> looping element takes over at the
+        // matching loop position, seamless, if music should be on.
+        fadeState = 'done';
+        if (musicOn && underground) {
+          var m = music();
+          try { m.currentTime = FADE_SECONDS; } catch (e) {}
+          playEl(m);
+        }
+        syncMusic();
+      });
+    }
+    return fadeEl;
+  }
+  function digSound() {
+    if (!digEl) {
+      digEl = new Audio(SRC.building);
+      digEl.loop = false; digEl.preload = 'none'; digEl.volume = VOL.building;
+      if (digEl.addEventListener) digEl.addEventListener('ended', function () {
+        // v193: building clip is 5.57s, mound dig is 10s — restart
+        // once so the sound covers the whole dig.
+        if (digging) { try { digEl.currentTime = 0; } catch (e) {} playEl(digEl); counts.building++; }
+      });
+    }
+    return digEl;
+  }
   function playEl(a) {
     if (!a.paused) return;
     var p; try { p = a.play(); } catch (e) { return; }
@@ -107,8 +161,15 @@
       musicBtn.textContent = on ? '\u275a\u275a' : '\u25b6';
       musicBtn.setAttribute('aria-label', underground ? (musicOn ? 'Stop music' : 'Play music') : (fieldOn ? 'Mute outdoor sound' : 'Play outdoor sound'));
     }
-    if (musicOn && underground) playEl(music()); // press/return underground: song on
-    else if (musicEl) musicEl.pause(); // upstairs/off: silent, choice remembered, position kept
+    if (musicOn && underground) {
+      // v193: during the first-visit intro fade, the fade element is
+      // the song; once it ends the loop element carries it.
+      if (fadeState === 'fading') { if (musicEl) musicEl.pause(); playEl(fadeMusic()); }
+      else { if (fadeEl) fadeEl.pause(); playEl(music()); } // press/return underground: song on
+    } else { // upstairs/off: silent, choice remembered, positions kept
+      if (musicEl) musicEl.pause();
+      if (fadeEl) fadeEl.pause(); // stop during fade = immediate silence
+    }
     if (fieldOn && !underground && started && !filmPlaying) playEl(field()); // v192: during film the baked track plays; element after
     else if (fieldEl) fieldEl.pause(); // underground/off: stops, choice remembered
   }
@@ -167,13 +228,52 @@
       };
       if (p && p.then) p.then(done, done); else done();
     });
+    // v193: prime music/fade/dig elements muted in this gesture too,
+    // so later programmatic play() (auto fade-in first underground,
+    // fade->loop swap, dig restart) is allowed on iPhone. Never
+    // prime an element that is already playing.
+    [music(), fadeMusic(), digSound()].forEach(function (a) {
+      if (!a.paused) return;
+      a.muted = true;
+      var p; try { p = a.play(); } catch (e) { a.muted = false; return; }
+      var done = function () {
+        var shouldPlay = (a === musicEl && musicOn && underground && fadeState !== 'fading') ||
+          (a === fadeEl && musicOn && underground && fadeState === 'fading') ||
+          (a === digEl && digging);
+        if (!shouldPlay) { a.pause(); try { a.currentTime = 0; } catch (e) {} }
+        a.muted = false; syncMusic();
+      };
+      if (p && p.then) p.then(done, done); else done();
+    });
   }
   ['pointerdown', 'touchend', 'keydown'].forEach(function (t) {
     window.addEventListener(t, unlock, { passive: true });
   });
 
   window.ANT_SOUND = {
-    setUnderground: function (on) { underground = !!on; if (underground) beenUnderground = true; makeButton(); syncMusic(); },
+    setUnderground: function (on) {
+      underground = !!on;
+      if (underground) {
+        beenUnderground = true;
+        if (!musicAutoDone) { // v193: first time in the basement, theme fades in by itself
+          musicAutoDone = true; musicOn = true; fadeState = 'fading';
+          var f = fadeMusic(); try { f.currentTime = 0; } catch (e) {}
+        }
+      }
+      makeButton(); syncMusic();
+    },
+    queenDig: function () { // v193: queen starts digging the ant mound
+      if (filmPlaying || videoFlags.bird) return; // never during the film
+      digging = true;
+      var a = digSound(); a.muted = false;
+      try { a.currentTime = 0; } catch (e) {}
+      counts.building++;
+      playEl(a);
+    },
+    queenDigStop: function () { // v193: dig done, she walks in
+      digging = false;
+      if (digEl) digEl.pause();
+    },
     tapStart: function () {
       started = true; filmPlaying = true; makeButton(); syncMusic();
       if (!fieldPrimed) { // prime muted in the tap: loads + unlocks for after-film start
@@ -212,6 +312,8 @@
         musicPaused: musicEl ? musicEl.paused : true, musicLoop: 'element',
         fieldOn: fieldOn, beenUnderground: beenUnderground, started: started, filmPlaying: filmPlaying,
         fieldPaused: fieldEl ? fieldEl.paused : true, fieldMode: 'element',
+        fadeState: fadeState, fadePaused: fadeEl ? fadeEl.paused : true, musicAutoDone: musicAutoDone,
+        digging: digging, digPaused: digEl ? digEl.paused : true,
         buttonShown: musicBtn ? musicBtn.style.display !== 'none' : false,
         paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
       };
