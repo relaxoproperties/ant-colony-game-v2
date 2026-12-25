@@ -1,5 +1,17 @@
 'use strict';
-/* v195 (Chris, Dec 25): v194 crashed during queen mound dig: pause, mound image reset with no door, blink, then downstairs — Safari memory/jank: v194 primed the 8.4MB music file on the queen tap, exactly while basement maps (5625x10000, ~225MB decoded each) decode and dig/field media start. Fix: music file halved (mono 64k, 4.2MB, same 545s/level/joins), music NEVER loads/primes during surface/dig/film (prime on first underground gesture; arrival auto-play + next-tap unlock retry), pause-listener resumes rate-limited 1/sec, dig restart capped at once, fxActive is per-effect so one effect ending cannot resume field/music over another. No event storm found in iOS-policy simulation (20 events). Behaviour unchanged.
+/* v196 (Chris, Dec 25): v195 dig stall gone, but no music on first
+   arrival downstairs. Why: v195 never gesture-unlocked the music
+   element before arrival (prime was gated to first underground
+   gesture), so iPhone blocked the programmatic arrival play().
+   Fix: unlock the music ELEMENT in the first real tap (tap-to-start)
+   by playing a tiny silent clip on it — no 4.2MB file load during
+   film/dig. iPhone unlock is per-element and survives a later src
+   change, so after the queen dig finishes (walk-in, past the
+   basement-decode window) the real long file is swapped into that
+   same unlocked element and starts loading; first underground
+   arrival then plays it (baked 4s fade head) with no gesture.
+   Button stop/resume, off-stays-off, upstairs pause unchanged.
+   v195 (Chris, Dec 25): v194 crashed during queen mound dig: pause, mound image reset with no door, blink, then downstairs — Safari memory/jank: v194 primed the 8.4MB music file on the queen tap, exactly while basement maps (5625x10000, ~225MB decoded each) decode and dig/field media start. Fix: music file halved (mono 64k, 4.2MB, same 545s/level/joins), music NEVER loads/primes during surface/dig/film (prime on first underground gesture; arrival auto-play + next-tap unlock retry), pause-listener resumes rate-limited 1/sec, dig restart capped at once, fxActive is per-effect so one effect ending cannot resume field/music over another. No event storm found in iOS-policy simulation (20 events). Behaviour unchanged.
    v190 (Chris, Dec 25): v189 playtest — "Seemed worse. No outdoor sound,
    and underground no sound, play button not responding, queen digging
    sound missing." Pattern across versions: v186 plain HTMLAudio elements
@@ -108,7 +120,8 @@
   var filmPlaying = false, fieldPrimed = false, introFieldDone = false; // v192 baked-in-film field
   var FIELD_SRC = 'assets/sounds/field-wind-bug-v186.mp3?v=186';
   var MUSIC_SRC = 'assets/sounds/song-long-v195.mp3?v=195'; // v194 one long baked file: 4s fade + loop repeated ~9min, -11dB under effects
-  var musicEl = null, musicPrimed = false, fxActive = false, fxPlaying = {}, digRestarts = 0, lastResume = { field: 0, music: 0 }; // v195 crash hardening
+  var musicEl = null, musicPrimed = false, musicLoaded = false, SILENCE_SRC = 'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // v196 tiny silent clip unlocks element, no file load
+     fxActive = false, fxPlaying = {}, digRestarts = 0, lastResume = { field: 0, music: 0 }; // v195 crash hardening
   var musicAutoDone = false; // v193: auto fade-in happens first underground visit only
   var fadeState = 'baked'; // v194 fade is baked into the long music file head
   var digEl = null, digging = false; // v193 queen mound dig
@@ -126,7 +139,7 @@
   }
   function music() {
     if (!musicEl) {
-      musicEl = new Audio(MUSIC_SRC);
+      musicEl = new Audio(SILENCE_SRC); // v196 silent until dig done; unlock survives src swap
       musicEl.loop = true; musicEl.preload = 'none'; // v194 long file; primed after film, streams
       if (musicEl.addEventListener) musicEl.addEventListener('pause', function () {
         // v194: if iOS paused music for an effect, resume once no
@@ -135,6 +148,20 @@
       });
     }
     return musicEl;
+  }
+
+  function unlockMusic() { // v196: in a real gesture, play silence on the music element (muted) so iPhone allows later programmatic play; 4.2MB file NOT loaded yet
+    if (musicPrimed) return; musicPrimed = true;
+    var m = music(); if (!m.paused) return;
+    m.muted = true;
+    var p; try { p = m.play(); } catch (e) { m.muted = false; return; }
+    var done = function () { if (!musicLoaded) m.pause(); m.muted = false; syncMusic(); };
+    if (p && p.then) p.then(done, done); else done();
+  }
+  function loadMusic() { // v196: swap real long file into the unlocked element (after dig / on arrival fallback)
+    if (musicLoaded) return; musicLoaded = true;
+    var m = music(); m.src = MUSIC_SRC; m.preload = 'auto';
+    if (m.load) { try { m.load(); } catch (e) {} }
   }
   function digSound() {
     if (!digEl) {
@@ -161,7 +188,7 @@
       musicBtn.textContent = on ? '\u275a\u275a' : '\u25b6';
       musicBtn.setAttribute('aria-label', underground ? (musicOn ? 'Stop music' : 'Play music') : (fieldOn ? 'Mute outdoor sound' : 'Play outdoor sound'));
     }
-    if (musicOn && underground) playEl(music()); // v194 one element, baked fade head, no swap/seek
+    if (musicOn && underground) { loadMusic(); playEl(music()); } // v194 one element baked fade; v196 file swapped into unlocked element
     else if (musicEl && !musicEl.paused) musicEl.pause(); // upstairs/off: silent, choice remembered, position kept
     if (fieldOn && !underground && started && !filmPlaying && !digging) playEl(field()); // v192 baked film; v194 field yields during queen dig
     else if (fieldEl && !fieldEl.paused) fieldEl.pause(); // underground/off: stops, choice remembered
@@ -210,16 +237,7 @@
   }
   function unlock() {
     started = true; syncMusic(); // field sound from tap-to-start, under film
-    if (!musicPrimed && underground && !filmPlaying && !digging) { // v195: NEVER load/prime music during surface/dig (v194 queen-tap prime + basement map decode = crash pressure); prime on first underground gesture, auto-play attempt on arrival + unlock retry covers permission
-      musicPrimed = true;
-      var m = music();
-      if (m.paused && !(musicOn && underground)) {
-        m.muted = true;
-        var mp; try { mp = m.play(); } catch (e) { m.muted = false; mp = null; }
-        var mdone = function () { if (!(musicOn && underground)) m.pause(); m.muted = false; syncMusic(); };
-        if (mp && mp.then) mp.then(mdone, mdone); else if (mp) mdone();
-      }
-    }
+    unlockMusic(); // v196 silent unlock in any real gesture; file loads after dig
     if (unlocked) return; unlocked = true;
     ['eating', 'building', 'pop', 'register'].forEach(function (name) {
       var a = el(name);
@@ -276,11 +294,12 @@
     },
     queenDigStop: function () { // v193: dig done, she walks in
       digging = false;
+      loadMusic(); // v196 dig done/descending: load real file into unlocked element, past decode window
       if (digEl && !digEl.paused) digEl.pause();
       syncMusic(); // v194 field resumes outside
     },
     tapStart: function () {
-      started = true; filmPlaying = true; makeButton(); syncMusic();
+      started = true; filmPlaying = true; makeButton(); unlockMusic(); syncMusic(); // v196 unlock music element in tap-to-start gesture (silence only)
       if (!fieldPrimed) { // prime muted in the tap: loads + unlocks for after-film start
         fieldPrimed = true;
         var a = field(); a.muted = true;
@@ -317,7 +336,7 @@
         musicPaused: musicEl ? musicEl.paused : true, musicLoop: 'element',
         fieldOn: fieldOn, beenUnderground: beenUnderground, started: started, filmPlaying: filmPlaying,
         fieldPaused: fieldEl ? fieldEl.paused : true, fieldMode: 'element',
-        fadeState: fadeState, fadePaused: true, musicAutoDone: musicAutoDone, musicPrimed: musicPrimed, fxActive: fxActive,
+        fadeState: fadeState, fadePaused: true, musicAutoDone: musicAutoDone, musicPrimed: musicPrimed, musicLoaded: musicLoaded, fxActive: fxActive,
         digging: digging, digPaused: digEl ? digEl.paused : true,
         buttonShown: musicBtn ? musicBtn.style.display !== 'none' : false,
         paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
