@@ -117,7 +117,7 @@
   // treadmill and bench press drop from $10 to $5; first copies that are
   // free stay free.)
   var TRADE_ITEMS = [
-    { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a Minor (miner). He digs new hexagons underground so the colony has more room to build. More miners dig together, faster.' },
+    { id: 'globe',      name: 'Globe',              src: 'assets/items/globe.png?v=44',                                                 cx: 2812, floorY: 5085, w: 13,   first: 0,  trade: 'miner', desc: 'Trains a Miner. He digs new hexagons underground so the colony has more room to build. More miners dig together, faster.' },
     { id: 'bonsai',     name: 'Bonsai tree',        src: 'assets/items/bonsai-tree-v117.png?v=117', cx: 2812, floorY: 5085, w: 26, first: 0, trade: 'weeder', desc: 'Trains a Weeder. Without Garden space he claims a hexagon and farms it slowly by himself: rake, seed, water, then food bubbles show in turn and he triggers each one. Planting uses one seed piece from storage or the messy pile; watering needs a kitchen or water cooler. Each step takes 20 minutes. Collecting gives +10 food, no money. A Garden quarter is much faster and pays better.' },
     { id: 'easelchalk', name: 'Chalkboard', src: 'assets/items/easel-chalkboard-v112.png?v=112', cx: 2812, floorY: 5085, w: 14.64, first: 0, trade: 'accountant', desc: 'Trains an Accountant. He keeps the colony\'s books and looks after its seed money.' },
     { id: 'easelmap',   name: 'Map',        src: 'assets/items/easel-map-v112.png?v=112', cx: 2860, floorY: 5085, w: 14.76, first: 0, trade: 'scout', desc: 'Trains a Scout. He explores the surface, clears the fog, collects small seeds for coins, and marks big seeds so runners can fetch them.' },
@@ -8350,7 +8350,7 @@
         { key: 'work', label: 'Weeder', art: 'spade', strip: '#467d39' }, // v114 (Chris, Dec 12): garden spade — the picture must reflect the job (was a green gear)
         { key: 'atk', label: 'Accountant', art: 'calculator', strip: '#b9342b' }, // v114 (Chris, Dec 12): calculator (was the hammer)
         { key: 'rally', label: 'Runner', art: 'runnerShoe', strip: 'linear-gradient(90deg,#c99a3c,#edbe62 50%,#c99a3c)' },
-        { key: 'mine', label: 'Minor', art: 'mine', strip: '#30609e' },
+        { key: 'mine', label: 'Miner', art: 'mine', strip: '#30609e' }, // v188 (Chris, Dec 24): MINER with a pickax, not Minor
         { key: 'scout', label: 'Scout', art: 'scout', strip: '#60489e' },
       ],
       levelText: (n) => `Level ${n}`, // v55: skillText is gone — no skill points in this design
