@@ -240,7 +240,7 @@ function syncBrainPill(){try{if(!window.BrainMenu3||!BrainMenu3.isOpen)return;co
 // for ~1 s above the bank when it pays $5, so the player sees where the
 // money came from. Green is the seed-money colour (#58d64d). Same DOM-float
 // pattern as floatTxt (gold), but green, bigger, 1 s pop+fade.
-function floatCoin(wx,wy){const g=(typeof game!=='undefined'&&game)||document.querySelector('#game');if(!g)return;const s=screenPos(wx,wy);
+function floatCoin(wx,wy){const g=(typeof game!=='undefined'&&game)||document.querySelector('#game');if(!g)return;if(window.ANT_SOUND&&ANT_SOUND.register)ANT_SOUND.register();const s=screenPos(wx,wy);
  const d=document.createElement('div');d.textContent='$';
  d.style.cssText="position:absolute;left:"+s.x+"px;top:"+s.y+"px;transform:translate(-50%,-50%) scale(1);z-index:9460;pointer-events:none;color:#58d64d;font:800 26px/1 'BM3 Sans','DejaVu Sans',sans-serif;text-shadow:0 0 10px #58d64d,0 2px 3px #000;transition:opacity 1s,margin-top 1s,transform .3s";
  g.appendChild(d);requestAnimationFrame(function(){d.style.transform='translate(-50%,-50%) scale(1.25)';d.style.opacity='0';d.style.marginTop='-32px'});setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},1000)}
