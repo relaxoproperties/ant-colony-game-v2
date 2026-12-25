@@ -1,5 +1,6 @@
 'use strict';
-/* v196 (Chris, Dec 25): v195 dig stall gone, but no music on first
+/* v197 (Chris, Dec 25): egg-crack sound when eggs hatch. File supplied by Chris (egg-crack 362042, 2.25s), head silence trimmed 0.5s only -> egg-crack-v197.mp3 1.75s, crack lands ~0.08s in. Plain element fx route, primed tap-to-start, 250ms burst guard, music/field resume on ended. Hooked startHatch + hatchKids fallback (all baskets incl nursery).
+   v196 (Chris, Dec 25): v195 dig stall gone, but no music on first
    arrival downstairs. Why: v195 never gesture-unlocked the music
    element before arrival (prime was gated to first underground
    gesture), so iPhone blocked the programmatic arrival play().
@@ -108,13 +109,14 @@
     eating: 'assets/sounds/eating-v173.mp3?v=173',
     building: 'assets/sounds/building-v173.mp3?v=173',
     pop: 'assets/sounds/bubble-pop-v173.mp3?v=173',
-    register: 'assets/sounds/cash-register-v191.mp3?v=191'
+    register: 'assets/sounds/cash-register-v191.mp3?v=191',
+    eggcrack: 'assets/sounds/egg-crack-v197.mp3?v=197'
   };
-  var VOL = { eating: 1, building: 1, pop: 0.9, register: 0.9 };
+  var VOL = { eating: 1, building: 1, pop: 0.9, register: 0.9, eggcrack: 1 };
   var els = {}, unlocked = false, priming = {}, pendingFx = {};
   var videoFlags = { bird: false };
-  var counts = { eating: 0, building: 0, pop: 0, register: 0 };
-  var lastRegisterAt = -1e9; // v191 burst guard timestamp
+  var counts = { eating: 0, building: 0, pop: 0, register: 0, eggcrack: 0 };
+  var lastRegisterAt = -1e9, lastEggAt = -1e9; // v191/v197 burst guard timestamps
   var musicOn = false, underground = false, musicBtn = null;
   var fieldOn = true, fieldEl = null, beenUnderground = false, started = false;
   var filmPlaying = false, fieldPrimed = false, introFieldDone = false; // v192 baked-in-film field
@@ -239,7 +241,7 @@
     started = true; syncMusic(); // field sound from tap-to-start, under film
     unlockMusic(); // v196 silent unlock in any real gesture; file loads after dig
     if (unlocked) return; unlocked = true;
-    ['eating', 'building', 'pop', 'register'].forEach(function (name) {
+    ['eating', 'building', 'pop', 'register', 'eggcrack'].forEach(function (name) {
       var a = el(name);
       priming[name] = true;
       a.muted = true; a.loop = false;
@@ -323,6 +325,12 @@
     eating: function () { playFx('eating'); },
     building: function () { if (!videoFlags.bird) playFx('building'); }, // dust cloud only, never at opening
     pop: function () { playFx('pop'); },
+    eggCrack: function () { // v197: eggs hatch; 250ms burst guard
+      var now = Date.now();
+      if (now - lastEggAt < 250) return;
+      lastEggAt = now;
+      playFx('eggcrack');
+    },
     register: function () { // v191: green $ appeared; 250ms burst guard
       var now = Date.now();
       if (now - lastRegisterAt < 250) return; // burst: one clear cha-ching
