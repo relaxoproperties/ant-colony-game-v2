@@ -31,17 +31,28 @@
    7 eating        = leaves from the fridge collect
    10 building     = queen building dust cloud (never at opening)
    17 bubble pop   = bubble the player presses + each water piece.
-                     No food pops (Chris corrected that). */
+                     No food pops (Chris corrected that).
+   v191 (Chris, Dec 25): cash register cha-ching any time the green $
+   appears. Sound file supplied by Chris himself (freesound_community
+   cha-ching, 3.5s) copied byte-identical to
+   assets/sounds/cash-register-v191.mp3, plain element route like
+   every other effect (NO WebAudio — v190 lesson). Hooked at both
+   floatCoin() definitions (base-layer.js + cp6 bank). Burst guard:
+   retriggers within 250ms of the last start are ignored so a scout/
+   bank burst gets one clear cha-ching instead of a stacked mess;
+   events further apart each play. */
 (function () {
   var SRC = {
     eating: 'assets/sounds/eating-v173.mp3?v=173',
     building: 'assets/sounds/building-v173.mp3?v=173',
-    pop: 'assets/sounds/bubble-pop-v173.mp3?v=173'
+    pop: 'assets/sounds/bubble-pop-v173.mp3?v=173',
+    register: 'assets/sounds/cash-register-v191.mp3?v=191'
   };
-  var VOL = { eating: 1, building: 1, pop: 0.9 };
+  var VOL = { eating: 1, building: 1, pop: 0.9, register: 0.9 };
   var els = {}, unlocked = false, priming = {}, pendingFx = {};
   var videoFlags = { bird: false };
-  var counts = { eating: 0, building: 0, pop: 0 };
+  var counts = { eating: 0, building: 0, pop: 0, register: 0 };
+  var lastRegisterAt = -1e9; // v191 burst guard timestamp
   var musicOn = false, underground = false, musicBtn = null;
   var fieldOn = true, fieldEl = null, beenUnderground = false, started = false;
   var FIELD_SRC = 'assets/sounds/field-wind-bug-v186.mp3?v=186';
@@ -122,7 +133,7 @@
   function unlock() {
     started = true; syncMusic(); // field sound from tap-to-start, under film
     if (unlocked) return; unlocked = true;
-    ['eating', 'building', 'pop'].forEach(function (name) {
+    ['eating', 'building', 'pop', 'register'].forEach(function (name) {
       var a = el(name);
       priming[name] = true;
       a.muted = true; a.loop = false;
@@ -148,6 +159,12 @@
     eating: function () { playFx('eating'); },
     building: function () { if (!videoFlags.bird) playFx('building'); }, // dust cloud only, never at opening
     pop: function () { playFx('pop'); },
+    register: function () { // v191: green $ appeared; 250ms burst guard
+      var now = Date.now();
+      if (now - lastRegisterAt < 250) return; // burst: one clear cha-ching
+      lastRegisterAt = now;
+      playFx('register');
+    },
     get state() {
       return {
         video: { bird: videoFlags.bird },
