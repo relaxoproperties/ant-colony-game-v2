@@ -310,6 +310,16 @@
         if (p && p.then) p.then(done, done); else done();
       }
     },
+    restore: function (o) { // v198 save: choices back, no auto-force
+      if (!o) return;
+      musicOn = !!o.musicOn; fieldOn = o.fieldOn !== false;
+      beenUnderground = !!o.beenUnderground; musicAutoDone = !!o.musicAutoDone;
+      makeButton(); syncMusic();
+    },
+    tapContinue: function () { // v198: Continue tap = sound unlock, no film
+      started = true; filmPlaying = false; introFieldDone = true;
+      makeButton(); unlockMusic(); loadMusic(); syncMusic();
+    },
     setVideo: function (name, on) {
       if (name in videoFlags) videoFlags[name] = !!on;
       if (name === 'bird') {
