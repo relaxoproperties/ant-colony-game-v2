@@ -1,4 +1,5 @@
 'use strict';
+/* v200 (Chris, Dec 25): effects delayed — pop not instant on press, cha-ching after $ gone. Causes: head silence (pop 87ms, register 142ms to 5% peak), MP3 encoder delay, preload=none, and currentTime=0 seek before EVERY play (iOS seek latency). Fix: pop/register/eggcrack trimmed to transient as WAV (7/7/4ms to 5% peak, no encoder delay; register sound itself untouched, dead air only), effect element POOLS preloaded+primed at tap, play picks a paused element with NO seek (ended elements auto-restart on play). Seek only if whole pool busy. */
 /* v197 (Chris, Dec 25): egg-crack sound when eggs hatch. File supplied by Chris (egg-crack 362042, 2.25s), head silence trimmed 0.5s only -> egg-crack-v197.mp3 1.75s, crack lands ~0.08s in. Plain element fx route, primed tap-to-start, 250ms burst guard, music/field resume on ended. Hooked startHatch + hatchKids fallback (all baskets incl nursery).
    v196 (Chris, Dec 25): v195 dig stall gone, but no music on first
    arrival downstairs. Why: v195 never gesture-unlocked the music
@@ -108,9 +109,9 @@
   var SRC = {
     eating: 'assets/sounds/eating-v173.mp3?v=173',
     building: 'assets/sounds/building-v173.mp3?v=173',
-    pop: 'assets/sounds/bubble-pop-v173.mp3?v=173',
-    register: 'assets/sounds/cash-register-v191.mp3?v=191',
-    eggcrack: 'assets/sounds/egg-crack-v197.mp3?v=197'
+    pop: 'assets/sounds/bubble-pop-v200.wav?v=200',
+    register: 'assets/sounds/cash-register-v200.wav?v=200',
+    eggcrack: 'assets/sounds/egg-crack-v200.wav?v=200'
   };
   var VOL = { eating: 1, building: 1, pop: 0.9, register: 0.9, eggcrack: 1 };
   var els = {}, unlocked = false, priming = {}, pendingFx = {};
@@ -212,46 +213,48 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', makeButton); else makeButton();
 
-  function el(name) {
+  var POOL = { eating: 2, building: 2, pop: 3, register: 3, eggcrack: 2 }; // v200 alternating elements = no seek on play
+  function pool(name) {
     if (!els[name]) {
-      var a = new Audio(SRC[name]);
-      a.preload = 'none';
-      a.volume = VOL[name];
-      if (a.addEventListener) a.addEventListener('ended', function () { fxPlaying[name] = false; fxActive = Object.keys(fxPlaying).some(function (k) { return fxPlaying[k]; }); syncMusic(); }); // v194/v195 resume after LAST effect
-      els[name] = a;
+      els[name] = [];
+      for (var i = 0; i < (POOL[name] || 1); i++) {
+        var a = new Audio(SRC[name]);
+        a.preload = 'auto'; // v200 decode ahead, not on first press
+        a.volume = VOL[name];
+        if (a.addEventListener) a.addEventListener('ended', function () { fxPlaying[name] = els[name].some(function (x) { return !x.paused; }); fxActive = Object.keys(fxPlaying).some(function (k) { return fxPlaying[k]; }); syncMusic(); });
+        els[name].push(a);
+      }
     }
     return els[name];
   }
-  function tryPlay(name) {
-    var a = el(name);
-    counts[name]++;
-    var p;
-    try { p = a.play(); } catch (e) { return Promise.reject(e); }
-    return p && p.catch ? p : Promise.resolve();
-  }
-  function playFx(name) { // one-shot, never loops; restart if already playing
-    if (priming[name]) { pendingFx[name] = true; return; } // play after prime
-    var a = el(name);
+  function el(name) { return pool(name)[0]; }
+  function playFx(name) { // v200 one-shot, instant: paused pool element, NO seek
+    if (priming[name]) { pendingFx[name] = true; return; }
+    var list = pool(name), a = null;
+    for (var i = 0; i < list.length; i++) if (list[i].paused) { a = list[i]; break; }
+    if (!a) { a = list[0]; try { a.currentTime = 0; } catch (e) {} } // whole pool busy: rare seek restart
     fxPlaying[name] = true; fxActive = true;
-    a.loop = false; a.muted = false;
-    try { a.currentTime = 0; } catch (e) {}
-    tryPlay(name).catch(function () { fxPlaying[name] = false; fxActive = Object.keys(fxPlaying).some(function (k) { return fxPlaying[k]; }); syncMusic(); });
+    a.loop = false; a.muted = false; counts[name]++;
+    var p; try { p = a.play(); } catch (e) { p = null; }
+    if (p && p.catch) p.catch(function () { fxPlaying[name] = list.some(function (x) { return !x.paused; }); fxActive = Object.keys(fxPlaying).some(function (k) { return fxPlaying[k]; }); syncMusic(); });
   }
   function unlock() {
     started = true; syncMusic(); // field sound from tap-to-start, under film
     unlockMusic(); // v196 silent unlock in any real gesture; file loads after dig
     if (unlocked) return; unlocked = true;
     ['eating', 'building', 'pop', 'register', 'eggcrack'].forEach(function (name) {
-      var a = el(name);
       priming[name] = true;
-      a.muted = true; a.loop = false;
-      var p; try { p = a.play(); } catch (e) { priming[name] = false; a.muted = false; return; }
-      var done = function () {
-        a.pause(); try { a.currentTime = 0; } catch (e) {}
-        a.muted = false; priming[name] = false;
-        if (pendingFx[name]) { pendingFx[name] = false; playFx(name); }
-      };
-      if (p && p.then) p.then(done, done); else done();
+      var left = pool(name).length;
+      pool(name).forEach(function (a) { // v200 prime+decode every pool element in the tap
+        a.muted = true; a.loop = false;
+        var p; try { p = a.play(); } catch (e) { p = null; }
+        var done = function () {
+          a.pause(); try { a.currentTime = 0; } catch (e) {} // seek now, not on press
+          a.muted = false;
+          if (--left <= 0) { priming[name] = false; if (pendingFx[name]) { pendingFx[name] = false; playFx(name); } }
+        };
+        if (p && p.then) p.then(done, done); else done();
+      });
     });
     // v193: prime music/fade/dig elements muted in this gesture too,
     // so later programmatic play() (auto fade-in first underground,
@@ -357,7 +360,7 @@
         fadeState: fadeState, fadePaused: true, musicAutoDone: musicAutoDone, musicPrimed: musicPrimed, musicLoaded: musicLoaded, fxActive: fxActive,
         digging: digging, digPaused: digEl ? digEl.paused : true,
         buttonShown: musicBtn ? musicBtn.style.display !== 'none' : false,
-        paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
+        paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].every(function (x) { return x.paused; }); return o; }, {})
       };
     }
   };
