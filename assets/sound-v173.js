@@ -57,6 +57,20 @@
    mod 19s loop) so it continues where the baked track left off.
    If iOS pauses the field element while outside anyway, a pause
    listener resumes it when it should be playing.
+   v194 (Chris, Dec 25): loop example approved ("That music loop was
+   perfect") but in-game pause remained + queen dig sound silent +
+   music must not interfere with downstairs effects. Music is now ONE
+   long baked file (song-long-v194.mp3, 545s: 4s fade-in head then
+   the 18.176s loop repeated inside the file, baked -11dB under the
+   effects: music mean -26.4dB/peak -11.4dB vs building mean
+   -28.8/peak -1.3, eating -34.2/-2.5, pop -21.8/-1.1, register
+   -22.8/-1.5) on one plain element — no fade->loop swap, no seek,
+   element restart only after ~9min (replays fade, acceptable).
+   Dig: field auto-resume listener (v192) could fight the dig
+   element on iPhone single-audible-media policy; field now pauses
+   during the dig and resumes after, auto-resume suppressed while
+   digging/effects play, effects ending re-syncs field/music so an
+   effect never leaves music/field dead.
    v193 (Chris, Dec 25): (1) queen building sound while she digs the
    ant mound after the film (player taps, she digs 10s) — dedicated
    element, same building clip, restarts when it ends (5.57s) so it
@@ -92,12 +106,10 @@
   var fieldOn = true, fieldEl = null, beenUnderground = false, started = false;
   var filmPlaying = false, fieldPrimed = false, introFieldDone = false; // v192 baked-in-film field
   var FIELD_SRC = 'assets/sounds/field-wind-bug-v186.mp3?v=186';
-  var MUSIC_SRC = 'assets/sounds/song-loop-v187.wav?v=187'; // v187 downbeat loop file, element route
-  var FADE_SRC = 'assets/sounds/song-fadein-v193.wav?v=193'; // v193 baked 4s fade-in (first 4s of loop)
-  var FADE_SECONDS = 4;
-  var musicEl = null, fadeEl = null;
+  var MUSIC_SRC = 'assets/sounds/song-long-v194.mp3?v=194'; // v194 one long baked file: 4s fade + loop repeated ~9min, -11dB under effects
+  var musicEl = null, musicPrimed = false, fxActive = false;
   var musicAutoDone = false; // v193: auto fade-in happens first underground visit only
-  var fadeState = 'none'; // 'none' | 'fading' (intro fade in progress/paused) | 'done' (loop running)
+  var fadeState = 'baked'; // v194 fade is baked into the long music file head
   var digEl = null, digging = false; // v193 queen mound dig
   function field() {
     if (!fieldEl) {
@@ -106,7 +118,7 @@
       if (fieldEl.addEventListener) fieldEl.addEventListener('pause', function () {
         // v192: iOS may pause the element when other media plays; if the
         // field should be audible outside right now, resume it.
-        if (fieldOn && !underground && started && !filmPlaying && fieldEl.paused) playEl(fieldEl);
+        if (fieldOn && !underground && started && !filmPlaying && !digging && !fxActive && fieldEl.paused) playEl(fieldEl); // v194: never fight dig/effects
       });
     }
     return fieldEl;
@@ -114,27 +126,14 @@
   function music() {
     if (!musicEl) {
       musicEl = new Audio(MUSIC_SRC);
-      musicEl.loop = true; musicEl.preload = 'none'; // load on first underground press/visit
-    }
-    return musicEl;
-  }
-  function fadeMusic() {
-    if (!fadeEl) {
-      fadeEl = new Audio(FADE_SRC);
-      fadeEl.loop = false; fadeEl.preload = 'none';
-      if (fadeEl.addEventListener) fadeEl.addEventListener('ended', function () {
-        // v193: fade finished -> looping element takes over at the
-        // matching loop position, seamless, if music should be on.
-        fadeState = 'done';
-        if (musicOn && underground) {
-          var m = music();
-          try { m.currentTime = FADE_SECONDS; } catch (e) {}
-          playEl(m);
-        }
-        syncMusic();
+      musicEl.loop = true; musicEl.preload = 'none'; // v194 long file; primed after film, streams
+      if (musicEl.addEventListener) musicEl.addEventListener('pause', function () {
+        // v194: if iOS paused music for an effect, resume once no
+        // effect/dig is playing; effects ending also re-sync.
+        if (musicOn && underground && !fxActive && !digging && musicEl.paused) playEl(musicEl);
       });
     }
-    return fadeEl;
+    return musicEl;
   }
   function digSound() {
     if (!digEl) {
@@ -161,16 +160,9 @@
       musicBtn.textContent = on ? '\u275a\u275a' : '\u25b6';
       musicBtn.setAttribute('aria-label', underground ? (musicOn ? 'Stop music' : 'Play music') : (fieldOn ? 'Mute outdoor sound' : 'Play outdoor sound'));
     }
-    if (musicOn && underground) {
-      // v193: during the first-visit intro fade, the fade element is
-      // the song; once it ends the loop element carries it.
-      if (fadeState === 'fading') { if (musicEl) musicEl.pause(); playEl(fadeMusic()); }
-      else { if (fadeEl) fadeEl.pause(); playEl(music()); } // press/return underground: song on
-    } else { // upstairs/off: silent, choice remembered, positions kept
-      if (musicEl) musicEl.pause();
-      if (fadeEl) fadeEl.pause(); // stop during fade = immediate silence
-    }
-    if (fieldOn && !underground && started && !filmPlaying) playEl(field()); // v192: during film the baked track plays; element after
+    if (musicOn && underground) playEl(music()); // v194 one element, baked fade head, no swap/seek
+    else if (musicEl) musicEl.pause(); // upstairs/off: silent, choice remembered, position kept
+    if (fieldOn && !underground && started && !filmPlaying && !digging) playEl(field()); // v192 baked film; v194 field yields during queen dig
     else if (fieldEl) fieldEl.pause(); // underground/off: stops, choice remembered
   }
   function makeButton() {
@@ -195,6 +187,7 @@
       var a = new Audio(SRC[name]);
       a.preload = 'none';
       a.volume = VOL[name];
+      if (a.addEventListener) a.addEventListener('ended', function () { fxActive = false; syncMusic(); }); // v194 resume field/music after effect
       els[name] = a;
     }
     return els[name];
@@ -209,12 +202,23 @@
   function playFx(name) { // one-shot, never loops; restart if already playing
     if (priming[name]) { pendingFx[name] = true; return; } // play after prime
     var a = el(name);
+    fxActive = true;
     a.loop = false; a.muted = false;
     try { a.currentTime = 0; } catch (e) {}
-    tryPlay(name).catch(function () {});
+    tryPlay(name).catch(function () { fxActive = false; syncMusic(); });
   }
   function unlock() {
     started = true; syncMusic(); // field sound from tap-to-start, under film
+    if (!musicPrimed && !filmPlaying) { // v194 prime long music file in a post-film gesture (queen tap), never compete with film load
+      musicPrimed = true;
+      var m = music();
+      if (m.paused && !(musicOn && underground)) {
+        m.muted = true;
+        var mp; try { mp = m.play(); } catch (e) { m.muted = false; mp = null; }
+        var mdone = function () { if (!(musicOn && underground)) m.pause(); m.muted = false; syncMusic(); };
+        if (mp && mp.then) mp.then(mdone, mdone); else if (mp) mdone();
+      }
+    }
     if (unlocked) return; unlocked = true;
     ['eating', 'building', 'pop', 'register'].forEach(function (name) {
       var a = el(name);
@@ -232,14 +236,12 @@
     // so later programmatic play() (auto fade-in first underground,
     // fade->loop swap, dig restart) is allowed on iPhone. Never
     // prime an element that is already playing.
-    [music(), fadeMusic(), digSound()].forEach(function (a) {
+    [digSound()].forEach(function (a) {
       if (!a.paused) return;
       a.muted = true;
       var p; try { p = a.play(); } catch (e) { a.muted = false; return; }
       var done = function () {
-        var shouldPlay = (a === musicEl && musicOn && underground && fadeState !== 'fading') ||
-          (a === fadeEl && musicOn && underground && fadeState === 'fading') ||
-          (a === digEl && digging);
+        var shouldPlay = (a === digEl && digging);
         if (!shouldPlay) { a.pause(); try { a.currentTime = 0; } catch (e) {} }
         a.muted = false; syncMusic();
       };
@@ -255,9 +257,9 @@
       underground = !!on;
       if (underground) {
         beenUnderground = true;
-        if (!musicAutoDone) { // v193: first time in the basement, theme fades in by itself
-          musicAutoDone = true; musicOn = true; fadeState = 'fading';
-          var f = fadeMusic(); try { f.currentTime = 0; } catch (e) {}
+        if (!musicAutoDone) { // v193/v194: first time in the basement, theme fades in by itself (baked head)
+          musicAutoDone = true; musicOn = true;
+          var m = music(); try { m.currentTime = 0; } catch (e) {}
         }
       }
       makeButton(); syncMusic();
@@ -265,6 +267,7 @@
     queenDig: function () { // v193: queen starts digging the ant mound
       if (filmPlaying || videoFlags.bird) return; // never during the film
       digging = true;
+      if (fieldEl) fieldEl.pause(); // v194 field yields so dig is audible; resumes on dig stop
       var a = digSound(); a.muted = false;
       try { a.currentTime = 0; } catch (e) {}
       counts.building++;
@@ -273,6 +276,7 @@
     queenDigStop: function () { // v193: dig done, she walks in
       digging = false;
       if (digEl) digEl.pause();
+      syncMusic(); // v194 field resumes outside
     },
     tapStart: function () {
       started = true; filmPlaying = true; makeButton(); syncMusic();
@@ -312,7 +316,7 @@
         musicPaused: musicEl ? musicEl.paused : true, musicLoop: 'element',
         fieldOn: fieldOn, beenUnderground: beenUnderground, started: started, filmPlaying: filmPlaying,
         fieldPaused: fieldEl ? fieldEl.paused : true, fieldMode: 'element',
-        fadeState: fadeState, fadePaused: fadeEl ? fadeEl.paused : true, musicAutoDone: musicAutoDone,
+        fadeState: fadeState, fadePaused: true, musicAutoDone: musicAutoDone, musicPrimed: musicPrimed, fxActive: fxActive,
         digging: digging, digPaused: digEl ? digEl.paused : true,
         buttonShown: musicBtn ? musicBtn.style.display !== 'none' : false,
         paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
