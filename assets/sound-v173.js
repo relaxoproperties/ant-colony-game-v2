@@ -40,7 +40,23 @@
    floatCoin() definitions (base-layer.js + cp6 bank). Burst guard:
    retriggers within 250ms of the last start are ignored so a scout/
    bank burst gets one clear cha-ching instead of a stacked mess;
-   events further apart each play. */
+   events further apart each play.
+   v192 (Chris, Dec 25): "Did you have this playing when the video
+   started, because I did not hear it" — field sound during the bird
+   film. Code DID call field play() inside tap-to-start, before
+   startVideo(), and the file is not quiet (mean -22.8dB vs rice
+   -34.8dB), so on iPhone the film starting (single audible-media
+   policy) paused the field element, and nothing restarted it after
+   the film (videoEnd never called syncMusic). Fix, plain elements
+   only: field sound is now BAKED INTO the film audio
+   (bird-intro-v192.mp4, picture stream exact copy, chirp/rice
+   unchanged, field looped under with the 4s fade-in Chris asked
+   for Dec 25), the field ELEMENT stays paused during the film, is
+   primed muted inside the tap gesture (loads + unlocks), and
+   starts when the film ends at loop position 6.17s (25.17s film
+   mod 19s loop) so it continues where the baked track left off.
+   If iOS pauses the field element while outside anyway, a pause
+   listener resumes it when it should be playing. */
 (function () {
   var SRC = {
     eating: 'assets/sounds/eating-v173.mp3?v=173',
@@ -55,6 +71,7 @@
   var lastRegisterAt = -1e9; // v191 burst guard timestamp
   var musicOn = false, underground = false, musicBtn = null;
   var fieldOn = true, fieldEl = null, beenUnderground = false, started = false;
+  var filmPlaying = false, fieldPrimed = false, introFieldDone = false; // v192 baked-in-film field
   var FIELD_SRC = 'assets/sounds/field-wind-bug-v186.mp3?v=186';
   var MUSIC_SRC = 'assets/sounds/song-loop-v187.wav?v=187'; // v187 downbeat loop file, element route
   var musicEl = null;
@@ -62,6 +79,11 @@
     if (!fieldEl) {
       fieldEl = new Audio(FIELD_SRC);
       fieldEl.loop = true; fieldEl.preload = 'none'; // load at tap, never slow opening
+      if (fieldEl.addEventListener) fieldEl.addEventListener('pause', function () {
+        // v192: iOS may pause the element when other media plays; if the
+        // field should be audible outside right now, resume it.
+        if (fieldOn && !underground && started && !filmPlaying && fieldEl.paused) playEl(fieldEl);
+      });
     }
     return fieldEl;
   }
@@ -87,7 +109,7 @@
     }
     if (musicOn && underground) playEl(music()); // press/return underground: song on
     else if (musicEl) musicEl.pause(); // upstairs/off: silent, choice remembered, position kept
-    if (fieldOn && !underground && started) playEl(field()); // from tap-to-start, under film
+    if (fieldOn && !underground && started && !filmPlaying) playEl(field()); // v192: during film the baked track plays; element after
     else if (fieldEl) fieldEl.pause(); // underground/off: stops, choice remembered
   }
   function makeButton() {
@@ -152,9 +174,27 @@
 
   window.ANT_SOUND = {
     setUnderground: function (on) { underground = !!on; if (underground) beenUnderground = true; makeButton(); syncMusic(); },
-    tapStart: function () { started = true; makeButton(); syncMusic(); },
+    tapStart: function () {
+      started = true; filmPlaying = true; makeButton(); syncMusic();
+      if (!fieldPrimed) { // prime muted in the tap: loads + unlocks for after-film start
+        fieldPrimed = true;
+        var a = field(); a.muted = true;
+        var p; try { p = a.play(); } catch (e) { a.muted = false; return; }
+        var done = function () { a.pause(); a.muted = false; syncMusic(); };
+        if (p && p.then) p.then(done, done); else done();
+      }
+    },
     setVideo: function (name, on) {
       if (name in videoFlags) videoFlags[name] = !!on;
+      if (name === 'bird') {
+        filmPlaying = !!on;
+        if (!on && started && !introFieldDone) {
+          introFieldDone = true;
+          var a = field();
+          try { a.currentTime = 6.17; } catch (e) {} // continue loop where baked film track ended
+        }
+        syncMusic(); // v192: film end starts field element outside; film start pauses it
+      }
     },
     eating: function () { playFx('eating'); },
     building: function () { if (!videoFlags.bird) playFx('building'); }, // dust cloud only, never at opening
@@ -170,7 +210,7 @@
         video: { bird: videoFlags.bird },
         counts: counts, unlocked: unlocked, musicOn: musicOn, underground: underground,
         musicPaused: musicEl ? musicEl.paused : true, musicLoop: 'element',
-        fieldOn: fieldOn, beenUnderground: beenUnderground, started: started,
+        fieldOn: fieldOn, beenUnderground: beenUnderground, started: started, filmPlaying: filmPlaying,
         fieldPaused: fieldEl ? fieldEl.paused : true, fieldMode: 'element',
         buttonShown: musicBtn ? musicBtn.style.display !== 'none' : false,
         paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
