@@ -1696,6 +1696,7 @@
     // they spawn at frame 60. The basket empties at 11.5 s (finishHatch).
     var e = p.egg;
     e.state = 'hatch'; e.h0 = QT; e.spawned = [false, false];
+    snd('eggCrack'); // v197: Chris egg-crack sound as eggs start hatching
     genN++;
     e.gen = { id: genN, stage: 'nursery', phase: 'idle', kids: [], until: 0, growEnd: 0, bx: p.cx, by: p.floorY };
     GENS.push(e.gen);
@@ -3015,6 +3016,7 @@
     tryAssignSchool(g);
   }
   function hatchKids(p) {
+    snd('eggCrack'); // v197: instant-hatch fallback, same crack
     // v1 stepBaskets/onBasketHatched: 2 kids per basket, spawned at the
     // basket, then they walk to nursery idle spots. The FIRST hatch unlocks
     // the playground (the park tab). If park pieces are already built, the
