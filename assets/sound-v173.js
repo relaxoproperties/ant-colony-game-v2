@@ -1,5 +1,14 @@
 'use strict';
-/* v187 (Chris, Dec 23): theme loop pause fixed — loop starts ON the
+/* v188 (Chris, Dec 24): kid pressed play underground, song did not play.
+   v187's WebAudio route can be silent on iPhone even when 'playing':
+   WebAudio obeys the ring/silent switch (HTMLAudio/video do not — the
+   v186 element loop was audible), and a context left suspended/
+   interrupted never sounds. Fixes: audioSession 'playback' (media
+   category, ignores silent switch), resume from suspended AND
+   interrupted, silent-buffer prime inside the tap gesture, start the
+   loop only once the context is actually running, and fall back to
+   the looping audio element (same WAV) if it never runs.
+   v187 (Chris, Dec 23): theme loop pause fixed — loop starts ON the
    downbeat (v185 started in the clip's 0.17s quiet intro, replayed as a
    pause every repeat), WAV (no encoder padding), played as a WebAudio
    buffer loop (sample-accurate join, no HTMLAudio loop gap on iPhone).
@@ -37,16 +46,34 @@
   var MUSIC_SRC = 'assets/sounds/song-loop-v187.wav?v=187';
   var musicCtx = null, musicBuf = null, musicSrcNode = null, musicLoading = false;
   var musicPlaying = false, musicOffset = 0, musicStartedAt = 0, musicFallback = null;
+  var musicMode = null, musicPrimed = false, musicPrimingEl = false; // 'webaudio' | 'element' once decided
+  function setPlaybackSession() { // v188: media category — silent switch must not mute the song
+    try {
+      if (typeof navigator !== 'undefined' && navigator.audioSession) navigator.audioSession.type = 'playback';
+    } catch (e) {}
+  }
   function ensureCtx() {
+    setPlaybackSession();
     if (!musicCtx) {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (AC) { try { musicCtx = new AC(); } catch (e) { musicCtx = null; } }
     }
-    if (musicCtx && musicCtx.state === 'suspended') { try { musicCtx.resume(); } catch (e) {} }
+    if (musicCtx && musicCtx.state !== 'running' && musicCtx.state !== 'closed') {
+      try { var rp = musicCtx.resume(); if (rp && rp.catch) rp.catch(function () {}); } catch (e) {}
+    }
     return musicCtx;
   }
+  function primeCtx() { // v188: classic iOS unlock — play one silent frame inside the gesture
+    if (!musicCtx || musicPrimed || typeof musicCtx.createBuffer !== 'function') return;
+    try {
+      var b = musicCtx.createBuffer(1, 1, musicCtx.sampleRate || 44100);
+      var s = musicCtx.createBufferSource(); s.buffer = b;
+      s.connect(musicCtx.destination); s.start(0);
+      musicPrimed = true;
+    } catch (e) {}
+  }
   function loadMusic() {
-    if (musicBuf || musicLoading || musicFallback) return;
+    if (musicBuf || musicLoading || musicMode === 'element') return;
     if (!ensureCtx() || typeof fetch !== 'function') { useFallback(); return; }
     musicLoading = true;
     fetch(MUSIC_SRC).then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
@@ -58,20 +85,60 @@
       musicBuf = buf; musicLoading = false; syncMusic();
     }).catch(function () { musicLoading = false; useFallback(); syncMusic(); });
   }
-  function useFallback() { // no WebAudio: plain looping element, same WAV
+  function useFallback() { // plain looping element, same WAV (audible route pre-v187)
+    musicMode = 'element';
     if (!musicFallback) { musicFallback = new Audio(MUSIC_SRC); musicFallback.loop = true; musicFallback.preload = 'auto'; }
+  }
+  function primeFallbackGesture() { // v188: unlock element route inside the tap, in case it is needed later
+    if (musicFallback) return;
+    musicFallback = new Audio(MUSIC_SRC); musicFallback.loop = true; musicFallback.preload = 'auto';
+    musicFallback.muted = true; musicPrimingEl = true;
+    var done = function () {
+      try { musicFallback.pause(); } catch (e) {}
+      musicFallback.muted = false; musicPrimingEl = false;
+      if (musicMode === 'element' && musicOn && underground) playFallback();
+    };
+    var p; try { p = musicFallback.play(); } catch (e) { musicFallback.muted = false; musicPrimingEl = false; return; }
+    if (p && p.then) p.then(done, function () { musicFallback.muted = false; musicPrimingEl = false; }); else done();
+  }
+  function playFallback() {
+    useFallback();
+    if (musicPrimingEl) return; // prime completion replays it unmuted
+    musicFallback.muted = false;
+    var p; try { p = musicFallback.play(); } catch (e) {} if (p && p.catch) p.catch(function () {});
+  }
+  function startNode() {
+    if (musicPlaying || !musicBuf || !musicCtx) return;
+    var src = musicCtx.createBufferSource();
+    src.buffer = musicBuf; src.loop = true; // sample-accurate loop join
+    src.connect(musicCtx.destination);
+    musicStartedAt = musicCtx.currentTime;
+    src.start(0, musicOffset % musicBuf.duration);
+    musicSrcNode = src; musicPlaying = true; musicMode = 'webaudio';
+    if (musicFallback && !musicFallback.paused) musicFallback.pause();
   }
   function startMusic() {
     if (musicPlaying) return;
+    if (musicMode === 'element') { playFallback(); return; }
     if (musicBuf && ensureCtx()) {
-      var src = musicCtx.createBufferSource();
-      src.buffer = musicBuf; src.loop = true; // sample-accurate loop join
-      src.connect(musicCtx.destination);
-      musicStartedAt = musicCtx.currentTime;
-      src.start(0, musicOffset % musicBuf.duration);
-      musicSrcNode = src; musicPlaying = true;
+      if (musicCtx.state === 'running') { startNode(); return; }
+      // v188: context not running yet — wait for resume, else element fallback.
+      var settled = false;
+      var giveUp = function () {
+        if (settled) return; settled = true;
+        if (musicOn && underground && !musicPlaying) playFallback();
+      };
+      try {
+        var rp = musicCtx.resume();
+        if (rp && rp.then) rp.then(function () {
+          if (settled) return;
+          if (musicCtx.state === 'running') { settled = true; if (musicOn && underground) startNode(); }
+          else giveUp();
+        }, giveUp); else giveUp();
+      } catch (e) { giveUp(); }
+      if (typeof setTimeout === 'function') setTimeout(giveUp, 600); // never leave silence
     } else if (musicFallback) {
-      var p; try { p = musicFallback.play(); } catch (e) {} if (p && p.catch) p.catch(function () {});
+      playFallback();
     } else loadMusic(); // starts from loadMusic's syncMusic when decoded
   }
   function stopMusic() {
@@ -117,7 +184,8 @@
     musicBtn.style.cssText = 'position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));z-index:6;width:52px;height:52px;border:0;border-radius:12px;background:rgba(20,12,8,.62);color:#f3e6c8;font-size:24px;line-height:1;cursor:pointer;display:none;touch-action:manipulation;-webkit-user-select:none;user-select:none';
     musicBtn.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
-      ensureCtx(); // inside the tap gesture, so iPhone allows playback
+      ensureCtx(); primeCtx(); // inside the tap gesture, so iPhone allows playback
+      if (underground && !musicOn && !musicBuf) primeFallbackGesture();
       if (underground) musicOn = !musicOn;
       else if (beenUnderground) fieldOn = !fieldOn;
       else return;
@@ -152,7 +220,7 @@
     tryPlay(name).catch(function () {});
   }
   function unlock() {
-    ensureCtx(); // tap-to-start gesture unlocks WebAudio for the music loop
+    ensureCtx(); primeCtx(); // tap-to-start gesture unlocks WebAudio for the music loop
     started = true; syncMusic(); // field sound from tap-to-start, under film
     if (unlocked) return; unlocked = true;
     ['eating', 'building', 'pop'].forEach(function (name) {
@@ -185,7 +253,8 @@
       return {
         video: { bird: videoFlags.bird },
         counts: counts, unlocked: unlocked, musicOn: musicOn, underground: underground,
-        musicPaused: musicIsPaused(), musicLoop: 'webaudio-buffer',
+        musicPaused: musicIsPaused(), musicLoop: musicMode || 'webaudio-buffer',
+        musicCtxState: musicCtx ? musicCtx.state : null,
         fieldOn: fieldOn, beenUnderground: beenUnderground, started: started,
         fieldPaused: fieldEl ? fieldEl.paused : true,
         buttonShown: musicBtn ? musicBtn.style.display !== 'none' : false,
