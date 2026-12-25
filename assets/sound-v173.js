@@ -1,5 +1,6 @@
 'use strict';
-/* v190 (Chris, Dec 25): v189 playtest — "Seemed worse. No outdoor sound,
+/* v195 (Chris, Dec 25): v194 crashed during queen mound dig: pause, mound image reset with no door, blink, then downstairs — Safari memory/jank: v194 primed the 8.4MB music file on the queen tap, exactly while basement maps (5625x10000, ~225MB decoded each) decode and dig/field media start. Fix: music file halved (mono 64k, 4.2MB, same 545s/level/joins), music NEVER loads/primes during surface/dig/film (prime on first underground gesture; arrival auto-play + next-tap unlock retry), pause-listener resumes rate-limited 1/sec, dig restart capped at once, fxActive is per-effect so one effect ending cannot resume field/music over another. No event storm found in iOS-policy simulation (20 events). Behaviour unchanged.
+   v190 (Chris, Dec 25): v189 playtest — "Seemed worse. No outdoor sound,
    and underground no sound, play button not responding, queen digging
    sound missing." Pattern across versions: v186 plain HTMLAudio elements
    were AUDIBLE on his iPhone (field, music with loop pause, building).
@@ -106,8 +107,8 @@
   var fieldOn = true, fieldEl = null, beenUnderground = false, started = false;
   var filmPlaying = false, fieldPrimed = false, introFieldDone = false; // v192 baked-in-film field
   var FIELD_SRC = 'assets/sounds/field-wind-bug-v186.mp3?v=186';
-  var MUSIC_SRC = 'assets/sounds/song-long-v194.mp3?v=194'; // v194 one long baked file: 4s fade + loop repeated ~9min, -11dB under effects
-  var musicEl = null, musicPrimed = false, fxActive = false;
+  var MUSIC_SRC = 'assets/sounds/song-long-v195.mp3?v=195'; // v194 one long baked file: 4s fade + loop repeated ~9min, -11dB under effects
+  var musicEl = null, musicPrimed = false, fxActive = false, fxPlaying = {}, digRestarts = 0, lastResume = { field: 0, music: 0 }; // v195 crash hardening
   var musicAutoDone = false; // v193: auto fade-in happens first underground visit only
   var fadeState = 'baked'; // v194 fade is baked into the long music file head
   var digEl = null, digging = false; // v193 queen mound dig
@@ -118,7 +119,7 @@
       if (fieldEl.addEventListener) fieldEl.addEventListener('pause', function () {
         // v192: iOS may pause the element when other media plays; if the
         // field should be audible outside right now, resume it.
-        if (fieldOn && !underground && started && !filmPlaying && !digging && !fxActive && fieldEl.paused) playEl(fieldEl); // v194: never fight dig/effects
+        if (fieldOn && !underground && started && !filmPlaying && !digging && !fxActive && fieldEl.paused && Date.now() - lastResume.field > 1000) { lastResume.field = Date.now(); playEl(fieldEl); } // v194/v195: never fight dig/effects, max 1 resume/sec (no media ping-pong)
       });
     }
     return fieldEl;
@@ -130,7 +131,7 @@
       if (musicEl.addEventListener) musicEl.addEventListener('pause', function () {
         // v194: if iOS paused music for an effect, resume once no
         // effect/dig is playing; effects ending also re-sync.
-        if (musicOn && underground && !fxActive && !digging && musicEl.paused) playEl(musicEl);
+        if (musicOn && underground && !fxActive && !digging && musicEl.paused && Date.now() - lastResume.music > 1000) { lastResume.music = Date.now(); playEl(musicEl); } // v195 max 1 resume/sec
       });
     }
     return musicEl;
@@ -142,7 +143,7 @@
       if (digEl.addEventListener) digEl.addEventListener('ended', function () {
         // v193: building clip is 5.57s, mound dig is 10s — restart
         // once so the sound covers the whole dig.
-        if (digging) { try { digEl.currentTime = 0; } catch (e) {} playEl(digEl); counts.building++; }
+        if (digging && digRestarts < 1) { digRestarts++; try { digEl.currentTime = 0; } catch (e) {} playEl(digEl); counts.building++; } // v195 restart at most once
       });
     }
     return digEl;
@@ -161,9 +162,9 @@
       musicBtn.setAttribute('aria-label', underground ? (musicOn ? 'Stop music' : 'Play music') : (fieldOn ? 'Mute outdoor sound' : 'Play outdoor sound'));
     }
     if (musicOn && underground) playEl(music()); // v194 one element, baked fade head, no swap/seek
-    else if (musicEl) musicEl.pause(); // upstairs/off: silent, choice remembered, position kept
+    else if (musicEl && !musicEl.paused) musicEl.pause(); // upstairs/off: silent, choice remembered, position kept
     if (fieldOn && !underground && started && !filmPlaying && !digging) playEl(field()); // v192 baked film; v194 field yields during queen dig
-    else if (fieldEl) fieldEl.pause(); // underground/off: stops, choice remembered
+    else if (fieldEl && !fieldEl.paused) fieldEl.pause(); // underground/off: stops, choice remembered
   }
   function makeButton() {
     if (musicBtn) return;
@@ -187,7 +188,7 @@
       var a = new Audio(SRC[name]);
       a.preload = 'none';
       a.volume = VOL[name];
-      if (a.addEventListener) a.addEventListener('ended', function () { fxActive = false; syncMusic(); }); // v194 resume field/music after effect
+      if (a.addEventListener) a.addEventListener('ended', function () { fxPlaying[name] = false; fxActive = Object.keys(fxPlaying).some(function (k) { return fxPlaying[k]; }); syncMusic(); }); // v194/v195 resume after LAST effect
       els[name] = a;
     }
     return els[name];
@@ -202,14 +203,14 @@
   function playFx(name) { // one-shot, never loops; restart if already playing
     if (priming[name]) { pendingFx[name] = true; return; } // play after prime
     var a = el(name);
-    fxActive = true;
+    fxPlaying[name] = true; fxActive = true;
     a.loop = false; a.muted = false;
     try { a.currentTime = 0; } catch (e) {}
-    tryPlay(name).catch(function () { fxActive = false; syncMusic(); });
+    tryPlay(name).catch(function () { fxPlaying[name] = false; fxActive = Object.keys(fxPlaying).some(function (k) { return fxPlaying[k]; }); syncMusic(); });
   }
   function unlock() {
     started = true; syncMusic(); // field sound from tap-to-start, under film
-    if (!musicPrimed && !filmPlaying) { // v194 prime long music file in a post-film gesture (queen tap), never compete with film load
+    if (!musicPrimed && underground && !filmPlaying && !digging) { // v195: NEVER load/prime music during surface/dig (v194 queen-tap prime + basement map decode = crash pressure); prime on first underground gesture, auto-play attempt on arrival + unlock retry covers permission
       musicPrimed = true;
       var m = music();
       if (m.paused && !(musicOn && underground)) {
@@ -266,8 +267,8 @@
     },
     queenDig: function () { // v193: queen starts digging the ant mound
       if (filmPlaying || videoFlags.bird) return; // never during the film
-      digging = true;
-      if (fieldEl) fieldEl.pause(); // v194 field yields so dig is audible; resumes on dig stop
+      digging = true; digRestarts = 0;
+      if (fieldEl && !fieldEl.paused) fieldEl.pause(); // v194 field yields so dig is audible; resumes on dig stop
       var a = digSound(); a.muted = false;
       try { a.currentTime = 0; } catch (e) {}
       counts.building++;
@@ -275,7 +276,7 @@
     },
     queenDigStop: function () { // v193: dig done, she walks in
       digging = false;
-      if (digEl) digEl.pause();
+      if (digEl && !digEl.paused) digEl.pause();
       syncMusic(); // v194 field resumes outside
     },
     tapStart: function () {
