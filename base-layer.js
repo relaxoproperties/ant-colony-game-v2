@@ -1201,6 +1201,7 @@
   function floatCoin(wx, wy, durMs, txt) { // v157: optional longer life; v160: txt for $$ salvage
     var game = document.querySelector('#game');
     if (!game) return;
+    if (window.ANT_SOUND && ANT_SOUND.register) ANT_SOUND.register(); // v191: cash register any time the $ appears
     var s = worldToScreen(wx, wy);
     var d = document.createElement('div');
     d.textContent = txt || '$';
