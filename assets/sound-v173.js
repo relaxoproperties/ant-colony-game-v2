@@ -1,5 +1,14 @@
 'use strict';
-/* v188 (Chris, Dec 24): kid pressed play underground, song did not play.
+/* v189 (Chris, Dec 25): outdoor field sound from the very beginning,
+   overlaying chirp/rice, faded in gently so the start is not abrupt.
+   iPhone ignores HTMLAudio element volume, so the field sound now plays
+   as a WebAudio buffer loop through a gain node (same media-session
+   hardening as v188 music): 4s fade-in on the first start at tap-to-start,
+   1.2s fade on later starts (toggle back on / return outside). Normal
+   level unchanged once faded in (file's baked 0.8 gain, gain ends at 1).
+   If WebAudio never runs, falls back to the old looping element so the
+   field is at least audible. Button rules/remembered choices unchanged.
+   v188 (Chris, Dec 24): kid pressed play underground, song did not play.
    v187's WebAudio route can be silent on iPhone even when 'playing':
    WebAudio obeys the ring/silent switch (HTMLAudio/video do not — the
    v186 element loop was audible), and a context left suspended/
@@ -42,6 +51,13 @@
   var counts = { eating: 0, building: 0, pop: 0 };
   var musicOn = false, underground = false, musicBtn = null;
   var fieldOn = true, fieldEl = null, beenUnderground = false, started = false;
+  // v189 field fade: WebAudio buffer loop + gain (element volume is
+  // ignored on iPhone, so an element fade would not fade there).
+  var FIELD_SRC = 'assets/sounds/field-wind-bug-v186.mp3?v=186';
+  var FIELD_FADE_FIRST = 4, FIELD_FADE_LATER = 1.2; // seconds
+  var fieldBuf = null, fieldGain = null, fieldNode = null, fieldLoading = false;
+  var fieldPlaying = false, fieldOffset = 0, fieldStartedAt = 0;
+  var fieldMode = null, fieldEverStarted = false, fieldFadeUsed = 0;
   // v187 seamless music: WebAudio buffer loop of the beat-aligned WAV.
   var MUSIC_SRC = 'assets/sounds/song-loop-v187.wav?v=187';
   var musicCtx = null, musicBuf = null, musicSrcNode = null, musicLoading = false;
@@ -155,12 +171,89 @@
     if (musicFallback) return musicFallback.paused;
     return true;
   }
-  function field() {
+  function field() { // element fallback only (WebAudio never runs)
     if (!fieldEl) {
-      fieldEl = new Audio('assets/sounds/field-wind-bug-v186.mp3?v=186');
+      fieldEl = new Audio(FIELD_SRC);
       fieldEl.loop = true; fieldEl.preload = 'none'; // load at tap, never slow opening
     }
     return fieldEl;
+  }
+  function fieldShouldPlay() { return fieldOn && !underground && started; }
+  function loadField() {
+    if (fieldBuf || fieldLoading || fieldMode === 'element') return;
+    if (!ensureCtx() || typeof fetch !== 'function') { fieldMode = 'element'; syncMusic(); return; }
+    fieldLoading = true; // fetched at tap-to-start, never slows the opening load
+    fetch(FIELD_SRC).then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
+      return new Promise(function (res, rej) {
+        var p = musicCtx.decodeAudioData(ab, res, rej);
+        if (p && p.then) p.then(res, rej);
+      });
+    }).then(function (buf) {
+      fieldBuf = buf; fieldLoading = false; syncMusic();
+    }).catch(function () { fieldLoading = false; fieldMode = 'element'; syncMusic(); });
+  }
+  function startFieldNode() {
+    if (fieldPlaying || !fieldBuf || !musicCtx) return;
+    if (!fieldGain) {
+      fieldGain = musicCtx.createGain();
+      fieldGain.connect(musicCtx.destination);
+    }
+    var fade = fieldEverStarted ? FIELD_FADE_LATER : FIELD_FADE_FIRST;
+    var t = musicCtx.currentTime;
+    try {
+      fieldGain.gain.cancelScheduledValues(t);
+      fieldGain.gain.setValueAtTime(0, t); // from silence…
+      fieldGain.gain.linearRampToValueAtTime(1, t + fade); // …to normal level
+    } catch (e) { try { fieldGain.gain.value = 1; } catch (e2) {} }
+    var src = musicCtx.createBufferSource();
+    src.buffer = fieldBuf; src.loop = true; // crossfaded file, clean join
+    src.connect(fieldGain);
+    fieldStartedAt = t;
+    src.start(0, fieldOffset % fieldBuf.duration);
+    fieldNode = src; fieldPlaying = true; fieldMode = 'webaudio';
+    fieldEverStarted = true; fieldFadeUsed = fade;
+    if (fieldEl && !fieldEl.paused) fieldEl.pause();
+  }
+  function startField() {
+    if (fieldPlaying) return;
+    if (fieldMode === 'element') {
+      var f = field();
+      if (f.paused) { var q; try { q = f.play(); } catch (e) {} if (q && q.catch) q.catch(function () {}); }
+      fieldEverStarted = true;
+      return;
+    }
+    if (fieldBuf && ensureCtx()) {
+      if (musicCtx.state === 'running') { startFieldNode(); return; }
+      // Same hardening as v188 music: wait for resume, else element fallback.
+      var settled = false;
+      var giveUp = function () {
+        if (settled) return; settled = true;
+        if (fieldShouldPlay() && !fieldPlaying) { fieldMode = 'element'; startField(); }
+      };
+      try {
+        var rp = musicCtx.resume();
+        if (rp && rp.then) rp.then(function () {
+          if (settled) return;
+          if (musicCtx.state === 'running') { settled = true; if (fieldShouldPlay()) startFieldNode(); }
+          else giveUp();
+        }, giveUp); else giveUp();
+      } catch (e) { giveUp(); }
+      if (typeof setTimeout === 'function') setTimeout(giveUp, 600);
+    } else loadField(); // starts from loadField's syncMusic once decoded
+  }
+  function stopField() {
+    if (fieldNode) {
+      if (fieldBuf) fieldOffset = (fieldOffset + (musicCtx.currentTime - fieldStartedAt)) % fieldBuf.duration;
+      try { fieldNode.stop(); } catch (e) {}
+      try { fieldNode.disconnect(); } catch (e) {}
+      fieldNode = null; fieldPlaying = false;
+    }
+    if (fieldEl) fieldEl.pause(); // underground/off: stops, choice remembered
+  }
+  function fieldIsPaused() {
+    if (fieldPlaying) return false;
+    if (fieldEl) return fieldEl.paused;
+    return true;
   }
   function syncMusic() {
     if (musicBtn) {
@@ -173,9 +266,8 @@
     if (underground) loadMusic(); // decode ahead underground, never at opening
     if (musicOn && underground) startMusic();
     else stopMusic(); // upstairs: silent, choice remembered
-    var f = field();
-    if (fieldOn && !underground && started) { var q; try { q = f.play(); } catch (e) {} if (q && q.catch) q.catch(function () {}); }
-    else f.pause(); // underground: field stops, choice remembered
+    if (fieldShouldPlay()) startField(); // v189: from tap-to-start, faded in
+    else stopField(); // underground: field stops, choice remembered
   }
   function makeButton() {
     if (musicBtn) return;
@@ -242,7 +334,7 @@
 
   window.ANT_SOUND = {
     setUnderground: function (on) { underground = !!on; if (underground) beenUnderground = true; makeButton(); syncMusic(); },
-    tapStart: function () { started = true; makeButton(); syncMusic(); },
+    tapStart: function () { ensureCtx(); primeCtx(); started = true; makeButton(); syncMusic(); },
     setVideo: function (name, on) {
       if (name in videoFlags) videoFlags[name] = !!on;
     },
@@ -256,7 +348,7 @@
         musicPaused: musicIsPaused(), musicLoop: musicMode || 'webaudio-buffer',
         musicCtxState: musicCtx ? musicCtx.state : null,
         fieldOn: fieldOn, beenUnderground: beenUnderground, started: started,
-        fieldPaused: fieldEl ? fieldEl.paused : true,
+        fieldPaused: fieldIsPaused(), fieldMode: fieldMode, fieldFade: fieldFadeUsed,
         buttonShown: musicBtn ? musicBtn.style.display !== 'none' : false,
         paused: Object.keys(els).reduce(function (o, k) { o[k] = els[k].paused; return o; }, {})
       };
