@@ -169,7 +169,7 @@
   function digSound() {
     if (!digEl) {
       digEl = new Audio(SRC.building);
-      digEl.loop = false; digEl.preload = 'none'; digEl.volume = VOL.building;
+      digEl.loop = false; digEl.preload = 'auto'; digEl.volume = VOL.building; // v201 decode ahead like v200 effects
       if (digEl.addEventListener) digEl.addEventListener('ended', function () {
         // v193: building clip is 5.57s, mound dig is 10s — restart
         // once so the sound covers the whole dig.
@@ -293,7 +293,7 @@
       digging = true; digRestarts = 0;
       if (fieldEl && !fieldEl.paused) fieldEl.pause(); // v194 field yields so dig is audible; resumes on dig stop
       var a = digSound(); a.muted = false;
-      try { a.currentTime = 0; } catch (e) {}
+      if (a.currentTime > 0.05) { try { a.currentTime = 0; } catch (e) {} } // v201 no seek on tap (primed at 0; iOS seek = delay)
       counts.building++;
       playEl(a);
     },
