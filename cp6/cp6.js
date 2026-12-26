@@ -309,13 +309,28 @@ function drawBank(now){if(!imOk(BANK_IM))return;const S=BANK.S;let a=1;
  ctx.save();ctx.globalAlpha*=a;ctx.drawImage(BANK_IM,BANK.x-.52*S,BANK.y-.52*S,S,S);ctx.restore()}
 // v77 (Chris Dec 1): flat $5 every 120 s — no ants needed. The assign
 // feature stays, but it no longer gates the timer or the payout.
+function lvl205(a){return window.BASE_LEVEL?BASE_LEVEL.lvl(a):0}
+function isAuto205(a){return !!(window.BASE_LEVEL&&BASE_LEVEL.isAuto(a))}
+function levelOutAnt(){return C6.transit.find(function(a){return a&&a.bank&&a.bank.state==='levelOut'})||null}
+function exitForLevel205(a){ // v205: ready to level -> comes OUTSIDE, stands by the bank, green arrow above him
+ const ix=C6.inside.indexOf(a);if(ix>=0)C6.inside.splice(ix,1);
+ if(C6.transit.indexOf(a)<0)C6.transit.push(a);
+ a.hidden=false;a.bank=a.bank||{};const d=bankPt('door');a.x=d.x;a.y=d.y;a.bank.state='levelOut';
+ const w=bankPt('walk');a.state='walk';a.path=[{x:w.x+34,y:w.y+26}];a.cb=function(){a.state='idle';a.path=[];a.cb=null};
+ plog('accountant '+a.id+' outside bank for level-up (inside accountants '+accountantCount()+')')}
+function returnFromLevel205(a){if(!a||!a.bank||a.bank.state!=='levelOut')return false;
+ a.bank.state='door';const d=bankPt('door');a.state='walk';a.path=[{x:d.x,y:d.y}];a.cb=function(){antAtDoor(a)};return true}
 function stepBank(dt){if(!BANK.built)return;
- // v169 (Chris, Dec 22): accountants collect by themselves — the $ bubble
- // still shows first (1.5s), then they trigger it. No accountant inside:
- // bubble waits for the player's tap, as before.
- if(BANK.ready){if(accountantCount()>0){if(BANK.autoT==null)BANK.autoT=1.5;BANK.autoT-=dt;if(BANK.autoT<=0){BANK.autoT=null;collectBank()}}else BANK.autoT=null;return}
+ // v205 (Chris, Dec 26): automation earned per accountant (5 level-ups).
+ // Only a level-5 accountant inside auto-collects; otherwise bubble waits
+ // for the player's tap. One accountant out for level-up at a time.
+ if(BANK.ready){if(C6.inside.some(function(a){return a.job==='accountant'&&isAuto205(a)})){if(BANK.autoT==null)BANK.autoT=1.5;BANK.autoT-=dt;if(BANK.autoT<=0){BANK.autoT=null;collectBank()}}else BANK.autoT=null;return}
  BANK.t+=dt;const spec=bankSpec();if(BANK.t>=spec.interval){BANK.t=0;BANK.ready=spec.payout;BANK.autoT=null}}
 function collectBank(){if(!BANK.ready)return 0;const v=BANK.ready;BANK.ready=0;BANK.t=0;BANK.autoT=null;
+ // v205 round credit: lowest-level accountant inside (one out at a time;
+ // if one is already out waiting, no new credit until he is pressed back in)
+ try{if(window.BASE_LEVEL&&!levelOutAnt()){const cand=C6.inside.filter(function(a){return a.job==='accountant'&&!a.levelPending&&lvl205(a)<5}).sort(function(x,y){return lvl205(x)-lvl205(y)})[0];
+  if(cand&&BASE_LEVEL.credit(cand))exitForLevel205(cand);}}catch(e){}
  try{C6.money+=v;flashSeed();syncBrainPill();
   const p=bankPt('bub');floatCoin(p.x,p.y); // v97: GREEN $ above the bank — it earned $5 (replaces the gold "+$5", the seed HUD still flashes the new total)
   if(window.BASE_MENU_REFRESH)window.BASE_MENU_REFRESH()}catch(e){} // v97: the balance changed, refresh the BUILD buttons
@@ -451,7 +466,7 @@ function renderBankPanel(){if(!C6.panel||!BANK.built)return;const g=(typeof game
  while(el.children.length)el.removeChild(el.children[0]);
  const mk=function(tag,txt,cls){const d=document.createElement(tag);if(cls)d.className=cls;if(txt!=null)d.textContent=txt;el.appendChild(d);return d};
  mk('div','Seed Money Bank','bl-bname');
- mk('div','Pays seed money on a timer: $5 every 2 minutes. Up to 4 accountants can work inside — each one adds +$5 and takes 15 seconds off the wait (best: $25 every minute). With an accountant inside, the money bubble shows and the accountants collect it themselves; with none, tap the bubble to collect.','bl-bdesc'); // v148 explanation (Chris)
+ mk('div','Pays seed money on a timer: $5 every 2 minutes. Up to 4 accountants can work inside — each one adds +$5 and takes 15 seconds off the wait (best: $25 every minute). Tap the money bubble to collect. Each collect is a round for an accountant inside — he comes outside and stands by the bank with a green arrow above him; press it to level him up and send him back in. After 5 levels he collects by himself. While he is outside, the bank pays less and slower.','bl-bdesc'); // v148 explanation (Chris)
  const L=bankIn();
  const spec=bankSpec();const sub=BANK.ready?'$'+BANK.ready+' ready to collect':'Next $'+spec.payout+' in '+mmss(spec.interval-BANK.t)+' ('+spec.accountants+'/'+CAP_BANK+' accountants)';
  mk('div',sub,'bl-bq');
@@ -563,8 +578,15 @@ function drawBankTimer(now){if(!BANK.built)return;if(typeof state==='string'&&st
  ctx.lineJoin='round';ctx.lineWidth=3*d;ctx.strokeStyle='rgba(0,0,0,.72)';
  ctx.strokeText(txt,X,Y);ctx.fillStyle='#fff';ctx.fillText(txt,X,Y);ctx.restore()}
 function drawBankAnts(now){for(let i=0;i<C6.transit.length;i++){const a=C6.transit[i];
- if(!a||!a.bank||a.hidden||a.state!=='walk')continue;
- if(a.bank.state!=='up'&&a.bank.state!=='door'&&a.bank.state!=='out')continue; // 'out' walks door->hole above ground — drawn, like 'up'
+ if(!a||!a.bank||a.hidden)continue;
+ if(a.bank.state==='levelOut'){ // v205 stands by the bank, arrow above, jump on press
+  const im2=kidSide(a.state==='walk'?Math.floor(a.wf)%16:0);if(imOk(im2)){const KW2=(typeof HEX==='object'?HEX.w:136.8566720971564)/791,sc2=KW2*(1*0.845/0.5);
+   const jy=window.BASE_LEVEL?BASE_LEVEL.jumpDy(a):0;
+   ctx.save();ctx.translate(Math.round(a.x),Math.round(a.y+jy));if(a.flip)ctx.scale(-1,1);
+   ctx.drawImage(im2,-36*sc2,-46*sc2,im2.naturalWidth*sc2,im2.naturalHeight*sc2);ctx.restore()}
+  if(window.BASE_LEVEL)BASE_LEVEL.drawArrow(a,now);continue}
+ if(a.state!=='walk')continue;
+ if(a.bank.state!=='up'&&a.bank.state!=='door'&&a.bank.state!=='out')continue;
  const im=kidSide(Math.floor(a.wf)%16);if(!imOk(im))continue;
  const KW=(typeof HEX==='object'?HEX.w:136.8566720971564)/791,sc=KW*(1*0.845/0.5);
  ctx.save();ctx.translate(Math.round(a.x),Math.round(a.y));if(a.flip)ctx.scale(-1,1);
@@ -634,7 +656,8 @@ if(!phase||(phase==='back'&&behind)||(phase==='front'&&!behind)){try{sprite(art.
    if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>=12)return;
    const w=d.w||cw(e);if(!w)return;
    if(C6.picking){onPickHex(w);return}
-   if(st==='entered'&&!QB.step&&!document.getElementById('cineBlock')){if(BANK.built&&!BANK.ready&&bankAtWorld(w)){openBankPanel();return}if(hitAcorn(w)){openBuildMenuFromAcorn();return}}
+   if(st==='entered'&&!QB.step&&!document.getElementById('cineBlock')){const la=levelOutAnt();if(la&&la.levelPending&&Math.hypot(w.x-la.x,w.y-(la.y-34))<=26){if(window.BASE_LEVEL)BASE_LEVEL.press(la);setTimeout(function(){returnFromLevel205(la)},600);return} // v205 press arrow: jump, level, back inside
+   if(BANK.built&&!BANK.ready&&bankAtWorld(w)){openBankPanel();return}if(hitAcorn(w)){openBuildMenuFromAcorn();return}}
    if(st==='entered'&&BANK.ready&&hitBankBub(w)){try{if(window.ANT_SOUND)ANT_SOUND.pop()}catch(e){}collectBank()} /* v173 bubble pop */}catch(err){}},true)}
  // v114 (Chris, Dec 12): the Ideas panel is the base layer's alone now.
  // It lists ONLY ideas already won (storage room and/or this bank) and is
@@ -649,7 +672,7 @@ if(!phase||(phase==='back'&&behind)||(phase==='front'&&!behind)){try{sprite(art.
 // a priced build charges brain coins first, then bank money. Additive only
 // (same pattern as v84's queenHome exposure); collectBank/totalMoney unchanged.
 window.cp6={init:guard('init',init),get ready(){return C6.ready},idea:C6.idea,QB,bank:BANK,
- debug:{C6,QB,BANK,QH,stepBank,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,acceptAccountant,bankSpec,accountantCount,waitingAccountants,sendAntHome,totalMoney,spendBank(n){var s=Math.min(C6.money,Math.max(0,n|0));C6.money-=s;return s},flashSeed,injectBankCard,showBankCard,
+ debug:{C6,QB,BANK,QH,stepBank,levelOutAnt,exitForLevel205,returnFromLevel205,startQueenBank,acceptIdea,offerIdea,startIdeaGame,openBuildMenuFromAcorn,openBankPanel,closeBankPanel,bulldozeBank,hitAcorn,startBankPlace,endBankPlace,onPickHex,collectBank,bankPt,bankAtWorld,hexCenter,acornHex,hitAcornHex,hitBankBub,assignAnt,acceptAccountant,bankSpec,accountantCount,waitingAccountants,sendAntHome,totalMoney,spendBank(n){var s=Math.min(C6.money,Math.max(0,n|0));C6.money-=s;return s},flashSeed,injectBankCard,showBankCard,
   stockBank(n){C6.inside.length=0;for(let i=0;i<Math.max(1,n||1);i++)C6.inside.push({id:'bankant'+i,bank:{state:'in',stub:true}});return C6.inside.length},
   setBrains(n){plog('setBrains is a no-op in cp6 (BR is read-only from here)');return brains()},
   goUpstairs(){try{if(typeof begin==='function'&&state!=='entered')begin('entered');const h=BANK.hex||[2,-2],c=hexCenter(h[0],h[1]);if(window.openingDemo&&openingDemo.setView)openingDemo.setView({spp:Math.min((typeof MAX_SPP==='number'?MAX_SPP:4),2.4),lookX:c.cx,lookY:c.cy})}catch(e){}},
