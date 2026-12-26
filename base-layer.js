@@ -3212,10 +3212,13 @@
   // hands sprinkling seeds, watering jug HELD in both hands dipping,
   // collect hands up with food leaves. 400x540 frames, anchor (200,525),
   // scale gives ~22-world ant like the rake loop.
-  var KS_GARDEN_PLANT = loadLoopFrames({ dir: 'assets/garden/plant/chris_ant_garden_plant_v156_', n: 12, fps: 8, ax: 200, ay: 525, s: 0.066 });
-  var KS_GARDEN_WATER = loadLoopFrames({ dir: 'assets/garden/water/chris_ant_garden_water_v156_', n: 12, fps: 8, ax: 200, ay: 525, s: 0.066 });
-  var KS_GARDEN_COLLECT = loadLoopFrames({ dir: 'assets/garden/collect/chris_ant_garden_collect_v156_', n: 12, fps: 8, ax: 200, ay: 525, s: 0.066 });
-  var KS_CLINIC_HANDS = loadLoopFrames({ dir: 'assets/clinic/hands/chris_ant_clinic_hands_v160_', n: 12, fps: 8, ax: 200, ay: 525, s: 0.053 }); // v160: crisp hands up/down (approved plant pose, seed dots removed) — typing/microscope/bed-check/tend, NO digging rocks
+  // v204 (Chris, Dec 26): Garden + Clinic ants rebuilt from his approved
+  // fresh ant (original colour, rake-ant height 20.8 world, arms alternate).
+  // Generated-ant v156/v160 sets no longer referenced anywhere.
+  var KS_GARDEN_PLANT = loadLoopFrames({ dir: 'assets/garden/plant-v204/chris_ant_garden_plant_v204_', n: 12, fps: 8, ax: 209, ay: 600, s: 0.0723 });
+  var KS_GARDEN_WATER = loadLoopFrames({ dir: 'assets/garden/water-v204/chris_ant_garden_water_v204_', n: 12, fps: 8, ax: 209, ay: 600, s: 0.0723 }); // watering can kept
+  var KS_GARDEN_COLLECT = loadLoopFrames({ dir: 'assets/garden/collect-v204/chris_ant_garden_collect_v204_', n: 12, fps: 8, ax: 209, ay: 600, s: 0.0723 });
+  var KS_CLINIC_HANDS = loadLoopFrames({ dir: 'assets/clinic/hands-v204/chris_ant_clinic_hands_v204_', n: 12, fps: 8, ax: 209, ay: 600, s: 0.0723 }); // hands up/down typing/microscope/bed-check/tend, NO rocks
   var KS_GYM = {
     treadmill: loadLoopFrames({ dir: 'assets/gym/treadmill_run/chris_ant_treadmill_run_', n: 16, fps: 16, ax: 220, ay: 394 }),
     curls: loadLoopFrames({ dir: 'assets/gym/dumbbell_curls/chris_ant_dumbbell_curls_', n: 24, fps: 8, ax: 150, ay: 334 }),
@@ -5561,8 +5564,8 @@
   function stationSpot(role,p,a){var c=roomCentre(p);
     if(role==='teacher')return{x:c.x,y:c.y-56,face:1,anim:'chalk'}; // v202: at the chalkboard baked in the school picture (top centre)
     if(role==='culinary'){var _o=a?culinaryOrder202(a):0;return{x:c.x-42+_o*13,y:c.y-24+(_o%2)*9,face:-1,anim:'dig'};} // v202 own spot per ant
-    if(role==='doctor')return{x:c.x+24,y:c.y-42,face:1,anim:'hands'}; // v160 facing microscope (right table)
-    if(role==='nurse')return{x:c.x-24,y:c.y-42,face:-1,anim:'hands'}; // v160 facing computer (left table)
+    if(role==='doctor')return{x:c.x+19,y:c.y-28,face:1,anim:'hands'}; // v204: feet at table floor, hands on microscope (right table), facing it
+    if(role==='nurse')return{x:c.x-18,y:c.y-28,face:-1,anim:'hands'}; // v204 (Chris): mirrored computer setup — keyboard between ant and screen, ant faces FRONT of screen (left table), hands on keyboard
     return{x:c.x,y:c.y,face:1,anim:'idle'};}
   function assignRoomJob(a,opt){a.schoolDesk=null;a.toSchool=false;a.job=opt.role;
     var nurses=roomJobCount('nurse',opt.room.uid);
