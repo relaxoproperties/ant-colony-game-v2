@@ -2362,7 +2362,7 @@
         var _f=a.roomJob.face||_s.face||1;
         if (!drawTrainLoop(KS_CLINIC_HANDS,{cx:a.x,floorY:a.y},a.roomJob.animT0||0,_f<0)) drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, _f<0, a.m);
         return; }
-      var _old=a.mine; a.mine={digT0:0,target:{x:a.x+((a.roomJob&&a.roomJob.face)||_s.face||1)*10,y:a.y}}; drawMinerDig(a,true); a.mine=_old; return; } // v168: kitchen culinary = fresh approved ant, arms alternate, NO dirt (dirt only when digging)
+      var _old=a.mine; a.mine={digT0:a.ph||0,target:{x:a.x+((a.roomJob&&a.roomJob.face)||_s.face||1)*10,y:a.y}}; drawMinerDig(a,true); a.mine=_old; return; } // v168: kitchen culinary = fresh approved ant, arms alternate, NO dirt (dirt only when digging)
     if (a.state === 'train') { drawTrainAnt(a); return; }
     if (a.job === 'weeder' && a.weed && a.weed.state === 'work' && !(a.weed.fetching && a.state === 'walk')) { // v160: fetching farmer walks (carry icon below), not sliding idle
       var idle155 = function (dy) { drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y + (dy || 0), false, a.m); };
@@ -5590,6 +5590,7 @@
     if(!rj.trained)return;
     if(rj.role==='culinary'){
       if(rj.phase==='autoWalk'||rj.phase==='autoWait')return; // v171: walking up to fridge/cooler/stove/water to trigger it
+      if(a.state==='walk'||QT<rj.until)return; // v203: THE circled-ant bug — no walk guard, until stayed past during walk, target flipped every tick, ant jittered in place whole session
       if(QT>=rj.until){rj.idx=(rj.idx+1)%2;var _o2=culinaryOrder202(a);var tx=c.x+(rj.idx?-42+_o2*13:38-_o2*13),ty=c.y-24+(_o2%2)*9;roomJobWalk(a,tx,ty,'station',6,rj.idx?-1:1);}return;} // v202 own spot // v171: face stove (left) / water source (right)
     if(rj.role==='nurse'&&rj.duty==='nursery'){ // v160 (Chris): she tends EVERY egg basket — standalone baskets and Nursery baskets alike; she does not stay in the clinic
       // v170 (Chris, Dec 22): the bubble SHOWS first, same as for the
@@ -9063,6 +9064,7 @@
     if (r.fogRle) { var applyFog = function () { if (initFog()) { saveUnrle(r.fogRle, fogMask); if (fogDirty) fogDirty.fill(1); } else setTimeout(applyFog, 200); }; applyFog(); }
     brainById = r.brainById || {}; brainNameN = r.brainNameN || 0;
     migrateAntNames202(); // v202: ANT n in an old save gets a real name
+    brainNameN = Math.max(brainNameN, Object.keys(brainById).length); // v203
     // v202: saved school/playground slots move onto the picture furniture
     placed.forEach(function (pp) {
       if (!pp.roomSlot) return;
