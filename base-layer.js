@@ -142,7 +142,7 @@
   // SUPERSEDED.)
   var ROOM_ITEMS = [
     { id: 'storageroom', name: 'Storage room', src: 'assets/items/storage-room-v147.png?v=147', cx: 2812, floorY: 5085, w: 136.86, first: 0, desc: 'Runners pile seed pieces in the middle of this room and clean up messy seed pieces into it. It holds 100 pieces — one whole big seed. If you delete it, its pile stays on the floor blocking building until another storage room is built there.' },
-    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Up to 4 Weeders work here, one in each quarter, and run it themselves: each quarter bubble shows in turn — rake to till, seed to plant, water to water, food to collect — and the Weeder triggers it. Planting uses one seed piece from storage or the messy pile; watering needs a kitchen or water cooler. Each step takes 5 minutes. Collecting gives +35 food and +$1.' },
+    { id: 'garden', name: 'Garden', src: 'assets/items/garden-room-v137.png?v=137', cx: 2812, floorY: 5085, w: 136.86, first: 10, desc: 'Up to 4 Weeders work here, one in each quarter. Tap each quarter bubble in turn — rake to till, seed to plant, water to water, food to collect. A full round earns the Weeder a green arrow; press it to level him up, and after 5 levels he triggers the bubbles himself. Planting uses one seed piece from storage or the messy pile; watering needs a kitchen or water cooler. Each step takes 5 minutes. Collecting gives +35 food and +$1.' },
     // v138 (Chris, Dec 13): room pictures are FURNITURE ONLY. Chamber /
     // Nursery / Kitchen / School use Chris's exact existing furniture
     // assets (royal-chamber / nursery-v4 / kitchen / school layers),
@@ -160,9 +160,9 @@
     { id: 'queenschamber', name: "Queen's Chamber", src: 'assets/items/queenschamber-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'The queen\'s own room and bed. She rests here for a brain idea every 2 minutes, and each brain pays +$1 extra. Building this replaces her leaf bed.' },
     { id: 'nursery', name: 'Nursery', src: 'assets/items/nursery-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Three egg baskets in one room. Eggs are tended and hatch here just like a normal basket.' },
     { id: 'foodstorage', name: 'Food Storage', src: 'assets/items/foodstorage-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Runners pile seed pieces in the middle, just like a storage room. Holds 100 pieces — one whole big seed — and pays +$1 when it fills up.' },
-    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water in one trip: +35 food and +40 water. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). With a culinary ant assigned, the bubble shows and the ant walks up to the stove and the water source, then the kitchen collects; with none, tap the bubble and the queen comes. A fridge and water cooler moved inside doubles the food and water, and with a culinary ant assigned the ant walks up to them and triggers their bubbles too. Whenever both meters reach 100, from any source, the queen gets a +$1 reward — once per fill.' },
+    { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water in one trip: +35 food and +40 water. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). Tap the bubble and a culinary ant walks up to the stove and the water source to collect; with none, the queen comes. Each collect is a round — press the green arrow above the ant to level him up, and after 5 levels he triggers the bubble himself. A fridge and water cooler moved inside doubles the food and water, and their bubbles work the same way. Whenever both meters reach 100, from any source, the queen gets a +$1 reward — once per fill.' },
     { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room. Kids study here and grow into adults. One teacher can work here and cuts study time in half.' },
-    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to tend egg baskets and clear spoiled eggs by herself; the heart and spoil bubbles still show, then she triggers them. The doctor walks up to the microscope, the clinic nurse walks up to the computer, and they walk up to a patient’s bed to check it. Fully staffed (doctor + clinic nurse trained) it pays +$1 every 5 minutes. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
+    { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other tends egg baskets and clears spoiled eggs — tap the heart or spoil bubble and she goes. Each tend or clear is a round; press the green arrow above her to level her up, and after 5 levels she triggers the bubbles herself. The doctor walks up to the microscope, the clinic nurse walks up to the computer, and they walk up to a patient’s bed to check it. Fully staffed (doctor + clinic nurse trained) it pays +$1 every 5 minutes. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
     { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v202.png?v=202', thumb: 'background-image:url(assets/items/playground-room-v202-thumb.png?v=202);background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swing set, teeter totter and Spinner in one room. Baby ants play here before school.' },
     { id: 'gym', name: 'Gym', src: 'assets/items/gym-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four training stations in one room. Adult ants train here to become Soldiers, who patrol upstairs around the mound.' }
   ];
@@ -365,7 +365,7 @@
 
   // ---- placed items (drawn in world space by drawUnderground) ----
   var placed = []; // {uid, id, cx, floorY, w, h, building, t0, cost}
-  var everBuilt = {}; // v162 (Chris, Dec 20): a free first copy is a ONE-TIME offer per type. Count every fresh build ever (moves and room slots don't count); deleting a copy never resets the count, so the rebuild climbs the paid ladder instead of being free again. This also closes the v160 salvage loop (build free, delete +$1, rebuild free).
+  var everBuilt = {}; var paidRoomsBuilt205 = 0; // v205: first five PAID rooms $5, then $10; free first storage doesn't count, deleting never resets // v162 (Chris, Dec 20): a free first copy is a ONE-TIME offer per type. Count every fresh build ever (moves and room slots don't count); deleting a copy never resets the count, so the rebuild climbs the paid ladder instead of being free again. This also closes the v160 salvage loop (build free, delete +$1, rebuild free).
   function everBuiltCount(id) { return everBuilt[id] || 0; }
   var nextUid = 1; // each placed copy gets its own id, so multiples of one type never get mixed up
   function placedCount(id) { var n = 0; for (var i = 0; i < placed.length; i++) if (placed[i].id === id && !placed[i].roomSlot) n++; return n; } // v137: room slots (nursery baskets/school desks) don't raise item prices
@@ -400,9 +400,10 @@
   // first-free +$5 a copy.
   // v117 (Chris, Dec 12): the $2 basket was a mistake — the basket ladder
   // is first free, then $3, then $5, then stays $5 (0/3/5/5 capped).
+  function roomPrice205() { return paidRoomsBuilt205 < 5 ? 5 : 10; } // v205 Chris: first five non-free rooms $5, then $10 standard
   function priceForCount(id, count) {
-    if (id === 'storageroom') return count === 0 ? 0 : 10;
-    if (id === 'garden' || IDEA_ROOMS.indexOf(id) >= 0) return 10; // v137: rooms $10 flat
+    if (id === 'storageroom') return count === 0 ? 0 : roomPrice205();
+    if (id === 'garden' || IDEA_ROOMS.indexOf(id) >= 0) return roomPrice205(); // v205 (was $10 flat)
     if (id === 'leafbed' || id === 'fridge' || id === 'watercooler') return count * 5;
     if (id === 'eggbasket') return count === 0 ? 0 : count === 1 ? 3 : 5;
     var it = itemById(id), freeFirst = !it || !it.first;
@@ -1077,6 +1078,7 @@
     drawRoomTimerBubbles(now);
     drawBasketBubbles(now);
     drawWeedBubbles(now); // v110: plot/Garden countdowns + harvest bubbles
+    ANTS.forEach(function (a) { if (!a.bank) drawLevelArrow205(a, now); }); // v205 green level-up arrows
     drawPlaygroundStageTimer(now); // v40 fix 2: the slide ride's timer ABOVE the slide
     drawSchoolStageTimer(now); // v40 fix 4: the desk timer ABOVE the desk (grow when it finishes)
     drawTradeTrainTimer(now); // CHECKPOINT 4: the 8s training countdown ABOVE the trade item being trained at
@@ -1264,21 +1266,43 @@
     return Math.max(0, rt.start + roomTimerDur(rt) - QT);
   }
   var AUTO_BUBBLE_S = 1.5;
+  // v205 (Chris, Dec 26): automation is EARNED per ant. Assigned ants start
+  // manual (player clicks bubbles); each whole round -> green arrow above
+  // the ant; press arrow -> jump + level; 5 levels -> ant automates.
+  // No round credit while an arrow waits. Death/replacement starts at 0
+  // (fields live on the ant, saved with ANTS).
+  function autoLvl(a) { return a ? Math.min(5, a.autoLvl || 0) : 0; }
+  function isAutoAnt(a) { return !!a && autoLvl(a) >= 5 && !a.levelPending; }
+  function creditRound205(a) { if (!a || autoLvl(a) >= 5 || a.levelPending) return false; a.levelPending = true; return true; }
+  function pressLevelArrow205(a) { if (!a || !a.levelPending) return false; a.levelPending = false; a.autoLvl = Math.min(5, autoLvl(a) + 1); a.jumpT0 = QT; snd('pop'); return true; }
+  function jumpDy205(a) { if (!a || a.jumpT0 == null) return 0; var u = (QT - a.jumpT0) / 0.55; if (u < 0 || u >= 1) return 0; return -Math.sin(u * Math.PI) * 10; }
+  function drawLevelArrow205(a, now) {
+    if (!a || !a.levelPending || a.hidden || a.state === 'gone') return;
+    var bob = Math.sin((now || 0) / 220 + (a.ph || 0)) * 2.5, x = a.x, y = a.y - 34 + bob;
+    ctx.save(); ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y + 9); ctx.lineTo(x - 8, y - 3); ctx.lineTo(x - 3.2, y - 3); ctx.lineTo(x - 3.2, y - 11); ctx.lineTo(x + 3.2, y - 11); ctx.lineTo(x + 3.2, y - 3); ctx.lineTo(x + 8, y - 3); ctx.closePath();
+    ctx.fillStyle = '#35c759'; ctx.strokeStyle = '#14532d'; ctx.lineWidth = 1.6; ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  function hitLevelArrow205(w) { // generous phone hit box above the ant
+    var best = null, bd = 1e18;
+    ANTS.forEach(function (a) { if (!a.levelPending || a.hidden || a.state === 'gone') return; if (a.bank) return; var d = Math.hypot(w.x - a.x, w.y - (a.y - 34)); if (d <= 26 && d < bd) { bd = d; best = a; } });
+    return best;
+  }
+  if (typeof window !== 'undefined') window.BASE_LEVEL = { lvl: autoLvl, isAuto: isAutoAnt, credit: creditRound205, press: pressLevelArrow205, jumpDy: jumpDy205, drawArrow: drawLevelArrow205, get QT() { return QT; } };
   function snd(name){ try{ if(window.ANT_SOUND&&ANT_SOUND[name])ANT_SOUND[name](); }catch(e){} } // v173 Chris sound clips // v169 (Chris, Dec 22): assigned ants run their room — the bubble still SHOWS, then the ant triggers it, like the player tapped it
   function culinaryTrained(uid){ var n=0; for(var i=0;i<ANTS.length;i++) if(ANTS[i].job==='culinary'&&ANTS[i].roomJob&&ANTS[i].roomJob.roomUid===uid&&ANTS[i].roomJob.trained&&!ANTS[i].patient) n++; return n; } // v171: a patient in a clinic bed cannot walk up and trigger it
   // v170 (Chris, Dec 22): a fridge/cooler INSIDE the Kitchen is run by the
   // kitchen's culinary ants too — its bubble shows, then it collects itself.
   // Outside the Kitchen, or no culinary ant assigned there, it still waits
   // for the player's tap, as before.
-  function autoRoomTimer(rt, uid) {
-    if (rt.id === 'kitchen') return culinaryTrained(uid) > 0;
-    if (rt.id === 'fridge' || rt.id === 'watercooler') {
-      var p = placedByUid(uid);
-      if (!p || p.building) return false;
-      var room = roomContaining(p.cx, p.floorY);
-      return !!(room && room.id === 'kitchen' && culinaryTrained(room.uid) > 0);
-    }
-    return false;
+  function culinaryRoomUid205(rt, uid) {
+    if (rt.id === 'kitchen') return uid;
+    if (rt.id === 'fridge' || rt.id === 'watercooler') { var p = placedByUid(uid); if (!p || p.building) return null; var room = roomContaining(p.cx, p.floorY); return (room && room.id === 'kitchen') ? room.uid : null; }
+    return null;
+  }
+  function autoRoomTimer(rt, uid) { // v205: only a level-5 culinary ant automates; mixed room: he triggers, manual ants don't block
+    var ru = culinaryRoomUid205(rt, uid); if (ru == null) return false;
+    return culinaryAnts(ru).some(isAutoAnt);
   }
   // v171 (Chris, Dec 22): the assigned ant must physically WALK UP to the
   // thing before initializing it — no remote trigger. The bubble shows
@@ -1321,8 +1345,8 @@
     if(QT<task.showUntil)return; // bubble shows at least AUTO_BUBBLE_S
     for(var i=0;i<task.legs.length;i++)if(!task.legs[i].arrived)return; // arrival before trigger
     var rt=roomTimers[task.uid],kp=placedByUid(task.uid);
-    if(!rt||!rt.ready||rt.walkTask!==task||!kp||kp.building||!autoRoomTimer(rt,task.uid)){removeAutoTask(task,true);return;}
-    var ants=task.legs.map(function(l){return l.ant;});
+    if(!rt||!rt.ready||rt.walkTask!==task||!kp||kp.building||(!task.manual&&!autoRoomTimer(rt,task.uid))){removeAutoTask(task,true);return;}
+    var ants=task.legs.map(function(l){return l.ant;}); ants.filter(function(a,i){return a&&ants.indexOf(a)===i;}).forEach(creditRound205); // v205 round credit (manual or auto collect; no credit while arrow waits)
     removeAutoTask(task,false);
     if(task.id==='kitchen'){
       var _km=kitchenBountyMult(task.uid);
@@ -1338,17 +1362,19 @@
   }
   function assignAutoTask(task){
     var free=culinaryAnts(task.roomUid).filter(autoAntFree);
+    if (!task.manual) free = free.filter(isAutoAnt); // v205 auto legs only level-5 ants
+    else free.sort(function(a,b){return autoLvl(a)-autoLvl(b);}); // manual: lowest level earns first
     if(!free.length)return;
     var kp=placedByUid(task.uid);if(!kp)return;
     free.sort(function(a,b){return Math.hypot(a.x-kp.cx,a.y-kp.floorY)-Math.hypot(b.x-kp.cx,b.y-kp.floorY);});
     for(var i=0;i<task.legs.length&&free.length;i++){
       if(task.legs[i].started)continue;
       // kitchen second leg with only one ant total goes sequential (advanceAutoTask)
-      if(task.id==='kitchen'&&i===1&&task.legs[0].started&&culinaryAnts(task.roomUid).length<2)break;
+      if(task.id==='kitchen'&&i===1&&task.legs[0].started&&free.length<1)break;
       assignAutoLeg(task,task.legs[i],free.shift());
     }
   }
-  function startAutoTask(rt,uid){
+  function startAutoTask(rt,uid,manual){
     var kp=placedByUid(uid);if(!kp||kp.building)return;
     var roomUid=uid,legs;
     if(rt.id==='kitchen'){
@@ -1359,13 +1385,13 @@
       var room=roomContaining(kp.cx,kp.floorY);if(!room)return;roomUid=room.uid;
       legs=[{spot:null,ant:null,started:false,arrived:false}];
     }
-    var task={id:rt.id,uid:uid,roomUid:roomUid,legs:legs,showUntil:QT+AUTO_BUBBLE_S};
+    var task={id:rt.id,uid:uid,roomUid:roomUid,legs:legs,showUntil:manual?QT:QT+AUTO_BUBBLE_S,manual:!!manual};
     rt.walkTask=task;rt.autoAt=null;autoWalkTasks.push(task);assignAutoTask(task);
   }
   function stepAutoWalkTasks(){
     for(var i=autoWalkTasks.length-1;i>=0;i--){var task=autoWalkTasks[i];
       var rt=roomTimers[task.uid],kp=placedByUid(task.uid);
-      if(!rt||!rt.ready||rt.walkTask!==task||!kp||kp.building||!autoRoomTimer(rt,task.uid)){removeAutoTask(task,true);continue;}
+      if(!rt||!rt.ready||rt.walkTask!==task||!kp||kp.building||(!task.manual&&!autoRoomTimer(rt,task.uid))){removeAutoTask(task,true);continue;}
       task.legs.forEach(function(l){if(l.started&&l.ant&&(!l.ant.roomJob||l.ant.patient||ANTS.indexOf(l.ant)<0)){l.ant=null;l.started=false;l.arrived=false;}}); // v171: leg ant lost (patient/dead) — another culinary ant takes the leg
       if(task.legs.some(function(l){return !l.started;}))assignAutoTask(task);
       advanceAutoTask(task);
@@ -1510,6 +1536,11 @@
     var p = null;
     for (var j = 0; j < placed.length; j++) if (placed[j].id === id && (b.uid == null || placed[j].uid === b.uid)) { p = placed[j]; break; } // v126: the tapped copy
     if (!p) return;
+    var _rt205 = roomTimers[p.uid], _ru205 = _rt205 ? culinaryRoomUid205(_rt205, p.uid) : null;
+    if (_rt205 && _rt205.ready && _ru205 != null && culinaryAnts(_ru205).length) { // v205 player click -> assigned ant walks up/triggers (earns the round)
+      if (!_rt205.walkTask) startAutoTask(_rt205, p.uid, true);
+      return;
+    }
     startRoomTimer(id, p.uid); // restart THIS copy's countdown now (v1 restarts it when she goes)
     if (QN.busy) {
       for (var i = 0; i < pendingScripts.length; i++) {
@@ -1997,11 +2028,15 @@
     if (!p) return;
     if (b.kind === 'lay') { p.layTapped = true; runBasketJob('lay', p.uid); return; } // v144: disappear on click like other bubbles // v41: re-lay from the empty basket's pacifier bubble
     if (!p.egg) return;
+    var _nurse205 = ANTS.some(function (x) { return x.job === 'nurse' && x.roomJob && x.roomJob.duty === 'nursery' && x.roomJob.trained && !x.patient; });
     if (b.kind === 'tend') {
       p.egg.tapped = true; // v1: the tap counts as the tend in time (spoil clock stops)
+      if (_nurse205) { p.egg.nurseManual = true; return; } // v205 player click sends the basket nurse (earns round)
       runBasketJob('tend', p.uid);
     } else if (b.kind === 'spoil') {
-      p.egg.spoilTapped = true; runBasketJob('remove', p.uid); // v144
+      p.egg.spoilTapped = true;
+      if (_nurse205) { p.egg.nurseManual = true; return; }
+      runBasketJob('remove', p.uid); // v144
     }
   }
 
@@ -2344,7 +2379,8 @@
       var cb = a.cb; a.cb = null; a.holeRoute = false; cb && cb(); // v151 front-layer flag ends on arrival
     }
   }
-  function drawKid(a) {
+  function drawKid(a) { var _jy = jumpDy205(a); if (_jy) { var _oy = a.y; a.y += _jy; drawKidInner205(a); a.y = _oy; } else drawKidInner205(a); }
+  function drawKidInner205(a) {
     if (a.state === 'gone' || a.hidden) return;
     if (a.bank && (a.bank.state === 'up' || a.bank.state === 'door' || a.bank.state === 'out')) return; // v137: bank ant is UPSTAIRS (drawn by cp6 drawBankAnts) — never drawn underground at surface coords
     if (a.job === 'soldier' && a.guard) return; // v52: guarding UPSTAIRS — drawn in drawUp, never underground
@@ -2362,9 +2398,10 @@
         var _f=a.roomJob.face||_s.face||1;
         if (!drawTrainLoop(KS_CLINIC_HANDS,{cx:a.x,floorY:a.y},a.roomJob.animT0||0,_f<0)) drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, _f<0, a.m);
         return; }
+      if (a.roomJob.phase==='walkaround') { drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, ((a.roomJob.face||1)<0), a.m); return; } // v205 idle pose
       var _old=a.mine; a.mine={digT0:a.ph||0,target:{x:a.x+((a.roomJob&&a.roomJob.face)||_s.face||1)*10,y:a.y}}; drawMinerDig(a,true); a.mine=_old; return; } // v168: kitchen culinary = fresh approved ant, arms alternate, NO dirt (dirt only when digging)
     if (a.state === 'train') { drawTrainAnt(a); return; }
-    if (a.job === 'weeder' && a.weed && a.weed.state === 'work' && !(a.weed.fetching && a.state === 'walk')) { // v160: fetching farmer walks (carry icon below), not sliding idle
+    if (a.job === 'weeder' && a.weed && a.weed.state === 'work' && a.state !== 'walk') { // v205 wandering weeder draws walk sprite below, not sliding idle // v160: fetching farmer walks (carry icon below), not sliding idle
       var idle155 = function (dy) { drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y + (dy || 0), false, a.m); };
       if (a.weed.gardenUid) { // v155: animation matches the quadrant step
         var gp155 = placedByUid(a.weed.gardenUid), q155 = gp155 ? gardenQuad(gp155, a.weed.box) : null;
@@ -5118,8 +5155,7 @@
   function stepWeederWorkMove(a) { // v117: while working he keeps moving around his plot/box raking — never frozen in one spot (the plot/Garden timers keep running: weed.state stays 'work')
     if (a.state !== 'idle') return;
     if (a.weed.fetching) return; // v156: away fetching seed/water
-    if (a.weed.gardenUid) { var gp = placedByUid(a.weed.gardenUid); if (!gp || !gardenQuad(gp, a.weed.box).working) return; } // v155: garden weeder waits in his quadrant for the player's bubble click
-    if (a.weed.plotId) { var wp159 = weedPlotById(a.weed.plotId); if (!wp159 || !wp159.working) return; } // v159: auto farmer waits for each click too
+    // v205: between stages he wanders his quadrant/plot and idles (natural, not frozen) — bubble click still fetches/works at once
     if (a.weed.pauseUntil && QT < a.weed.pauseUntil) return;
     var p = weedWorkPoint(a);
     if (!p) return;
@@ -5203,7 +5239,7 @@
     WEED_PLOTS.forEach(function (plot) {
       if (plot.fading || !plot.ready || plot.working || plot.fetching) { if (!plot.ready) plot.autoAt = null; return; }
       var wa = null; for (var wi = 0; wi < ANTS.length; wi++) if (ANTS[wi].id === plot.antId) wa = ANTS[wi];
-      if (!wa || !wa.weed || wa.weed.plotId !== plot.id || wa.weed.state !== 'work') { plot.autoAt = null; return; }
+      if (!wa || !wa.weed || wa.weed.plotId !== plot.id || wa.weed.state !== 'work' || !isAutoAnt(wa)) { plot.autoAt = null; return; } // v205 manual until level 5
       if (plot.autoAt == null) { plot.autoAt = QT + AUTO_BUBBLE_S; return; }
       if (QT < plot.autoAt) return;
       var res = tapWeedBubble({ kind: 'weedplot', plotId: plot.id, stage: plot.stage, x: plot.x, y: plot.y - 58, r: bubbleR() });
@@ -5214,7 +5250,7 @@
       var g = ensureGarden(p), c = gardenCenter(p);
       g.quads.forEach(function (q, box) {
         if (!q.ready || q.working || q.fetching) { if (!q.ready) q.autoAt = null; return; }
-        if (!gardenWorkerFor(p.uid, box)) { q.autoAt = null; return; }
+        var _gw205 = gardenWorkerFor(p.uid, box); if (!_gw205 || !isAutoAnt(_gw205)) { q.autoAt = null; return; } // v205
         if (q.autoAt == null) { q.autoAt = QT + AUTO_BUBBLE_S; return; }
         if (QT < q.autoAt) return;
         var res = tapWeedBubble({ kind: 'gardenquad', gardenUid: p.uid, box: box, stage: q.stage, x: c.x + GARDEN_BOXES[box].x, y: c.y + GARDEN_BOXES[box].y - 34, r: bubbleR() * 0.82 });
@@ -5311,6 +5347,7 @@
       }
       if (plot.stage < 3) { plot.ready = false; plot.working = true; plot.t = 0; pwa.weed.t0 = QT; return { stage: plot.stage }; }
       plot.stage = 0; plot.t = 0; plot.dirt = 0; plot.growth = 0; plot.ready = true; plot.working = false; plot.collectUntil = QT + 3;
+      creditRound205(pwa); // v205 full auto-plot cycle = 1 round
       reward = { food: WEED_PLOT_REWARD.food, water: 0, money: 0 };
     } else if (b.kind === 'gardenquad') { // v155: click starts the step; collect pays out
       var p = placedByUid(b.gardenUid);
@@ -5324,6 +5361,7 @@
       }
       if (q.stage < 3) { q.ready = false; q.working = true; q.t = 0; return { stage: q.stage }; }
       q.stage = 0; q.t = 0; q.dirt = 0; q.ready = true; q.working = false; q.collectUntil = QT + 3;
+      creditRound205(gardenAssignedFor(p.uid, b.box)); // v205 full quadrant cycle = 1 round
       reward = { food: 35, water: 0, money: 1 };
     } else return false;
     MV.food = Math.min(METERS.food.cap, MV.food + reward.food);
@@ -5594,24 +5632,27 @@
     if(rj.role==='culinary'){
       if(rj.phase==='autoWalk'||rj.phase==='autoWait')return; // v171: walking up to fridge/cooler/stove/water to trigger it
       if(a.state==='walk'||QT<rj.until)return; // v203: THE circled-ant bug — no walk guard, until stayed past during walk, target flipped every tick, ant jittered in place whole session
-      if(QT>=rj.until){rj.idx=(rj.idx+1)%2;var _o2=culinaryOrder202(a);var tx=c.x+(rj.idx?-42+_o2*13:38-_o2*13),ty=c.y-24+(_o2%2)*9;roomJobWalk(a,tx,ty,'station',6,rj.idx?-1:1);}return;} // v202 own spot // v171: face stove (left) / water source (right)
+      if(QT>=rj.until){rj.idx=(rj.idx+1)%4;var _o2=culinaryOrder202(a);
+        if(rj.idx===1||rj.idx===3){var wx2=c.x+(Math.random()*70-35)+_o2*8;roomJobWalk(a,wx2,c.y+26+Math.random()*16,'walkaround',3,wx2>=c.x?1:-1);} // v205 wander + idle pose, like clinic
+        else{var _stove=rj.idx===0;var tx=c.x+(_stove?-42+_o2*13:38-_o2*13),ty=c.y-24+(_o2%2)*9;roomJobWalk(a,tx,ty,'station',6,_stove?-1:1);}}return;} // stove -> wander/idle -> water -> wander/idle
     if(rj.role==='nurse'&&rj.duty==='nursery'){ // v160 (Chris): she tends EVERY egg basket — standalone baskets and Nursery baskets alike; she does not stay in the clinic
       // v170 (Chris, Dec 22): the bubble SHOWS first, same as for the
       // player — she only triggers it once it has shown AUTO_BUBBLE_S,
       // then walks over and does the job herself (tend, or removing
       // spoiled eggs — before v170 spoil still waited for a player tap).
       // Tend-due first (it has the spoil deadline), then spoiled baskets.
-      var target=null,tkind=null,td=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'&&p.egg&&p.egg.tendAppearedAt!=null&&!p.egg.tapped&&QT>=p.egg.tendAppearedAt+AUTO_BUBBLE_S){var d=p.egg.tendAppearedAt;if(d<td){td=d;target=p;tkind='tend';}}}); // earliest tend-due first (spoil window)
-      if(!target){td=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'&&p.egg&&p.egg.state==='spoiled'&&!p.egg.spoilTapped&&QT>=(p.egg.spoilAppearedAt||0)+AUTO_BUBBLE_S){var d=p.egg.spoilAppearedAt||0;if(d<td){td=d;target=p;tkind='spoil';}}});} // earliest spoiled first
+      var _auto205=isAutoAnt(a); // v205 manual until level 5: only a player-clicked bubble (nurseManual) sends her
+      var target=null,tkind=null,td=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'&&p.egg&&p.egg.tendAppearedAt!=null&&(!p.egg.tapped||p.egg.nurseManual)&&!p.egg.nurseClaimed&&(p.egg.nurseManual||(_auto205&&QT>=p.egg.tendAppearedAt+AUTO_BUBBLE_S))){var d=p.egg.tendAppearedAt;if(d<td){td=d;target=p;tkind='tend';}}});
+      if(!target){td=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'&&p.egg&&p.egg.state==='spoiled'&&(!p.egg.spoilTapped||p.egg.nurseManual)&&!p.egg.nurseClaimed&&(p.egg.nurseManual||(_auto205&&QT>=(p.egg.spoilAppearedAt||0)+AUTO_BUBBLE_S))){var d=p.egg.spoilAppearedAt||0;if(d<td){td=d;target=p;tkind='spoil';}}});}
       if(target&&rj.phase!=='tendWalk'&&rj.phase!=='tend'){var side=a.x<=target.cx?-1:1;rj.phase='tendWalk';rj.face=-side;a.state='walk';
         if(target.egg)target.egg.nurseClaimed=true; // bubble goes, like a player tap
         walkAnt(a,{x:target.cx+side*14,y:target.floorY+8},function(){
-          if(tkind==='tend'&&target.egg&&target.egg.tendAppearedAt!=null){markTend(target);floatTxt('\u2665',target.cx,target.floorY-10);} // same heart display as the queen's tend
-          else if(tkind==='spoil'&&target.egg&&target.egg.state==='spoiled')target.egg=null; // spoiled eggs removed, basket empty again
+          if(tkind==='tend'&&target.egg&&target.egg.tendAppearedAt!=null){markTend(target);floatTxt('\u2665',target.cx,target.floorY-10);creditRound205(a);} // v205 tend = 1 round
+          else if(tkind==='spoil'&&target.egg&&target.egg.state==='spoiled'){target.egg=null;creditRound205(a);} // v205 spoil-clear = 1 round
           if(a.roomJob){a.roomJob.phase='tend';a.roomJob.until=QT+2;a.roomJob.animT0=QT;a.roomJob.face=-side;a.state='roomwork';}});return;} // stands beside the basket, facing it
       if(rj.phase==='tendWalk')return;
       if(QT>=rj.until){var home=null,hd=Infinity;placed.forEach(function(p){if(p.id==='eggbasket'){var d=Math.hypot(p.cx-a.x,p.floorY-a.y);if(d<hd){hd=d;home=p;}}});
-        if(home){var hs=a.x<=home.cx?-1:1;roomJobWalk(a,home.cx+hs*16,home.floorY+10,'station',4,-hs);} // wait by the nearest basket, facing it
+        if(home){rj.idx=(rj.idx+1)%3; if(rj.idx===1){var wx205=home.cx+(Math.random()*64-32);roomJobWalk(a,wx205,home.floorY+22+Math.random()*14,'walkaround',3,wx205>=home.cx?1:-1);} else {var hs=a.x<=home.cx?-1:1;roomJobWalk(a,home.cx+hs*16,home.floorY+10,'station',4,-hs);}} // v205 wander/idle near baskets, then check the cribs
         else{var nur=null;placed.forEach(function(p){if(p.id==='nursery')nur=p;});var nc=nur?roomCentre(nur):c;roomJobWalk(a,nc.x+(Math.random()*40-20),nc.y+30,'station',4,1);}}return;}
     // teacher / doctor / clinic nurse routine loop
     if(QT<rj.until||a.state==='walk')return;
@@ -7088,7 +7129,7 @@
       // the uid and the cost it was built for — moving is not a new purchase.
       var cost = moved ? moved.cost : nextPrice(id);
       if (!moved && cost > 0) spendCoins(cost); // v89: a fresh build charges its price (a move is never re-charged)
-      if (!moved) everBuilt[id] = everBuiltCount(id) + 1; // v162: the one-time free offer is used up by this build, even if the copy is later deleted
+      if (!moved) { everBuilt[id] = everBuiltCount(id) + 1; if (isRoomItem(id) && cost > 0) paidRoomsBuilt205++; } // v205 paid-room discount count // v162: the one-time free offer is used up by this build, even if the copy is later deleted
       var uid = moved ? moved.uid : nextUid++;
       if (moved) moveFrom = null; // the move is committed; a later cancel must not restore it again
       // v1: the item is added with t0 = DIG_PEND (not dug yet — no cloud,
@@ -7240,7 +7281,7 @@
     _openStorage: openStorage,
     _nextPrice: nextPrice, // v106: the next-copy price of any item (read-only, for the harness)
     _everBuilt: everBuiltCount, // v162: copies of a type ever built fresh (read-only, for the harness)
-    _priceForCount: priceForCount, // v112: price ladder by copy count (read-only, for the harness)
+    _priceForCount: priceForCount, _paidRooms205: function () { return paidRoomsBuilt205; }, _setPaidRooms205: function (n) { paidRoomsBuilt205 = n; }, _level205: { lvl: autoLvl, isAuto: isAutoAnt, credit: creditRound205, press: pressLevelArrow205, hitArrow: hitLevelArrow205 }, // v112: price ladder by copy count (read-only, for the harness)
     _isBuildable: isBuildable, _tradeGateOpen: tradeGateOpen, // v112: build-order gating (read-only, for the harness)
     _routeAround: routeAround, _segBlocked: segBlocked, _routeQueen: routeQueen, _segBlockedQueen: segBlockedQueen, _queenObstacles: queenObstacles, _antObstacles: antObstacles, // v112/v115/v125: walk-around routing, body clearance per ant size (read-only, for the harness)
     _routeUp: routeUp, _upObstacles: upObstacles, _segBlockedUp: segBlockedUp, get _moundBox() { return moundBox(); }, // v113: upstairs walk-around (read-only, for the harness)
@@ -8007,6 +8048,7 @@
         // v56: no giant menu any more — the queen's tap goes straight to the
         // brain menu, so there is nothing to close here (NP5 worldTap is gone).
         var w = toWorld(e);
+        var _la = hitLevelArrow205(w); if (_la) { pressLevelArrow205(_la); return; } // v205 press green arrow: jump + level
         var tb = hitTimerBubble(w);
         if (tb) {
           snd('pop'); // v173: popping a bubble the player presses
@@ -8959,7 +9001,7 @@
       tradeUnlocked: tradeUnlocked, storageUnlocked: storageUnlocked, storageIdeaSched: storageIdeaSched,
       revealedRooms: revealedRooms, roomIdeaRemaining: roomIdeaRemaining, roomIdeaDone: roomIdeaDone,
       roomIdeaSched: roomIdeaSched, fullMetersPaid: fullMetersPaid, TRAINED: TRAINED,
-      placed: placed, everBuilt: everBuilt, nextUid: nextUid,
+      placed: placed, everBuilt: everBuilt, paidRoomsBuilt205: paidRoomsBuilt205, nextUid: nextUid,
       QN: QN, QT: QT, queenFree: queenFree, runningScriptId: runningScriptId, pendingScripts: pendingScripts,
       BR: BR, roomTimers: roomTimers, basketJob: basketJob, basketQueue: basketQueue, firstPlayHatch: firstPlayHatch,
       GENS: GENS, ANTS: ANTS, genN: genN, antN: antN,
@@ -9039,6 +9081,7 @@
     roomIdeaDone = r.roomIdeaDone || {}; roomIdeaSched = r.roomIdeaSched;
     fullMetersPaid = r.fullMetersPaid; TRAINED = r.TRAINED || TRAINED;
     placed = r.placed || []; everBuilt = r.everBuilt || {}; nextUid = r.nextUid || 1;
+    paidRoomsBuilt205 = (r.paidRoomsBuilt205 != null) ? r.paidRoomsBuilt205 : (function () { var n = Math.max(0, (everBuilt.storageroom || 0) - 1); IDEA_ROOMS.concat(['garden']).forEach(function (id) { n += everBuilt[id] || 0; }); return n; })(); // v205 old save: rooms already paid count toward the five
     QN = r.QN || QN; QT = r.QT || 0; queenFree = !!r.queenFree;
     runningScriptId = r.runningScriptId; pendingScripts = r.pendingScripts || [];
     BR = r.BR || BR; roomTimers = r.roomTimers || {};
