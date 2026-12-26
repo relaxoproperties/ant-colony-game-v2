@@ -163,7 +163,7 @@
     { id: 'kitchen', name: 'Kitchen', src: 'assets/items/kitchen-room-v154.png?v=154', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Food and water in one trip: +35 food and +40 water. Timer is 25 minutes, 5 minutes faster for each of up to 4 culinary ants working here (fastest 5 minutes). With a culinary ant assigned, the bubble shows and the ant walks up to the stove and the water source, then the kitchen collects; with none, tap the bubble and the queen comes. A fridge and water cooler moved inside doubles the food and water, and with a culinary ant assigned the ant walks up to them and triggers their bubbles too. Whenever both meters reach 100, from any source, the queen gets a +$1 reward — once per fill.' },
     { id: 'school', name: 'School', src: 'assets/items/school-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four desks in one room. Kids study here and grow into adults. One teacher can work here and cuts study time in half.' },
     { id: 'clinic', name: 'Clinic', src: 'assets/items/clinic-room-v140.png?v=140', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Trains 1 doctor and 2 nurses — one nurse stays here, the other goes to tend egg baskets and clear spoiled eggs by herself; the heart and spoil bubbles still show, then she triggers them. The doctor walks up to the microscope, the clinic nurse walks up to the computer, and they walk up to a patient’s bed to check it. Fully staffed (doctor + clinic nurse trained) it pays +$1 every 5 minutes. The 4 beds are for hard times: if food or water runs out, ants rest here. If both run out, an ant in a bed lasts 5 minutes instead of 1, giving you time to fix it.' },
-    { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swing set, teeter totter and Spinner in one room. Baby ants play here before school.' },
+    { id: 'playground', name: 'Playground', src: 'assets/items/playground-room-v202.png?v=202', thumb: 'background-image:url(assets/items/playground-room-v202-thumb.png?v=202);background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Slide, swing set, teeter totter and Spinner in one room. Baby ants play here before school.' },
     { id: 'gym', name: 'Gym', src: 'assets/items/gym-room-v152.png?v=152', thumb: 'background-size:auto 125%;background-position:center 8%;', cx: 2812, floorY: 5085, w: 155.72, first: 10, desc: 'Four training stations in one room. Adult ants train here to become Soldiers, who patrol upstairs around the mound.' }
   ];
   var IDEA_ROOMS = ['kitchen', 'playground', 'school', 'clinic', 'garden', 'queenschamber', 'nursery', 'gym', 'foodstorage']; // v142
@@ -1300,6 +1300,7 @@
   }
   function assignAutoLeg(task,leg,ant){
     var spot=autoLegSpot(task,leg,ant);if(!spot)return false;
+    if(task.id==='kitchen'){var _o3=culinaryOrder202(ant);spot={x:spot.x+(spot.face<0?_o3*13:-_o3*13),y:spot.y+(_o3%2)*9,face:spot.face,label:spot.label};} // v202 no stacking at stove/water
     leg.ant=ant;leg.started=true;leg.arrived=false;
     ant.roomJob.phase='autoWalk';ant.roomJob.face=spot.face;
     walkAnt(ant,{x:spot.x,y:spot.y},function(){
@@ -2123,6 +2124,11 @@
     if (!im || !im.complete || !im.naturalWidth) return;
     var w = KSDESK_W, h = w * im.naturalHeight / im.naturalWidth;
     var ax = KSDESK_AX / im.naturalWidth, ay = KSDESK_AY / im.naturalHeight;
+    if (d.roomSlot) { // v202: school room — kid sits at the desk IN the picture; draw only the ant (frame rows above the desk top), no second desk
+      var cropH = 62;
+      ctx.drawImage(im, 0, 0, im.naturalWidth, cropH, d.cx - ax * w, d.floorY - ay * h, w, h * cropH / im.naturalHeight);
+      return;
+    }
     ctx.drawImage(im, d.cx - ax * w, d.floorY - ay * h, w, h);
   }
   // Ride-spot offsets (world) from a placed piece's top-left, from v1's
@@ -2348,9 +2354,9 @@
     // the dig strip. Both replace the ant's own sprite while they run.
     if (a.state === 'patient') { drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, false, a.m); return; } // v140 front-facing in bed
     if (a.state === 'roomwork' && a.roomJob) { // v140
-      if (a.job==='teacher' && a.roomJob.phase==='station') { var _r=placedByUid(a.roomJob.roomUid); if(_r){var _c=roomCentre(_r); if(drawTrainLoop(KS_CHALK,{cx:_c.x,floorY:_c.y-30},QT- (QT%4))) return;} }
-      if (a.job==='teacher' && a.roomJob.phase==='desk') { var _m=a.m; a.m=1; drawKsDesk(a); a.m=_m; return; }
-      var _s=stationSpot(a.job, placedByUid(a.roomJob.roomUid)||{cx:a.x,floorY:a.y+60,id:'clinic'});
+      if (a.job==='teacher' && a.roomJob.phase==='station') { var _r=placedByUid(a.roomJob.roomUid); if(_r){var _c=roomCentre(_r); if(drawTrainLoop(KS_CHALK,{cx:_c.x,floorY:_c.y-59},QT- (QT%4))) return;} } // v202: loop board aligned over the picture chalkboard
+      if (a.job==='teacher' && a.roomJob.phase==='desk') { var _r2=placedByUid(a.roomJob.roomUid); if(_r2){var _c2=roomCentre(_r2); var _im=ksDeskFrame(a); if(_im&&_im.complete&&_im.naturalWidth){var _w=KSDESK_W*1.7; ctx.drawImage(_im,0,0,_im.naturalWidth,62,_c2.x-_w/2,_c2.y-25.3-(_w*62/100)+5.5,_w,_w*62/100); return;}} } // v202: teacher sits at the teacher desk in the picture, ant only, no second desk
+      var _s=stationSpot(a.job, placedByUid(a.roomJob.roomUid)||{cx:a.x,floorY:a.y+60,id:'clinic'}, a);
       if (a.job==='doctor'||a.job==='nurse') { // v160: crisp hands, no rocks; face stored per destination (computer/microscope/bed/basket)
         if (a.roomJob.phase==='walkaround') { drawKidSprite('idle_' + pad2n(IDLE_PLAY[Math.floor((QT + a.ph) * IDLE_FPS) % IDLE_PLAY.length]) + '.png', a.x, a.y, (a.roomJob.face||_s.face)<0, a.m); return; }
         var _f=a.roomJob.face||_s.face||1;
@@ -5551,15 +5557,16 @@
       var training=ANTS.some(function(a){return a.job==='nurse'&&a.roomJob&&a.roomJob.roomUid===p.uid&&!a.roomJob.trained;});
       if(roomJobCount('nurse',p.uid)<2&&!training)out.push({role:'nurse',room:p});}
   });return out;}
-  function stationSpot(role,p){var c=roomCentre(p);
-    if(role==='teacher')return{x:c.x,y:c.y-38,face:1,anim:'chalk'};
-    if(role==='culinary')return{x:c.x-28,y:c.y-28,face:-1,anim:'dig'};
+  function culinaryOrder202(a){var n=0;for(var i=0;i<ANTS.length;i++){var x=ANTS[i];if(x.job==='culinary'&&x.roomJob&&a.roomJob&&x.roomJob.roomUid===a.roomJob.roomUid){if(x===a)return n;n++;}}return 0;} // v202: each culinary ant his own spot, no stacking/glitch overlap
+  function stationSpot(role,p,a){var c=roomCentre(p);
+    if(role==='teacher')return{x:c.x,y:c.y-56,face:1,anim:'chalk'}; // v202: at the chalkboard baked in the school picture (top centre)
+    if(role==='culinary'){var _o=a?culinaryOrder202(a):0;return{x:c.x-42+_o*13,y:c.y-24+(_o%2)*9,face:-1,anim:'dig'};} // v202 own spot per ant
     if(role==='doctor')return{x:c.x+24,y:c.y-42,face:1,anim:'hands'}; // v160 facing microscope (right table)
     if(role==='nurse')return{x:c.x-24,y:c.y-42,face:-1,anim:'hands'}; // v160 facing computer (left table)
     return{x:c.x,y:c.y,face:1,anim:'idle'};}
   function assignRoomJob(a,opt){a.schoolDesk=null;a.toSchool=false;a.job=opt.role;
     var nurses=roomJobCount('nurse',opt.room.uid);
-    var s=stationSpot(opt.role,opt.room);
+    var s=stationSpot(opt.role,opt.room,a);
     a.roomJob={role:opt.role,roomUid:opt.room.uid,trained:false,phase:'trainWalk',until:0,idx:0,face:s.face||1,animT0:QT,
       duty:(opt.role==='nurse'?(nurses===0?'clinic':'nursery'):opt.role)};
     walkAnt(a,{x:s.x,y:s.y},function(){if(a.roomJob){a.roomJob.phase='train';a.roomJob.until=QT+30;a.roomJob.animT0=QT;a.state='roomwork';}});}
@@ -5575,7 +5582,7 @@
   function stepRoomJob(a,dt){var rj=a.roomJob;if(!rj)return;var room=roomByUid(rj.roomUid);
     if(!room||room.building){resetRoomJobAnt(a);return;}
     if(a.patient)return;
-    var c=roomCentre(room),s=stationSpot(rj.role,room);
+    var c=roomCentre(room),s=stationSpot(rj.role,room,a);
     if(rj.phase==='train'&&QT>=rj.until){rj.trained=true;rj.phase='station';rj.until=QT+3;
       if(rj.role==='nurse'){var _ns=ANTS.filter(function(x){return x.job==='nurse'&&x.roomJob&&x.roomJob.roomUid===rj.roomUid&&x.roomJob.trained;});
         if(_ns.length===2){var _pick=_ns[Math.floor(Math.random()*2)];_ns.forEach(function(x){x.roomJob.duty=(x===_pick?'nursery':'clinic');});}} // v142 one nurse randomly to nursery, permanent
@@ -5583,7 +5590,7 @@
     if(!rj.trained)return;
     if(rj.role==='culinary'){
       if(rj.phase==='autoWalk'||rj.phase==='autoWait')return; // v171: walking up to fridge/cooler/stove/water to trigger it
-      if(QT>=rj.until){rj.idx=(rj.idx+1)%2;var tx=c.x+(rj.idx?-42:38),ty=c.y-24;roomJobWalk(a,tx,ty,'station',6,rj.idx?-1:1);}return;} // v171: face stove (left) / water source (right)
+      if(QT>=rj.until){rj.idx=(rj.idx+1)%2;var _o2=culinaryOrder202(a);var tx=c.x+(rj.idx?-42+_o2*13:38-_o2*13),ty=c.y-24+(_o2%2)*9;roomJobWalk(a,tx,ty,'station',6,rj.idx?-1:1);}return;} // v202 own spot // v171: face stove (left) / water source (right)
     if(rj.role==='nurse'&&rj.duty==='nursery'){ // v160 (Chris): she tends EVERY egg basket — standalone baskets and Nursery baskets alike; she does not stay in the clinic
       // v170 (Chris, Dec 22): the bubble SHOWS first, same as for the
       // player — she only triggers it once it has shown AUTO_BUBBLE_S,
@@ -5617,7 +5624,7 @@
         if(bed171){var bs171=bed171.x<c.x?-1:1;roomJobWalk(a,bed171.x-bs171*18,bed171.y+10,'check',3,bs171);}
         else roomJobWalk(a,c.x+24,c.y+8,'check',3,1);
       }}
-    else if(rj.idx===2){if(rj.role==='teacher')roomJobWalk(a,c.x,c.y-18,'desk',3);else{var wx=c.x+(Math.random()*56-28);roomJobWalk(a,wx,c.y+42,'walkaround',3,wx>=c.x?1:-1);}}
+    else if(rj.idx===2){if(rj.role==='teacher')roomJobWalk(a,c.x,c.y-20,'desk',3); else{var wx=c.x+(Math.random()*56-28);roomJobWalk(a,wx,c.y+42,'walkaround',3,wx>=c.x?1:-1);}}
     else roomJobWalk(a,s.x,s.y,'station',3,s.face);}
   function resetRoomJobAnt(a){a.job=null;a.roomJob=null;a.patient=null;a.state='idle';a.path=[];a.cb=null;}
   function releaseRoomJobsFor(p){ANTS.forEach(function(a){if(a.roomJob&&a.roomJob.roomUid===p.uid)resetRoomJobAnt(a);if(a.patient&&a.patient.roomUid===p.uid)a.patient=null;});}
@@ -5789,10 +5796,10 @@
       : room.id === 'gym' ? [ // v142 four soldier stations; treadmill slot trains soldier here
           { id: 'chinup', w: 32, trade: 'soldier', spots: [[-17.3, -23.8]] }, { id: 'benchpress', w: 33.2, trade: 'soldier', spots: [[15.6, -36.8]] },
           { id: 'dumbbell', w: 23.5, trade: 'soldier', spots: [[-37.3, 38.5]] }, { id: 'treadmill', w: 34.5, trade: 'soldier', spots: [[34.2, 29.8]] }] // v152 true-size stations
-      : [{ id: 'desk', w: 12.5, spots: [[-20.0, 19.8], [19.8, 19.8], [-29.3, 44.9], [29.5, 44.9]] }];
+      : [{ id: 'desk', w: 12.5, spots: [[-20.0, -9.6], [19.8, -9.6], [-29.3, 15.5], [29.5, 15.5]] }]; // v202: ON the desks baked in the school picture (measured), not 29 units below them
     var cy = room.floorY - itemH(itemById(room.id)) / 2; // hexagon centre
     specs.forEach(function (spec) { spec.spots.forEach(function (sp) {
-      placed.push({ uid: nextUid++, id: spec.id, cx: room.cx + sp[0], floorY: cy + sp[1], w: spec.w, building: false, t0: QT, cost: 0, roomSlot: true, roomUid: room.uid, slotTrade: spec.trade || null, hideSlot: (room.id === 'playground' || room.id === 'gym') });
+      placed.push({ uid: nextUid++, id: spec.id, cx: room.cx + sp[0], floorY: cy + sp[1], w: spec.w, building: false, t0: QT, cost: 0, roomSlot: true, roomUid: room.uid, slotTrade: spec.trade || null, hideSlot: (room.id === 'gym' || room.id === 'school' || (room.id === 'playground' && (spec.id === 'slide' || spec.id === 'spinningcircle'))) }); // v202 hideSlot: picture furniture vs individual animated
     }); });
     if (room.id === 'school') for (var gi = 0; gi < GENS.length; gi++) if (GENS[gi].stage === 'playground' && GENS[gi].phase === 'wait') goToSchool(GENS[gi]);
   }
@@ -7385,7 +7392,7 @@
     '.bm3-meter .bar b{display:block;height:100%;width:0;transition:width .3s}' +
     '.bm3-meter em{flex:none;min-width:34px;text-align:right;font:800 calc(13*var(--u))/1 \'BM3 Sans\',\'DejaVu Sans\',sans-serif;color:#fff;font-style:normal;text-shadow:0 1px 2px #000}' +
     // CHECKPOINT 2: the item bubble (tap a placed item).
-    '.bl-bubble{position:absolute;z-index:6;display:none;min-width:210px;max-width:290px;background:linear-gradient(#2b1c11,#1e130d);border:2px solid #82562f;border-radius:14px;padding:10px 12px;box-shadow:0 4px 18px #00000080;text-align:center}' +
+    '.bl-bubble{position:absolute;z-index:6;display:none;min-width:210px;max-width:min(290px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;background:linear-gradient(#2b1c11,#1e130d);border:2px solid #82562f;border-radius:14px;padding:10px 12px;box-shadow:0 4px 18px #00000080;text-align:center}' +
     '.bl-bname{color:#f3e6c8;font-size:15px;font-weight:700;margin-bottom:8px}' +
     '.bl-bdesc{color:#e6d3ab;font-size:13px;line-height:1.45;margin:-4px 2px 10px}' + // v101: the item's one-line description under its name in the tap bubble
     '.bl-bq{color:#f3e6c8;font-size:14px;margin-bottom:10px}' +
@@ -7875,14 +7882,18 @@
     var sx = view.x + c.x * view.s, sy = view.y + (c.y - panY) * view.s;
     var game = document.querySelector('#game');
     var gw = game ? game.clientWidth : window.innerWidth;
+    var gh = game ? game.clientHeight : window.innerHeight;
     var bw = el.offsetWidth || 200, bh = el.offsetHeight || 90;
     var left = sx - bw / 2, top = sy - bh - 10;
     if (top < 8) { // near the top: put the bubble below the item instead
       var cb = worldToCanvas(p.cx, p.floorY);
       top = view.y + (cb.y - panY) * view.s + 10;
     }
+    // v202 (Chris, Dec 26): explanation box was half-hidden at the bottom
+    // (Kitchen, Clinic photos). Clamp fully on screen, every room/item:
+    // never below the viewport, never above it, whatever the camera does.
     left = Math.max(8, Math.min(left, gw - bw - 8));
-    top = Math.max(8, top);
+    top = Math.max(8, Math.min(top, gh - bh - 8));
     el.style.left = left + 'px';
     el.style.top = top + 'px';
   }
@@ -8105,18 +8116,83 @@
   //    are missing too (only hat-crown-lowered.webp exists); the queen
   //    portrait already wears her crown, so no crown overlay is drawn.
   var bmRefreshT = 0; // v55: last time the open brain menu refreshed (stepFrame throttle)
-  var ANT_NAMES = ['ALBERT', 'ALLEN', 'ANDY', 'ANNA', 'AMOS', 'AVA']; // NP5 line 697
+  // v202 (Chris, Dec 26): every ant gets a new original name, never ANT 7, ANT 8.
+  var ANT_NAMES = [
+    'ALBERT','ALLEN','ANDY','ANNA','AMOS','AVA','AARON','ABBY','ABEL','ABIGAIL','ADAM','ADELE',
+    'ADRIAN','AGNES','AIDEN','AILEEN','ALAN','ALANA','ALDO','ALEC','ALEX','ALFRED','ALICE','ALICIA',
+    'ALINA','ALISON','ALLAN','ALMA','ALONSO','ALVIN','ALYSSA','AMANDA','AMBER','AMELIA','AMY','ANA',
+    'ANDREA','ANDRE','ANDRES','ANDREW','ANGELA','ANGELICA','ANGIE','ANGUS','ANITA','ANNE','ANNETTE','ANNIE',
+    'ANTHONY','ANTOINE','ANTON','ANTONIA','ANTONIO','ANTONY','ANYA','APRIL','ARCHIE','ARIANA','ARIEL','ARLENE',
+    'ARMAND','ARMANDO','ARNOLD','ARON','ARTHUR','ARTURO','ASHLEY','AUBREY','AUDREY','AUGUST','AURELIA','AURORA',
+    'AUSTIN','AVERY','AXEL','AYLA','AZALEA','BAILEY','BARBARA','BARNEY','BARRY','BART','BASIL','BEATRICE',
+    'BEAU','BECKY','BELINDA','BELLA','BEN','BENJAMIN','BENNETT','BENNY','BERNARD','BERNICE','BERT','BERTHA',
+    'BERYL','BESSIE','BETH','BETSY','BETTE','BETTINA','BETTY','BEULAH','BEVERLY','BILL','BILLIE','BILLY',
+    'BLAIR','BLAKE','BLANCA','BLANCHE','BOB','BOBBIE','BOBBY','BONITA','BONNIE','BORIS','BOYD','BRAD',
+    'BRADFORD','BRADLEY','BRADY','BRANDI','BRANDON','BRANDY','BRENDA','BRENDAN','BRENT','BRET','BRETT','BRIAN',
+    'BRIANA','BRIANNA','BRIDGET','BRIDGETTE','BRITTANY','BROCK','BROOKE','BROOKS','BRUCE','BRUNO','BRYAN','BRYANT',
+    'BRYCE','BUCK','BUD','BUDDY','BUFORD','BURL','BUSTER','BYRON','CALEB','CALVIN','CAMERON','CAMILA',
+    'CAMILLE','CANDACE','CANDICE','CANDY','CARA','CARL','CARLA','CARLETON','CARLENE','CARLEY','CARLIE','CARLOS',
+    'CARLOTTA','CARLTON','CARLY','CARMEL','CARMELA','CARMELLA','CARMEN','CARNATION','CAROL','CAROLE','CAROLINA','CAROLINE',
+    'CAROLYN','CARRIE','CARROLL','CARSON','CARTER','CARY','CARYN','CASEY','CASIE','CASIMIR','CASSANDRA','CASSIE',
+    'CATHARINE','CATHERINE','CATHLEEN','CATHY','CATINA','CATRINA','CECIL','CECILE','CECILIA','CECILY','CEDRIC','CELESTE',
+    'CELIA','CELINA','CELINE','CHAD','CHADWICK','CHANA','CHANCE','CHANDA','CHANDLER','CHANDRA','CHANEL','CHANTAL',
+    'CHANTEL','CHARITY','CHARLA','CHARLEEN','CHARLENE','CHARLES','CHARLEY','CHARLIE','CHARLOTTE','CHARMAINE','CHASITY','CHELSEA',
+    'CHELSEY','CHER','CHEREE','CHERI','CHERIE','CHERISH','CHERLY','CHERRY','CHERYL','CHERYLE','CHESTER','CHET',
+    'CHEYENNE','CHIARA','CHINA','CHING','CHIP','CHLOE','CHRIS','CHRISSY','CHRISTA','CHRISTAL','CHRISTEL','CHRISTEN',
+    'CHRISTI','CHRISTIAN','CHRISTIE','CHRISTINA','CHRISTINE','CHRISTY','CHRYSTAL','CHUCK','CHUNG','CINDI','CINDY','CIRA',
+    'CIRILO','CLAIR','CLAIRE','CLARA','CLARE','CLARENCE','CLARETTA','CLARIBEL','CLARICE','CLARINDA','CLARISSA','CLARITA',
+    'CLARK','CLAUDE','CLAUDETTE','CLAUDIA','CLAUDIO','CLAY','CLAYTON','CLEA','CLELIA','CLEM','CLEMENCIA','CLEMENT',
+    'CLEMENTE','CLEMENTINA','CLEMENTINE','CLEO','CLEOPATRA','CLEOTILDE','CLEVE','CLEVELAND','CLIFF','CLIFFORD','CLIFTON','CLINT',
+    'CLINTON','CLOTILDE','CLYDE','COBY','CODI','CODY','COLE','COLEEN','COLEMAN','COLETTA','COLETTE','COLIN',
+    'COLLEEN','COLLETTE','COLLIN','COLM','COLTON','COMFORT','CONCEPCION','CONCETTA','CONCHA','CONCHITA','CONNIE','CONRAD',
+    'CONRADO','CONSTANCE','CONSUELO','CONTESSA','CONWAY','CORA','CORAL','CORALEE','CORALIE','CORAZON','CORDELL','CORDIE',
+    'CORDULA','COREY','CORINA','CORINNE','CORNELIA','CORNELIUS','CORNELIO','CORNELL','CORNEY','CORNIE','CORONA','CORRIE',
+    'CORRINA','CORRINE','CORRY','CORT','CORTNEY','CORY','CORYN','COSME','COSMO','COTY','COURTNEY','COY',
+    'COYLE','CRAIG','CRAWFORD','CREOLA','CRESCENCIO','CRIS','CRISANTA','CRISPIN','CRISSY','CRISTA','CRISTAL','CRISTEN',
+    'CRISTI','CRISTIAN','CRISTIE','CRISTIN','CRISTINA','CRISTOBAL','CRISTOPHER','CRISTY','CRISTYN','CRUZ','CRYSTAL','CRYSTALYN',
+    'CRYSTEN','CRYSTIN','CRYSTINA','CRYSTLE','CUBA','CUBIE','CULVER','CURT','CURTIS','CUSTODIA','CUTHBERT','CY',
+    'CYNDI','CYNDY','CYNTHIA','CYRIL','CYRILL','CYRUS'
+  ];
   var QUEEN_ANT = { id: 'queen', queen: true, name: 'QUEEN', portrait: 'assets/brain-v3/queen-brain-portrait-v118.webp?v=118', lvl: 1, ideas: 0 };
   Object.defineProperty(QUEEN_ANT, 'ideas', { get: function () { return ideasWonCount155(); }, set: function () {}, enumerable: true, configurable: true }); // v155: counter was dead (always 0) — derive from actual wins // v118 (Chris, Dec 12): crown exactly halfway between the original floating position (+0 image px) and v116's 1/8-inch lowering (+17 image px), so +8.5 image px — exact baked crown pixels composited by code, vacated area filled from bm_portraitAlbert (aligned background plate)
   var brainById = {}; // ant id -> roster record (name + portrait only now)
   var brainNameN = 0;
+  function antNameFor(ni) {
+    // Pool first; beyond it, build an original name from syllables.
+    // Never a number, never a name already in the colony.
+    var used = {};
+    for (var k in brainById) if (brainById[k] && brainById[k].name) used[brainById[k].name] = true;
+    if (ANT_NAMES[ni] && !used[ANT_NAMES[ni]]) return ANT_NAMES[ni];
+    var A = ['AN','ANT','AND','ANN','AL','AM','AR','AS','AT','AV','AZ','BR','CA','CE','CH','CL','CO','CR','DA','DE','DO','EL','EM','EN','ER','ES','ET','EV','FA','FE','FI','FL','FR','GA','GE','GI','GL','GR','HA','HE','HI','HO','HU','IL','IN','IR','IS','IV','JA','JE','JI','JO','JU','KA','KE','KI','KO','KR','LA','LE','LI','LO','LU','MA','ME','MI','MO','MU','NA','NE','NI','NO','NU','OL','OM','ON','OR','OS','OT','PA','PE','PI','PO','PR','QU','RA','RE','RI','RO','RU','SA','SE','SI','SO','ST','SU','TA','TE','TH','TI','TO','TR','TU','UL','UM','UN','UR','VA','VE','VI','VO','WA','WE','WI','WO','XA','XE','XI','XO','YA','YE','YI','YO','ZA','ZE','ZI','ZO'];
+    var B = ['A','E','I','O','U','IA','EA','IO','AU','EI'];
+    var C = ['N','M','L','R','S','T','ND','NT','NN','LL','RR','SS','TH','CK','RD','LD','NDA','NNA','LLA','RRA','SSA','TTA','NNE','LLE','RRE','SSE','TTE','NNI','LLI','RRI','SSI','TTI','NNO','LLO','RRO','SSO','TTO','NNY','LLY','RRY','SSY','TTY','BEL','CEL','DEL','FEL','GEL','HEL','JEL','KEL','LEL','MEL','NEL','PEL','REL','SEL','TEL','VEL','WEL','XEL','YEL','ZEL','BELL','CELL','DELL','FELL','GELL','HELL','JELL','KELL','LELL','MELL','NELL','PELL','RELL','SELL','TELL','VELL','WELL','XELL','YELL','ZELL','BELLA','CELLA','DELLA','FELLA','GELLA','HELLA','JELLA','KELLA','LELLA','MELLA','NELLA','PELLA','RELLA','SELLA','TELLA','VELLA','WELLA','XELLA','YELLA','ZELLA'];
+    for (var t = 0; t < 100000; t++) {
+      var n = ni + t;
+      var cand = A[n % A.length] + B[Math.floor(n / A.length) % B.length] + C[Math.floor(n / (A.length * B.length)) % C.length];
+      if (cand.length >= 3 && cand.length <= 10 && !used[cand]) return cand;
+    }
+    return 'ANTONIA';
+  }
+  function migrateAntNames202() {
+    // v202: saved ANT 7 / ANT 8 ... become real names on load, in order.
+    var recs = [];
+    for (var k in brainById) {
+      var r = brainById[k];
+      if (r && /^ANT \d+$/.test(r.name || '')) recs.push(r);
+    }
+    recs.sort(function (x, y) { return parseInt(x.name.slice(4), 10) - parseInt(y.name.slice(4), 10); });
+    recs.forEach(function (r) {
+      var ni = parseInt(r.name.slice(4), 10) - 1;
+      r.name = antNameFor(ni);
+    });
+  }
   function brainFor(a) {
     if (!a) return null;
     if (a.queen) return QUEEN_ANT;
     var rec = brainById[a.id];
     if (!rec) {
       var ni = brainNameN++;
-      rec = { id: a.id, name: ANT_NAMES[ni] || ('ANT ' + (ni + 1)), portrait: 'assets/brain-v3/' + (ni % 2 ? 'bm_portraitAllen.webp' : 'bm_portraitAlbert.webp') };
+      rec = { id: a.id, name: antNameFor(ni), portrait: 'assets/brain-v3/' + (ni % 2 ? 'bm_portraitAllen.webp' : 'bm_portraitAlbert.webp') };
       brainById[a.id] = rec;
     }
     return rec;
@@ -8986,6 +9062,21 @@
     if (r.sfmRle) { saveUnrle(r.sfmRle, SFM); sfDirty = true; saveExactSfm = true; }
     if (r.fogRle) { var applyFog = function () { if (initFog()) { saveUnrle(r.fogRle, fogMask); if (fogDirty) fogDirty.fill(1); } else setTimeout(applyFog, 200); }; applyFog(); }
     brainById = r.brainById || {}; brainNameN = r.brainNameN || 0;
+    migrateAntNames202(); // v202: ANT n in an old save gets a real name
+    // v202: saved school/playground slots move onto the picture furniture
+    placed.forEach(function (pp) {
+      if (!pp.roomSlot) return;
+      var room = placedByUid(pp.roomUid); if (!room) return;
+      var cc = roomCentre(room);
+      if (room.id === 'school' && pp.id === 'desk') {
+        var spots202 = [[-20.0, -9.6], [19.8, -9.6], [-29.3, 15.5], [29.5, 15.5]];
+        var best = null, bd = 1e18;
+        spots202.forEach(function (sp) { var d = Math.hypot(room.cx + sp[0] - pp.cx, cc.y + sp[1] - pp.floorY); if (d < bd) { bd = d; best = sp; } });
+        if (best) { pp.cx = room.cx + best[0]; pp.floorY = cc.y + best[1]; }
+        pp.hideSlot = true;
+      }
+      if (room.id === 'playground') pp.hideSlot = (pp.id === 'slide' || pp.id === 'spinningcircle');
+    });
     if (r.cp5 && window.cp5) {
       window.cp5.debug.C5.done = !!r.cp5.done;
       window.cp5.sq.state = (r.cp5.sqState === 'pre' || r.cp5.sqState === 'play') ? 'done' : (r.cp5.sqState || 'wait');
